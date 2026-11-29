@@ -731,6 +731,10 @@ jfail_free:
 /// - `cur_move` threads the move-context so borrowed uses (operands, `print`,
 ///   conditions) never NULL their source while moved uses do.
 pub fn lower(checked: &Checked) -> Result<String, Ice> {
+    lower_bundle(checked).map(|b| b.c_source)
+}
+
+pub fn lower_bundle(checked: &Checked) -> Result<crate::foreign::CodegenBundle, Ice> {
     // Tripwire (poison types): `Ty::Error` must never reach lowering; any
     // error aborts in sema/ownership before this point.
     debug_assert!(
@@ -779,9 +783,12 @@ pub fn lower(checked: &Checked) -> Result<String, Ice> {
         generic_insts: checked.generic_insts.clone(),
         dims: checked.dims.clone(),
         fn_ret_dim: crate::units::Dim::dimensionless(),
+        foreign_sites: vec![],
+        has_inline_asm: false,
     };
     g.out.push_str(PRELUDE);
     g.out.push_str(PRELUDE_J2);
+    g.out.push_str("/*__CREMONA_FOREIGN_EXTERNS__*/\n");
     g.out.push('\n');
     g.emit_adts()?;
     g.emit_sys_helpers()?;
@@ -796,7 +803,19 @@ pub fn lower(checked: &Checked) -> Result<String, Ice> {
     for f in &checked.program.funs {
         g.emit_fun(f)?;
     }
-    Ok(g.out)
+    let mut externs = String::new();
+    crate::foreign::emit_c_prototypes(&g.foreign_sites, &mut externs);
+    let c_source = g.out.replacen("/*__CREMONA_FOREIGN_EXTERNS__*/\n", &externs, 1);
+    let rust_source =
+        crate::foreign::emit_rust_unit(&checked.program.foreign_items, &g.foreign_sites);
+    let kotlin_source =
+        crate::foreign::emit_kotlin_unit(&checked.program.foreign_items, &g.foreign_sites);
+    Ok(crate::foreign::CodegenBundle {
+        c_source,
+        rust_source,
+        kotlin_source,
+        has_inline_asm: g.has_inline_asm,
+    })
 }
 
 /// One C layout: a struct/enum ADT or a builtin-generic instantiation
@@ -848,6 +867,8 @@ struct Gen<'a> {
     loop_stack: Vec<LoopInfo>,
     /// Module whose function is being emitted ("" for the entry).
     cur_module: String,
+    foreign_sites: Vec<crate::foreign::ForeignCallSite>,
+    has_inline_asm: bool,
     /// Import aliases from sema: (from, local) -> (target module, target name).
     aliases: HashMap<(String, String), (String, String)>,
     /// All functions by (module, name) for callee-module resolution.
@@ -5043,6 +5064,176 @@ return varrayd_{diname}_zeros(shape);\n\
         Ok(())
     }
 
+    fn emit_inline_asm(&mut self, asm: &InlineAsm) -> Result<String, Ice> {
+        let mut raw_tpl = asm.templates.join("\n");
+        // Translate `{0}`..`{9}` placeholders to GCC `%0`..`%9`.
+        let mut gcc_tpl = String::with_capacity(raw_tpl.len());
+        let bytes = raw_tpl.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'{' {
+                if let Some(close) = bytes[i + 1..].iter().position(|&b| b == b'}') {
+                    let inner = &raw_tpl[i + 1..i + 1 + close];
+                    if !inner.is_empty() && inner.bytes().all(|b| b.is_ascii_digit()) {
+                        gcc_tpl.push('%');
+                        gcc_tpl.push_str(inner);
+                        i += close + 2;
+                        continue;
+                    }
+                }
+            }
+            gcc_tpl.push(bytes[i] as char);
+            i += 1;
+        }
+        let _ = &mut raw_tpl;
+
+        let mut outputs = vec![];
+        let mut inputs = vec![];
+        for op in &asm.operands {
+            match op {
+                AsmOperand::Reg {
+                    dir,
+                    reg_class,
+                    expr,
+                    place,
+                    ..
+                } => {
+                    let c_class = match reg_class.as_str() {
+                        "reg" => "r",
+                        "xmm" | "ymm" | "zmm" | "vreg" => "x",
+                        _ => "r",
+                    };
+                    match dir {
+                        AsmDir::In => {
+                            let ex = expr
+                                .as_ref()
+                                .ok_or_else(|| Ice("asm in operand missing expr".into()))?;
+                            let val = self.emit_expr(ex)?;
+                            inputs.push(format!("\"{}\"({})", c_class, val));
+                        }
+                        AsmDir::Out | AsmDir::LateOut | AsmDir::InOut => {
+                            let pl = place
+                                .as_ref()
+                                .ok_or_else(|| Ice("asm out operand missing place".into()))?;
+                            let lval = place_lvalue(pl, self);
+                            let prefix = match dir {
+                                AsmDir::Out => "=",
+                                AsmDir::LateOut => "=&",
+                                AsmDir::InOut => "+",
+                                AsmDir::In => unreachable!(),
+                            };
+                            outputs.push(format!("\"{}{}\"({})", prefix, c_class, lval));
+                        }
+                    }
+                }
+                AsmOperand::Const { expr, .. } => {
+                    let val = self.emit_expr(expr)?;
+                    inputs.push(format!("\"i\"({})", val));
+                }
+            }
+        }
+
+        let mut clobbers: Vec<String> = asm
+            .clobbers
+            .iter()
+            .map(|c| format!("\"{}\"", c_escape(c)))
+            .collect();
+        if !asm.options.nomem && !asm.clobbers.iter().any(|c| c == "memory") {
+            clobbers.push("\"memory\"".to_string());
+        }
+        if !asm.options.preserves_flags && !asm.clobbers.iter().any(|c| c == "cc") {
+            clobbers.push("\"cc\"".to_string());
+        }
+
+        let qual = if asm.options.pure && asm.options.nomem {
+            "__asm__"
+        } else {
+            "__asm__ volatile"
+        };
+        if !asm.options.att_syntax {
+            self.out.push_str("#if defined(__x86_64__) || defined(__i386__)\n");
+            self.out.push_str(&format!(
+                "    {}(\".intel_syntax noprefix\\n{}\\n.att_syntax prefix\\n\" : {} : {} : {});\n",
+                qual,
+                c_escape(&gcc_tpl),
+                outputs.join(", "),
+                inputs.join(", "),
+                clobbers.join(", ")
+            ));
+            self.out.push_str("#else\n");
+            self.out.push_str(&format!(
+                "    {}(\"{}\" : {} : {} : {});\n",
+                qual,
+                c_escape(&gcc_tpl),
+                outputs.join(", "),
+                inputs.join(", "),
+                clobbers.join(", ")
+            ));
+            self.out.push_str("#endif\n");
+        } else {
+            self.out.push_str(&format!(
+                "    {}(\"{}\" : {} : {} : {});\n",
+                qual,
+                c_escape(&gcc_tpl),
+                outputs.join(", "),
+                inputs.join(", "),
+                clobbers.join(", ")
+            ));
+        }
+        Ok("0".to_string())
+    }
+
+    fn emit_inline_foreign(
+        &mut self,
+        node_id: NodeId,
+        f: &InlineForeign,
+    ) -> Result<String, Ice> {
+        let (arg_tys, ret_ty) = self
+            .checked
+            .foreign_sigs
+            .get(&node_id)
+            .cloned()
+            .ok_or_else(|| Ice("missing foreign_sigs entry".into()))?;
+        let idx = self.foreign_sites.len();
+        let symbol = match f.lang {
+            ForeignLang::Rust => format!("__cremona_inline_rs_{}", idx),
+            ForeignLang::Kotlin => format!("cremona_inline_kt_{}", idx),
+        };
+        let mut c_args = vec![];
+        let mut params = vec![];
+        for (arg, ty) in f.args.iter().zip(arg_tys.iter()) {
+            params.push((arg.name.clone(), ty.clone()));
+            if matches!(ty, Ty::Reference { inner, .. } if matches!(inner.as_ref(), Ty::Str)) {
+                let s_expr = self.emit_expr(&arg.expr)?;
+                let ptr_tmp = format!("__fstr_{}", self.tmp);
+                self.tmp += 1;
+                self.out.push_str(&format!("    VStr *{} = {};\n", ptr_tmp, s_expr));
+                c_args.push(format!(
+                    "(const uint8_t *)({p}->s ? {p}->s : \"\")",
+                    p = ptr_tmp
+                ));
+                c_args.push(format!("({p}->s ? {p}->len : 0)", p = ptr_tmp));
+            } else {
+                let v = self.emit_expr(&arg.expr)?;
+                c_args.push(v);
+            }
+        }
+        self.foreign_sites.push(crate::foreign::ForeignCallSite {
+            symbol: symbol.clone(),
+            lang: f.lang,
+            params,
+            ret: ret_ty.clone(),
+            body: f.body.clone(),
+        });
+        let call = format!("{}({})", symbol, c_args.join(", "));
+        if ret_ty == Ty::Unit {
+            self.out.push_str(&format!("    {};\n", call));
+            Ok("0".to_string())
+        } else {
+            Ok(call)
+        }
+    }
+
     /// Emit block. If `is_fn_body`, tail becomes `return`.
     fn emit_block(&mut self, b: &Block, ret_ty: &Ty, is_fn_body: bool) -> Result<(), Ice> {
         self.scopes.push(vec![]);
@@ -6520,7 +6711,7 @@ return varrayd_{diname}_zeros(shape);\n\
                     _ => "0".to_string(),
                 }
             }
-            ExprKind::Block(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
                 // Desugared statement sequence: emit statements inline;
                 // our desugars never carry a tail.
                 let fn_ret = self.fn_ret.clone();
@@ -6532,6 +6723,11 @@ return varrayd_{diname}_zeros(shape);\n\
                     None => "0".to_string(),
                 }
             }
+            ExprKind::InlineAsm(asm) => {
+                self.has_inline_asm = true;
+                self.emit_inline_asm(asm)?
+            }
+            ExprKind::InlineForeign(f) => self.emit_inline_foreign(e.id, f)?,
             ExprKind::StructLit { name, fields, .. } => {
                 // Compound literal; field values inherit the ambient move
                 // context (construction consumes owned fields).
@@ -8067,15 +8263,35 @@ pub fn cc_build(c_file: &Path, exe: &Path) -> Result<(), String> {
 /// (plus `-flto` when asked). Unknown profiles fall back to release flags
 /// rather than failing the build.
 pub fn cc_build_profile(c_file: &Path, exe: &Path, profile: &str, lto: bool) -> Result<(), String> {
+    cc_build_with_extras(c_file, exe, profile, lto, &[])
+}
+
+pub fn cc_build_with_extras(
+    c_file: &Path,
+    exe: &Path,
+    profile: &str,
+    lto: bool,
+    extras: &[crate::foreign::LinkExtra],
+) -> Result<(), String> {
     let cc = find_cc().ok_or_else(|| "no C compiler found (set CREMONA_CC)".to_string())?;
     let mut cmd = Command::new(&cc);
     cmd.args(cc_flags(profile, lto))
         .arg("-o")
         .arg(exe)
-        .arg(c_file)
-        // Jacobi kernels (eigen/SVD) and Cholesky call sqrt: link libm
-        // explicitly (some drivers resolve it implicitly, others do not).
-        .arg("-lm");
+        .arg(c_file);
+    for ex in extras {
+        for arch in &ex.archives {
+            cmd.arg(arch);
+        }
+    }
+    for ex in extras {
+        for flag in &ex.link_args {
+            cmd.arg(flag);
+        }
+    }
+    // Jacobi kernels (eigen/SVD) and Cholesky call sqrt: link libm
+    // explicitly (some drivers resolve it implicitly, others do not).
+    cmd.arg("-lm");
     // libisl lives in vgcc/usr/lib; the driver needs it for cc1.
     let mut ld_path = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
     if let Ok(home) = std::env::var("HOME") {

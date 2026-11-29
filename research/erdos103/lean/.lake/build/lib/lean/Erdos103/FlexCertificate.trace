@@ -1,0 +1,38 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"rs": "e7fd20f30f0c1cce.ir.sig",
+  "r": "9652f0ee897c6419.ir",
+  "o":
+  ["832dae3df78404ca.olean",
+   "8a3902ca1ad17c60.olean.server",
+   "2c6d32b0e8d2045c.olean.private"],
+  "m": true,
+  "i": "7166132e5730cc09.ilean",
+  "c": "fc0140441a907144.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/Cli/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/batteries/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/Qq/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/aesop/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/proofwidgets/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/importGraph/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/plausible/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/mathlib/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean /home/kenneth/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /home/kenneth/Cremona/research/erdos103/lean/Erdos103/FlexCertificate.lean -o /home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean/Erdos103/FlexCertificate.olean -i /home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean/Erdos103/FlexCertificate.ilean -c /home/kenneth/Cremona/research/erdos103/lean/.lake/build/ir/Erdos103/FlexCertificate.c --setup /home/kenneth/Cremona/research/erdos103/lean/.lake/build/ir/Erdos103/FlexCertificate.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["erdos103/Erdos103:extraDep",
+     [["@erdos103:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["Erdos103 transitive imports (public)", "0d78505755e22874"],
+      ["Erdos103:importArts", "e13d694bca5d0d5b"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+   "407ce514b71d5a10"],
+  ["/home/kenneth/Cremona/research/erdos103/lean/Erdos103/FlexCertificate.lean",
+   "f2b559311293de48"],
+  ["options", "00000000000006bb"],
+  ["isModule: true", "760fcc16989f4b9b"],
+  ["Module.name: Erdos103.FlexCertificate", "c14e4040ee10b84f"],
+  ["Package.id?: (some erdos103)", "1fba3534bf672659"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "59e8059802951f13"}

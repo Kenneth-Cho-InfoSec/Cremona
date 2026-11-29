@@ -405,13 +405,23 @@ fn build_exe(path: &str, opts: &BuildOpts) -> Result<PathBuf, i32> {
     if exe.exists() && cached.first().is_some_and(|d| *d == digest) {
         return Ok(exe);
     }
-    let c_src = codegen::lower(&checked).map_err(|ice| {
+    let bundle = codegen::lower_bundle(&checked).map_err(|ice| {
         if !quiet {
             eprintln!("error[ICE]: internal compiler error: {}", ice.0);
         }
         1
     })?;
-    let c_hex = cremona_core::sha256::hex(c_src.as_bytes());
+    let mut c_hash_buf = Vec::new();
+    c_hash_buf.extend_from_slice(bundle.c_source.as_bytes());
+    c_hash_buf.push(0);
+    if let Some(rs) = &bundle.rust_source {
+        c_hash_buf.extend_from_slice(rs.as_bytes());
+    }
+    c_hash_buf.push(0);
+    if let Some(kt) = &bundle.kotlin_source {
+        c_hash_buf.extend_from_slice(kt.as_bytes());
+    }
+    let c_hex = cremona_core::sha256::hex(&c_hash_buf);
     if exe.exists() && cached.get(1).is_some_and(|c| *c == c_hex) {
         if !quiet {
             // This is a compiler note, not program output: keep stdout clean
@@ -428,13 +438,63 @@ fn build_exe(path: &str, opts: &BuildOpts) -> Result<PathBuf, i32> {
         return Err(1);
     }
     let c_file = dir.join(format!("{}.c", stem));
-    if let Err(e) = std::fs::write(&c_file, &c_src) {
+    if let Err(e) = std::fs::write(&c_file, &bundle.c_source) {
         if !quiet {
             eprintln!("error: cannot write `{}`: {}", c_file.display(), e);
         }
         return Err(1);
     }
-    if let Err(e) = codegen::cc_build_profile(&c_file, &exe, &opts.profile, opts.lto) {
+    let mut extras = vec![];
+    let foreign_cache = dir.join("foreign-cache");
+    if let Some(rs_src) = &bundle.rust_source {
+        let rs_file = dir.join(format!("{}.inline_rust.rs", stem));
+        if let Err(e) = std::fs::write(&rs_file, rs_src) {
+            if !quiet {
+                eprintln!("error: cannot write `{}`: {}", rs_file.display(), e);
+            }
+            return Err(1);
+        }
+        match cremona_core::foreign::compile_rust_staticlib(
+            &rs_file,
+            &foreign_cache,
+            &opts.profile,
+            None,
+        ) {
+            Ok(ex) => extras.push(ex),
+            Err(e) => {
+                if !quiet {
+                    eprintln!("error: {}", e);
+                }
+                return Err(1);
+            }
+        }
+    }
+    if let Some(kt_src) = &bundle.kotlin_source {
+        let kt_file = dir.join(format!("{}.inline_kotlin.kt", stem));
+        if let Err(e) = std::fs::write(&kt_file, kt_src) {
+            if !quiet {
+                eprintln!("error: cannot write `{}`: {}", kt_file.display(), e);
+            }
+            return Err(1);
+        }
+        match cremona_core::foreign::compile_kotlin_native_staticlib(
+            &kt_file,
+            &foreign_cache,
+            &opts.profile,
+            None,
+        ) {
+            Ok(ex) => extras.push(ex),
+            Err(e) => {
+                if !quiet {
+                    eprintln!("error: {}", e);
+                }
+                return Err(1);
+            }
+        }
+    }
+    if let Err(e) =
+        codegen::cc_build_with_extras(&c_file, &exe, &opts.profile, opts.lto, &extras)
+    {
         if !quiet {
             eprintln!("error: backend linking failed:\n{}", e);
         }
@@ -796,6 +856,18 @@ fn exe_digest(path: &str, checked: &cremona_core::sema::Checked) -> String {
     buf.extend_from_slice(VERSION.as_bytes());
     buf.push(0);
     buf.extend_from_slice(std::env::var("CREMONA_CC").unwrap_or_default().as_bytes());
+    buf.push(0);
+    buf.extend_from_slice(
+        std::env::var("CREMONA_RUSTC")
+            .unwrap_or_default()
+            .as_bytes(),
+    );
+    buf.push(0);
+    buf.extend_from_slice(
+        std::env::var("CREMONA_KOTLINC_NATIVE")
+            .unwrap_or_default()
+            .as_bytes(),
+    );
     buf.push(0);
     // The compiler itself is an input: rebuilt binaries must not
     // serve pre-fix executables for unchanged sources.
@@ -1271,8 +1343,8 @@ fn run_pass_file(
             return (false, lines);
         }
     };
-    let c_src = match codegen::lower(&checked) {
-        Ok(c) => c,
+    let bundle = match codegen::lower_bundle(&checked) {
+        Ok(b) => b,
         Err(ice) => {
             lines.push(format!("FAIL {} (ICE: {})", name, ice.0));
             return (false, lines);
@@ -1282,11 +1354,45 @@ fn run_pass_file(
     let _ = std::fs::create_dir_all(&dir);
     let c_file = dir.join(format!("{}.c", stem));
     let exe = dir.join(stem);
-    if std::fs::write(&c_file, &c_src).is_err() {
+    if std::fs::write(&c_file, &bundle.c_source).is_err() {
         lines.push(format!("FAIL {} (cannot write C)", name));
         return (false, lines);
     }
-    if let Err(e) = codegen::cc_build(&c_file, &exe) {
+    let mut extras = vec![];
+    let foreign_cache = dir.join("foreign-cache");
+    if let Some(rs_src) = &bundle.rust_source {
+        let rs_file = dir.join(format!("{}.inline_rust.rs", stem));
+        let _ = std::fs::write(&rs_file, rs_src);
+        match cremona_core::foreign::compile_rust_staticlib(
+            &rs_file,
+            &foreign_cache,
+            "release",
+            None,
+        ) {
+            Ok(ex) => extras.push(ex),
+            Err(e) => {
+                lines.push(format!("FAIL {} ({})", name, e));
+                return (false, lines);
+            }
+        }
+    }
+    if let Some(kt_src) = &bundle.kotlin_source {
+        let kt_file = dir.join(format!("{}.inline_kotlin.kt", stem));
+        let _ = std::fs::write(&kt_file, kt_src);
+        match cremona_core::foreign::compile_kotlin_native_staticlib(
+            &kt_file,
+            &foreign_cache,
+            "release",
+            None,
+        ) {
+            Ok(ex) => extras.push(ex),
+            Err(e) => {
+                lines.push(format!("FAIL {} ({})", name, e));
+                return (false, lines);
+            }
+        }
+    }
+    if let Err(e) = codegen::cc_build_with_extras(&c_file, &exe, "release", false, &extras) {
         lines.push(format!("FAIL {} (link failed: {})", name, e));
         return (false, lines);
     }

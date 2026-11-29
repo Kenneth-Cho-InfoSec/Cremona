@@ -135,6 +135,7 @@ impl Parser {
         let mut funs = vec![];
         let mut structs = vec![];
         let mut enums = vec![];
+        let mut foreign_items = vec![];
         let mut imports = vec![];
         let mut top = vec![];
         let prog_start = module
@@ -155,6 +156,7 @@ impl Parser {
                 Some(Item::Fun(f)) => funs.push(f),
                 Some(Item::Struct(d)) => structs.push(d),
                 Some(Item::Enum(d)) => enums.push(d),
+                Some(Item::Foreign(fi)) => foreign_items.push(fi),
                 Some(Item::Import(i)) => imports.push(i),
                 None => {
                     // Not an item: maybe a top-level script statement — but
@@ -278,6 +280,7 @@ impl Parser {
                 funs,
                 structs,
                 enums,
+                foreign_items,
                 top,
                 mode,
                 prelude,
@@ -349,8 +352,10 @@ impl Parser {
                     self.bump();
                     if key == "feature" {
                         cfgs.push(v);
+                    } else if key == "arch" {
+                        cfgs.push(format!("arch:{}", v));
                     } else {
-                        self.err("E0005", "expected `feature` in `cfg`");
+                        self.err("E0005", "expected `feature` or `arch` in `cfg`");
                     }
                 }
                 _ => self.err("E0005", "expected a feature name string in `cfg`"),
@@ -373,14 +378,58 @@ impl Parser {
         if is_pub {
             self.bump();
         }
+        let mut is_unsafe = false;
         if matches!(self.cur(), Tok::Unsafe) {
-            self.err("E0800", "`unsafe` is not yet supported in Cremona 0.1.0");
+            is_unsafe = true;
             self.bump();
+            self.skip_nls();
         }
         let mut item = match self.cur().clone() {
-            Tok::Fun => self.parse_fun(is_pub).map(Item::Fun),
-            Tok::Struct => self.parse_struct(is_pub).map(Item::Struct),
-            Tok::Enum => self.parse_enum(is_pub).map(Item::Enum),
+            Tok::Ident(lang) if is_unsafe && (lang == "rust" || lang == "kotlin") => {
+                let start = self.prev_span().start;
+                self.bump();
+                self.skip_nls();
+                if let Tok::ForeignBody(body) = self.cur().clone() {
+                    let end = self.cur_span().end;
+                    self.bump();
+                    Some(Item::Foreign(ForeignItem {
+                        id: self.fresh(),
+                        lang: if lang == "rust" {
+                            ForeignLang::Rust
+                        } else {
+                            ForeignLang::Kotlin
+                        },
+                        body,
+                        span: Span::new(start, end),
+                        module: String::new(),
+                        cfg: vec![],
+                    }))
+                } else {
+                    self.err(
+                        "E0005",
+                        format!("expected `{{ ... }}` after `unsafe {}`", lang),
+                    );
+                    None
+                }
+            }
+            Tok::Fun => {
+                if is_unsafe {
+                    self.err("E0800", "`unsafe` is not yet supported in Cremona 0.1.0");
+                }
+                self.parse_fun(is_pub).map(Item::Fun)
+            }
+            Tok::Struct => {
+                if is_unsafe {
+                    self.err("E0800", "`unsafe` is not yet supported in Cremona 0.1.0");
+                }
+                self.parse_struct(is_pub).map(Item::Struct)
+            }
+            Tok::Enum => {
+                if is_unsafe {
+                    self.err("E0800", "`unsafe` is not yet supported in Cremona 0.1.0");
+                }
+                self.parse_enum(is_pub).map(Item::Enum)
+            }
             Tok::Extern => {
                 self.err(
                     "E0800",
@@ -430,8 +479,12 @@ impl Parser {
                 Some(Item::Fun(f)) => f.cfg = cfgs.clone(),
                 Some(Item::Struct(d)) => d.cfg = cfgs.clone(),
                 Some(Item::Enum(d)) => d.cfg = cfgs.clone(),
+                Some(Item::Foreign(fi)) => fi.cfg = cfgs.clone(),
                 _ => {
-                    self.err("E0005", "`cfg` gates `fun`/`struct`/`enum` items only");
+                    self.err(
+                        "E0005",
+                        "`cfg` gates `fun`/`struct`/`enum`/foreign items only",
+                    );
                 }
             }
         }
@@ -3166,10 +3219,365 @@ impl Parser {
         Some(e)
     }
 
+    fn parse_unsafe_expr(&mut self, start: usize) -> Option<Expr> {
+        self.skip_nls();
+        match self.cur().clone() {
+            Tok::LBrace => {
+                let block = self.parse_block()?;
+                let end = block.span.end;
+                Some(Expr {
+                    id: self.fresh(),
+                    span: Span::new(start, end),
+                    kind: ExprKind::UnsafeBlock(block),
+                })
+            }
+            Tok::Ident(w) if w == "asm" => {
+                self.bump();
+                self.parse_inline_asm(start)
+            }
+            Tok::Ident(w) if w == "rust" || w == "kotlin" => {
+                let lang = if w == "rust" {
+                    ForeignLang::Rust
+                } else {
+                    ForeignLang::Kotlin
+                };
+                self.bump();
+                self.parse_inline_foreign(start, lang)
+            }
+            _ => {
+                self.err(
+                    "E0005",
+                    "expected `{ ... }`, `asm(...)`, `rust`, or `kotlin` after `unsafe`",
+                );
+                None
+            }
+        }
+    }
+
+    fn parse_inline_asm(&mut self, start: usize) -> Option<Expr> {
+        self.skip_nls();
+        if !matches!(self.cur(), Tok::LParen) {
+            self.err("E0005", "expected `(` after `unsafe asm`");
+            return None;
+        }
+        self.bump();
+        let mut templates = vec![];
+        let mut operands = vec![];
+        let mut clobbers = vec![];
+        let mut options = AsmOptions::default();
+
+        loop {
+            self.skip_nls();
+            if matches!(self.cur(), Tok::RParen) {
+                break;
+            }
+            match self.cur().clone() {
+                Tok::StrLit(s) if operands.is_empty() && clobbers.is_empty() => {
+                    self.bump();
+                    templates.push(s);
+                }
+                Tok::Ident(kw) if matches!(kw.as_str(), "in" | "out" | "inout" | "lateout") => {
+                    let op_start = self.cur_span().start;
+                    let dir = match kw.as_str() {
+                        "in" => AsmDir::In,
+                        "out" => AsmDir::Out,
+                        "inout" => AsmDir::InOut,
+                        _ => AsmDir::LateOut,
+                    };
+                    self.bump();
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::LParen) {
+                        self.err("E0005", format!("expected `(` after `{}`", kw));
+                        return None;
+                    }
+                    self.bump();
+                    self.skip_nls();
+                    let reg_class = match self.cur().clone() {
+                        Tok::Ident(c) => {
+                            self.bump();
+                            c
+                        }
+                        _ => {
+                            self.err("E0005", "expected register class (e.g. `reg`)");
+                            return None;
+                        }
+                    };
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::RParen) {
+                        self.err("E0005", "expected `)` after register class");
+                        return None;
+                    }
+                    self.bump();
+                    self.skip_nls();
+                    let (expr, place) = match dir {
+                        AsmDir::In => (Some(self.parse_expr()?), None),
+                        AsmDir::Out | AsmDir::InOut | AsmDir::LateOut => {
+                            let e = self.parse_expr()?;
+                            let p = Self::expr_to_place(&e).or_else(|| {
+                                self.err_at(
+                                    "E0005",
+                                    e.span,
+                                    "expected a mutable variable or place for asm output",
+                                );
+                                None
+                            })?;
+                            (None, Some(p))
+                        }
+                    };
+                    let op_end = self.prev_span().end;
+                    operands.push(AsmOperand::Reg {
+                        dir,
+                        reg_class,
+                        expr,
+                        place,
+                        span: Span::new(op_start, op_end),
+                    });
+                }
+                Tok::Const => {
+                    let op_start = self.cur_span().start;
+                    self.bump();
+                    let expr = self.parse_expr()?;
+                    let op_end = expr.span.end;
+                    operands.push(AsmOperand::Const {
+                        expr,
+                        span: Span::new(op_start, op_end),
+                    });
+                }
+                Tok::Ident(kw) if kw == "clobber" => {
+                    self.bump();
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::LParen) {
+                        self.err("E0005", "expected `(` after `clobber`");
+                        return None;
+                    }
+                    self.bump();
+                    loop {
+                        self.skip_nls();
+                        if matches!(self.cur(), Tok::RParen) {
+                            break;
+                        }
+                        if let Tok::StrLit(c) = self.cur().clone() {
+                            self.bump();
+                            clobbers.push(c);
+                        } else {
+                            self.err("E0005", "expected clobber string literal");
+                            return None;
+                        }
+                        self.skip_nls();
+                        if matches!(self.cur(), Tok::Comma) {
+                            self.bump();
+                        } else {
+                            break;
+                        }
+                    }
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::RParen) {
+                        self.err("E0005", "expected `)` after `clobber(...)`");
+                        return None;
+                    }
+                    self.bump();
+                }
+                Tok::Ident(kw) if kw == "options" => {
+                    self.bump();
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::LParen) {
+                        self.err("E0005", "expected `(` after `options`");
+                        return None;
+                    }
+                    self.bump();
+                    loop {
+                        self.skip_nls();
+                        if matches!(self.cur(), Tok::RParen) {
+                            break;
+                        }
+                        if let Tok::Ident(opt) = self.cur().clone() {
+                            self.bump();
+                            match opt.as_str() {
+                                "pure" => options.pure = true,
+                                "nomem" => options.nomem = true,
+                                "readonly" => options.readonly = true,
+                                "nostack" => options.nostack = true,
+                                "preserves_flags" => options.preserves_flags = true,
+                                "att_syntax" => options.att_syntax = true,
+                                _ => {
+                                    self.err("E0005", format!("unknown asm option `{}`", opt));
+                                }
+                            }
+                        } else {
+                            self.err("E0005", "expected asm option name");
+                            return None;
+                        }
+                        self.skip_nls();
+                        if matches!(self.cur(), Tok::Comma) {
+                            self.bump();
+                        } else {
+                            break;
+                        }
+                    }
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::RParen) {
+                        self.err("E0005", "expected `)` after `options(...)`");
+                        return None;
+                    }
+                    self.bump();
+                }
+                _ => {
+                    self.err("E0005", "unexpected token in `unsafe asm(...)`");
+                    return None;
+                }
+            }
+            self.skip_nls();
+            if matches!(self.cur(), Tok::Comma) {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+        self.skip_nls();
+        if !matches!(self.cur(), Tok::RParen) {
+            self.err("E0005", "expected `)` to close `unsafe asm(...)`");
+            return None;
+        }
+        let end = self.cur_span().end;
+        self.bump();
+        Some(Expr {
+            id: self.fresh(),
+            span: Span::new(start, end),
+            kind: ExprKind::InlineAsm(Box::new(InlineAsm {
+                templates,
+                operands,
+                clobbers,
+                options,
+            })),
+        })
+    }
+
+    fn parse_inline_foreign(&mut self, start: usize, lang: ForeignLang) -> Option<Expr> {
+        self.skip_nls();
+        let mut args = vec![];
+        if matches!(self.cur(), Tok::LParen) {
+            self.bump();
+            loop {
+                self.skip_nls();
+                if matches!(self.cur(), Tok::RParen) {
+                    break;
+                }
+                let (name, name_span) = match self.cur().clone() {
+                    Tok::Ident(n) => {
+                        let sp = self.cur_span();
+                        self.bump();
+                        (n, sp)
+                    }
+                    _ => {
+                        self.err("E0005", "expected capture parameter name");
+                        return None;
+                    }
+                };
+                self.skip_nls();
+                if !matches!(self.cur(), Tok::Colon) {
+                    self.err("E0005", "expected `:` after capture parameter name");
+                    return None;
+                }
+                self.bump();
+                let ty = self.parse_type()?;
+                self.skip_nls();
+                if !matches!(self.cur(), Tok::Eq) {
+                    self.err("E0005", "expected `=` and capture expression");
+                    return None;
+                }
+                self.bump();
+                let expr = self.parse_expr()?;
+                args.push(ForeignArg {
+                    name,
+                    name_span,
+                    ty,
+                    expr,
+                });
+                self.skip_nls();
+                if matches!(self.cur(), Tok::Comma) {
+                    self.bump();
+                } else {
+                    break;
+                }
+            }
+            self.skip_nls();
+            if !matches!(self.cur(), Tok::RParen) {
+                self.err("E0005", "expected `)` to close capture list");
+                return None;
+            }
+            self.bump();
+        }
+        self.skip_nls();
+        let (ret, ret_span) = if matches!(self.cur(), Tok::Arrow) {
+            self.bump();
+            let sp = self.cur_span();
+            let ty = self.parse_type()?;
+            (ty, Span::new(sp.start, self.prev_span().end))
+        } else {
+            (Ty::Unit, self.cur_span())
+        };
+        self.skip_nls();
+        let body = match self.cur().clone() {
+            Tok::ForeignBody(b) => {
+                let end = self.cur_span().end;
+                self.bump();
+                return Some(Expr {
+                    id: self.fresh(),
+                    span: Span::new(start, end),
+                    kind: ExprKind::InlineForeign(Box::new(InlineForeign {
+                        lang,
+                        args,
+                        ret,
+                        ret_span,
+                        body: b,
+                    })),
+                });
+            }
+            _ => {
+                self.err("E0005", "expected `{ ... }` foreign code block");
+                return None;
+            }
+        };
+        #[allow(unreachable_code)]
+        {
+            let _ = body;
+            None
+        }
+    }
+
+fn expr_to_place(e: &Expr) -> Option<Place> {
+    match &e.kind {
+        ExprKind::Var(n) => Some(Place::Var(n.clone(), e.span)),
+        ExprKind::Field { base, field, .. } => Some(Place::Field {
+            base: Box::new(Self::expr_to_place(base)?),
+            field: field.clone(),
+            span: e.span,
+        }),
+        ExprKind::Index { base, indices } => Some(Place::Index {
+            base: Box::new(Self::expr_to_place(base)?),
+            indices: indices.clone(),
+            span: e.span,
+        }),
+        ExprKind::Unary {
+            op: UnOp::Deref,
+            expr,
+        } => Some(Place::Deref {
+            inner: Box::new(Self::expr_to_place(expr)?),
+            span: e.span,
+        }),
+        _ => None,
+    }
+}
+
     fn parse_primary(&mut self) -> Option<Expr> {
         self.skip_nls();
         let sp = self.cur_span();
         match self.cur().clone() {
+            Tok::Unsafe => {
+                let u_start = self.cur_span().start;
+                self.bump();
+                self.parse_unsafe_expr(u_start)
+            }
             Tok::IntLit(v) => {
                 self.bump();
                 // Numeric suffix (C1): pins the literal type via a cast node
@@ -3628,7 +4036,6 @@ impl Parser {
             | Tok::Struct
             | Tok::Enum
             | Tok::Pub
-            | Tok::Unsafe
             | Tok::Extern
             | Tok::Trait
             | Tok::Impl
@@ -3639,6 +4046,26 @@ impl Parser {
             | Tok::Use
             | Tok::Where
             | Tok::LBracket => true,
+            Tok::Unsafe => {
+                let mut j = self.pos + 1;
+                while matches!(self.toks.get(j).map(|t| &t.kind), Some(Tok::Nl)) {
+                    j += 1;
+                }
+                match self.toks.get(j).map(|t| &t.kind) {
+                    Some(Tok::Fun | Tok::Struct | Tok::Enum | Tok::Extern) => true,
+                    Some(Tok::Ident(w)) if w == "rust" || w == "kotlin" => {
+                        let mut k = j + 1;
+                        while matches!(self.toks.get(k).map(|t| &t.kind), Some(Tok::Nl)) {
+                            k += 1;
+                        }
+                        matches!(
+                            self.toks.get(k).map(|t| &t.kind),
+                            Some(Tok::ForeignBody(_))
+                        )
+                    }
+                    _ => false,
+                }
+            }
             Tok::Ident(w) if w == "import" || w == "module" => true,
             _ => false,
         }

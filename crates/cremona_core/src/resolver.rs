@@ -71,6 +71,7 @@ impl Crate {
         let mut funs = vec![];
         let mut structs = vec![];
         let mut enums = vec![];
+        let mut foreign_items = vec![];
         let mut imports = vec![];
         // Joint span is the entry's (entry-first diagnostics like E0603
         // attribute there).
@@ -83,6 +84,7 @@ impl Crate {
             funs.extend(u.program.funs.iter().cloned());
             structs.extend(u.program.structs.iter().cloned());
             enums.extend(u.program.enums.iter().cloned());
+            foreign_items.extend(u.program.foreign_items.iter().cloned());
             imports.extend(u.program.imports.iter().cloned());
         }
         Program {
@@ -91,6 +93,7 @@ impl Crate {
             funs,
             structs,
             enums,
+            foreign_items,
             // Script synthesis already ran per unit in `load_unit`
             // (entry `top` became `main`; anything else errored).
             top: vec![],
@@ -438,7 +441,15 @@ impl Loader {
     /// once (E0401 with the known list); the item is dropped either way.
     fn cfg_on(&mut self, cfg: &[String], display: &str) -> bool {
         let mut on = true;
+        let target_arch = std::env::var("CREMONA_TARGET_ARCH")
+            .unwrap_or_else(|_| std::env::consts::ARCH.to_string());
         for f in cfg {
+            if let Some(arch) = f.strip_prefix("arch:") {
+                if arch != target_arch {
+                    on = false;
+                }
+                continue;
+            }
             if !self.known_features.contains(f) {
                 if !self.flagged.contains(f) {
                     self.flagged.push(f.clone());
@@ -551,6 +562,13 @@ impl Loader {
             }
         }
         program.enums = kept_enums;
+        let mut kept_foreign = vec![];
+        for fi in program.foreign_items.drain(..) {
+            if self.cfg_on(&fi.cfg, display) {
+                kept_foreign.push(fi);
+            }
+        }
+        program.foreign_items = kept_foreign;
         // Non-entry files must declare the module their path implies.
         let module = if expected.is_empty() {
             String::new()
@@ -1109,6 +1127,36 @@ fn scan_expr(e: &crate::ast::Expr, saw_try: &mut bool, saw_ret_val: &mut bool) {
                 scan_expr(a, saw_try, saw_ret_val);
             }
         }
+        UnsafeBlock(b) => {
+            for s in &b.stmts {
+                scan_stmt(s, saw_try, saw_ret_val);
+            }
+            if let Some(t) = &b.tail {
+                scan_expr(t, saw_try, saw_ret_val);
+            }
+        }
+        InlineAsm(asm) => {
+            for op in &asm.operands {
+                match op {
+                    crate::ast::AsmOperand::Reg { expr, place, .. } => {
+                        if let Some(ex) = expr {
+                            scan_expr(ex, saw_try, saw_ret_val);
+                        }
+                        if let Some(pl) = place {
+                            scan_place(pl, saw_try, saw_ret_val);
+                        }
+                    }
+                    crate::ast::AsmOperand::Const { expr, .. } => {
+                        scan_expr(expr, saw_try, saw_ret_val);
+                    }
+                }
+            }
+        }
+        InlineForeign(f) => {
+            for a in &f.args {
+                scan_expr(&a.expr, saw_try, saw_ret_val);
+            }
+        }
     }
 }
 
@@ -1142,6 +1190,9 @@ pub fn renumber(prog: &mut Program) {
     }
     for d in &mut prog.enums {
         d.id = bump(&mut next);
+    }
+    for fi in &mut prog.foreign_items {
+        fi.id = bump(&mut next);
     }
 }
 
@@ -1308,6 +1359,27 @@ fn renumber_expr(e: &mut crate::ast::Expr, next: &mut crate::ast::NodeId) {
         StructLit { fields, .. } => {
             for (_, _, fe) in fields {
                 renumber_expr(fe, next);
+            }
+        }
+        UnsafeBlock(b) => renumber_block(b, next),
+        InlineAsm(asm) => {
+            for op in &mut asm.operands {
+                match op {
+                    crate::ast::AsmOperand::Reg { expr, place, .. } => {
+                        if let Some(ex) = expr {
+                            renumber_expr(ex, next);
+                        }
+                        if let Some(pl) = place {
+                            renumber_place(pl, next);
+                        }
+                    }
+                    crate::ast::AsmOperand::Const { expr, .. } => renumber_expr(expr, next),
+                }
+            }
+        }
+        InlineForeign(f) => {
+            for a in &mut f.args {
+                renumber_expr(&mut a.expr, next);
             }
         }
         If {

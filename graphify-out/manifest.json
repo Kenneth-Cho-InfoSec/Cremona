@@ -1,0 +1,2022 @@
+{
+  ".github/workflows/ci.yml": {
+    "mtime": 1794869089.618926,
+    "seen": 1794869091.9445972,
+    "ast_hash": "95696878106953eae900731b27f4486a",
+    "semantic_hash": "95696878106953eae900731b27f4486a"
+  },
+  "Cargo.toml": {
+    "mtime": 1794869089.618926,
+    "seen": 1794869091.9446507,
+    "ast_hash": "2cf2c77356502597952490b21e9988cc",
+    "semantic_hash": "2cf2c77356502597952490b21e9988cc",
+    "ast_empty": true
+  },
+  "crates/cremona_cli/Cargo.toml": {
+    "mtime": 1795187794.4177933,
+    "seen": 1795187931.1478314,
+    "ast_hash": "ca12dc3382595a12eb938bc8e3483479",
+    "semantic_hash": ""
+  },
+  "crates/cremona_cli/src/main.rs": {
+    "mtime": 1795820515.4163585,
+    "seen": 1795820751.9206567,
+    "ast_hash": "bd4dcfa3424ab5bfa05a1f9b8093bcde",
+    "semantic_hash": ""
+  },
+  "crates/cremona_cli/tests/security.rs": {
+    "mtime": 1794869089.6194522,
+    "seen": 1794869091.9447181,
+    "ast_hash": "5fe7771176c81f4770f351ae3acf9a3d",
+    "semantic_hash": "5fe7771176c81f4770f351ae3acf9a3d"
+  },
+  "crates/cremona_core/Cargo.toml": {
+    "mtime": 1795187794.4177933,
+    "seen": 1795187931.1478384,
+    "ast_hash": "ecf3743c1a2193f082d6316faeb9639b",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/ast.rs": {
+    "mtime": 1795820316.531578,
+    "seen": 1795820751.9206653,
+    "ast_hash": "48078743b761466b1d679595ca31585b",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/codegen.rs": {
+    "mtime": 1795820641.327217,
+    "seen": 1795820751.9206672,
+    "ast_hash": "cc45cf64e6e49ba4967d265228a84531",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/diag.rs": {
+    "mtime": 1794869089.6199431,
+    "seen": 1794869091.9448276,
+    "ast_hash": "2f4ff693322bd7956e8bdf28afb5a428",
+    "semantic_hash": "2f4ff693322bd7956e8bdf28afb5a428"
+  },
+  "crates/cremona_core/src/lexer.rs": {
+    "mtime": 1795820308.077586,
+    "seen": 1795820751.9206748,
+    "ast_hash": "1792a20b39e956cec62d86d85b10193a",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/lib.rs": {
+    "mtime": 1795820463.9904187,
+    "seen": 1795820751.9206772,
+    "ast_hash": "ad768e61435f0d8affee62bde41f67d9",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/manifest.rs": {
+    "mtime": 1795820360.7245371,
+    "seen": 1795820751.9206786,
+    "ast_hash": "1a7af1fc2bd277562adcf42271537bc9",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/ownership.rs": {
+    "mtime": 1795820680.8581738,
+    "seen": 1795820751.9206803,
+    "ast_hash": "57988773a5632606ef9c134252d23803",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/parser.rs": {
+    "mtime": 1795820658.5091982,
+    "seen": 1795820751.920682,
+    "ast_hash": "09a9bee0d5a7858629777505b93a9c32",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/pipeline.rs": {
+    "mtime": 1794869089.6201434,
+    "seen": 1794869091.9450042,
+    "ast_hash": "7a952dd9c7fdfb7dc2d24a79a00d5daf",
+    "semantic_hash": "7a952dd9c7fdfb7dc2d24a79a00d5daf"
+  },
+  "crates/cremona_core/src/resolver.rs": {
+    "mtime": 1795820572.2852929,
+    "seen": 1795820751.920686,
+    "ast_hash": "13b3970bcaacd026e2cc56034cad091e",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/sema.rs": {
+    "mtime": 1795820575.699289,
+    "seen": 1795820751.9206877,
+    "ast_hash": "70cff282d08437488f7746749c707c54",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/sha256.rs": {
+    "mtime": 1794869089.6201434,
+    "seen": 1794869091.945083,
+    "ast_hash": "e84a9479f97fd943dcb3661b395df3a2",
+    "semantic_hash": "e84a9479f97fd943dcb3661b395df3a2"
+  },
+  "crates/cremona_core/src/source.rs": {
+    "mtime": 1794869089.6201434,
+    "seen": 1794869091.9451087,
+    "ast_hash": "7e1e4057762598841c43c95e782b6158",
+    "semantic_hash": "7e1e4057762598841c43c95e782b6158"
+  },
+  "crates/cremona_core/src/token.rs": {
+    "mtime": 1795820293.8715992,
+    "seen": 1795820751.920693,
+    "ast_hash": "fc2db712b179ef40b41a2460f46224a0",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/units.rs": {
+    "mtime": 1794869089.6211433,
+    "seen": 1794869091.9451602,
+    "ast_hash": "bc73378ae17fd6c04d43f0bdd550d4ed",
+    "semantic_hash": "bc73378ae17fd6c04d43f0bdd550d4ed"
+  },
+  "crates/cremona_core/tests/codegen_fp.rs": {
+    "mtime": 1794869089.6211433,
+    "seen": 1794869091.9451864,
+    "ast_hash": "9a1eb89bc8901d7b0c945e48ef81b246",
+    "semantic_hash": "9a1eb89bc8901d7b0c945e48ef81b246"
+  },
+  "crates/cremona_core/tests/front_end.rs": {
+    "mtime": 1794869089.622118,
+    "seen": 1794869091.9452128,
+    "ast_hash": "c6c17805ff8b5127b3146ff90f0b0bd1",
+    "semantic_hash": "c6c17805ff8b5127b3146ff90f0b0bd1"
+  },
+  "crates/cremona_core/tests/fuzz_soup.rs": {
+    "mtime": 1794869089.622118,
+    "seen": 1794869091.9452384,
+    "ast_hash": "1e0190763c22772ae17b86e2fb61f6ed",
+    "semantic_hash": "1e0190763c22772ae17b86e2fb61f6ed"
+  },
+  "cremona-tests/data/typed_json.json": {
+    "mtime": 1794869089.655976,
+    "seen": 1794869091.9452639,
+    "ast_hash": "899cdab8c38448a813360da753e1980a",
+    "semantic_hash": "899cdab8c38448a813360da753e1980a",
+    "ast_empty": true
+  },
+  "docs/library_ecosystem_roadmap/evidence/sqrt_sweep_1m.json": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794869091.9452653,
+    "ast_hash": "c62a4325343666d8082735ac1c63876a",
+    "semantic_hash": "c62a4325343666d8082735ac1c63876a",
+    "ast_empty": true
+  },
+  "scripts/compare_oracles.py": {
+    "mtime": 1794869089.6645236,
+    "seen": 1794869091.9452672,
+    "ast_hash": "055d893e9da852bb2eaa48909eed1848",
+    "semantic_hash": "055d893e9da852bb2eaa48909eed1848"
+  },
+  "scripts/fuzz_binary_formats.py": {
+    "mtime": 1794869089.6645236,
+    "seen": 1794869091.9452887,
+    "ast_hash": "29e48179e1b040f3916de1ea7fe6f229",
+    "semantic_hash": "29e48179e1b040f3916de1ea7fe6f229"
+  },
+  "scripts/make_arrow_fixtures.py": {
+    "mtime": 1794869089.6645236,
+    "seen": 1794869091.9453094,
+    "ast_hash": "88b5f35c2ff464deac757b67218056a6",
+    "semantic_hash": "88b5f35c2ff464deac757b67218056a6"
+  },
+  "scripts/make_parquet_fixtures.py": {
+    "mtime": 1794869089.6645236,
+    "seen": 1794869091.94533,
+    "ast_hash": "20bdbe0f7d68ff7562a88b42059d8027",
+    "semantic_hash": "20bdbe0f7d68ff7562a88b42059d8027"
+  },
+  "scripts/oracle_schema.json": {
+    "mtime": 1794869089.6645236,
+    "seen": 1794869091.945351,
+    "ast_hash": "d246622de791225eee4588c238148152",
+    "semantic_hash": "d246622de791225eee4588c238148152",
+    "ast_empty": true
+  },
+  "scripts/sqrt_sweep.py": {
+    "mtime": 1794869089.6645236,
+    "seen": 1794869091.9453526,
+    "ast_hash": "96e0d4755b3b6443748a4a0028112124",
+    "semantic_hash": "96e0d4755b3b6443748a4a0028112124"
+  },
+  "scripts/tests/test_compare_oracles.py": {
+    "mtime": 1794869089.6645236,
+    "seen": 1794869091.9453733,
+    "ast_hash": "44569b634aed1124c21e1c89f3c46282",
+    "semantic_hash": "44569b634aed1124c21e1c89f3c46282"
+  },
+  "website-revamp/build_pages.py": {
+    "mtime": 1794869089.6675043,
+    "seen": 1794869091.945397,
+    "ast_hash": "cedd6175665e17723942917b85cc54af",
+    "semantic_hash": "cedd6175665e17723942917b85cc54af"
+  },
+  "website-revamp/site/app.js": {
+    "mtime": 1794869089.6675043,
+    "seen": 1794869091.9454186,
+    "ast_hash": "d9c2cacfc2f07375f2aab36ffde1dbaa",
+    "semantic_hash": "d9c2cacfc2f07375f2aab36ffde1dbaa"
+  },
+  "website-revamp/source-text/_extract_pages.py": {
+    "mtime": 1794869089.6700993,
+    "seen": 1794869091.9454417,
+    "ast_hash": "24444eb2d9b6738e3deece40263c4a67",
+    "semantic_hash": "24444eb2d9b6738e3deece40263c4a67"
+  },
+  "README.md": {
+    "mtime": 1795820704.4851477,
+    "seen": 1795820751.9210773,
+    "ast_hash": "ae65f5c01f03f32298246e7a53c2b29a",
+    "semantic_hash": ""
+  },
+  "cremona-tests/data/README.md": {
+    "mtime": 1794869089.6551433,
+    "seen": 1794870570.243755,
+    "ast_hash": "c12a2e87c2ce482ffaae271e6af6d720",
+    "semantic_hash": ""
+  },
+  "docs/implementation/ARCHITECTURE.md": {
+    "mtime": 1795820703.0621493,
+    "seen": 1795820751.9210832,
+    "ast_hash": "387902e4437641aa800f0d30c01159bf",
+    "semantic_hash": ""
+  },
+  "docs/implementation/COMPILER_PLAN.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.2437572,
+    "ast_hash": "a9f4fb18a030cfd1d5dfc4b7af855c49",
+    "semantic_hash": ""
+  },
+  "docs/implementation/DICT_SPEC.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.2437584,
+    "ast_hash": "eca041d7c5264cd777c2a549d894c8aa",
+    "semantic_hash": ""
+  },
+  "docs/implementation/IMPLEMENTATION_STATUS.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.2437596,
+    "ast_hash": "187246455c08e79841c9ecad914154ec",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-0.1.0-REMAINING.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.2437606,
+    "ast_hash": "125271158b7dada8e6664c52c2fe86f5",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-0.2.0.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.243762,
+    "ast_hash": "a7e23faddb3b753e89e853d46e5e23c4",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-GAP-FSHARP.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.243763,
+    "ast_hash": "21c9cf9d583a3f95402a723874a374c1",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-GAP-JULIA.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.243764,
+    "ast_hash": "49d96ca5c06640e300e03b2923b7d2e1",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-GAP-R.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.2437649,
+    "ast_hash": "8adce85798d6ff0733a6a79f2be5166a",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-R-GAPS.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.243766,
+    "ast_hash": "f3116b2a909c822f56dbd960f31e3f4f",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-STAT-01.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.243767,
+    "ast_hash": "9cd1d2f5c7bce37d7f14339ab547b40d",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-STAT-02.md": {
+    "mtime": 1794869089.658932,
+    "seen": 1794870570.243768,
+    "ast_hash": "070406b288833940d55e43d8af5fd1d0",
+    "semantic_hash": ""
+  },
+  "docs/implementation/PLAN-TYPED-FRAMES.md": {
+    "mtime": 1794869089.6591432,
+    "seen": 1794870570.2437692,
+    "ast_hash": "5abdf9a8a239cd2ed22b4dcb2f738f83",
+    "semantic_hash": ""
+  },
+  "docs/implementation/R-LIBRARIES.md": {
+    "mtime": 1794869089.6591432,
+    "seen": 1794870570.2437704,
+    "ast_hash": "228f75c508aee41074bb1cfa6ed9f487",
+    "semantic_hash": ""
+  },
+  "docs/implementation/SPECIFICATION_GAPS.md": {
+    "mtime": 1794869089.6591432,
+    "seen": 1794870570.2437713,
+    "ast_hash": "e08186b3f8034cd38ee909dddf323da0",
+    "semantic_hash": ""
+  },
+  "docs/implementation/TEST_STRATEGY.md": {
+    "mtime": 1794869089.6591432,
+    "seen": 1794870570.2437725,
+    "ast_hash": "c4f9f73b965ed72725992c6c14a6fdb2",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/00_executive_vision.md": {
+    "mtime": 1794869089.6591432,
+    "seen": 1794870570.2437735,
+    "ast_hash": "06c1c25764fb7b6306ccc517fce3a41f",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/01_ecosystem_architecture.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437744,
+    "ast_hash": "7efce78ac1f68f34382b1e5abe4c05fa",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/02_library_opportunities.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437756,
+    "ast_hash": "6657500c5ffeea030eb4e4e5b7eb777c",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/03_performance_and_machine_code.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437766,
+    "ast_hash": "85cd6ed1fb4d613f3cc9c44c223d42eb",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/04_developer_experience.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437778,
+    "ast_hash": "fa5bdc9960eb1cc5154403e03f474f20",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/05_implementation_roadmap.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437792,
+    "ast_hash": "ed5ee7308a76a82ace3fdf70fd6cae71",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/06_actionable_task_list.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437801,
+    "ast_hash": "4b39dded05ee552d745b06a86f35e733",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/07_impact_estimates.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.243781,
+    "ast_hash": "fc083e4bc6eaf5d028ef2a1164550b1b",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/08_open_questions_and_research.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.243782,
+    "ast_hash": "7c4210b8c13469346b32f184fd2e4b11",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/09_completion_status.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437832,
+    "ast_hash": "0ad15c6c0b1b438e551817da1c9da2b1",
+    "semantic_hash": ""
+  },
+  "docs/library_ecosystem_roadmap/README.md": {
+    "mtime": 1794869089.6602345,
+    "seen": 1794870570.2437842,
+    "ast_hash": "d2c0218e3ff20e7ad3751ced12be4567",
+    "semantic_hash": ""
+  },
+  "docs/security/PRELIMINARY_SECURITY_ASSESSMENT.md": {
+    "mtime": 1794869089.6621432,
+    "seen": 1794870570.2437851,
+    "ast_hash": "1c25a8aac03e133d28097b8dc40f0fd0",
+    "semantic_hash": ""
+  },
+  "scripts/README.md": {
+    "mtime": 1794869089.6636555,
+    "seen": 1794870570.2437882,
+    "ast_hash": "ed87a0de5a63c99bcd994534c43f1571",
+    "semantic_hash": ""
+  },
+  "website-revamp/DESIGN.md": {
+    "mtime": 1794869089.6661432,
+    "seen": 1794870570.243789,
+    "ast_hash": "8f8885869fc00b0d2c742a75dca49cea",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/docs.html": {
+    "mtime": 1794869089.6681433,
+    "seen": 1794870570.2437901,
+    "ast_hash": "f588dd451b6e250cc24eb1009f9f25eb",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/examples.html": {
+    "mtime": 1794869089.6681433,
+    "seen": 1794870570.243791,
+    "ast_hash": "f2b3008258d7240415b8891326739e06",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/index.html": {
+    "mtime": 1794869089.6681433,
+    "seen": 1794870570.243792,
+    "ast_hash": "94cb1c8e5341554e17d41eee9270d88f",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/privacy.html": {
+    "mtime": 1794869089.6681433,
+    "seen": 1794870570.2437932,
+    "ast_hash": "f15d118921533bda0ad91fbc90693344",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/robots.txt": {
+    "mtime": 1794869089.6681433,
+    "seen": 1794870570.2437942,
+    "ast_hash": "e581992e19ee4fd3d9ec178a743b404b",
+    "semantic_hash": ""
+  },
+  "website-revamp/source-text/README.txt": {
+    "mtime": 1794869089.6691432,
+    "seen": 1794870570.2437952,
+    "ast_hash": "7df9ea8329cf130185bbefec434fc73b",
+    "semantic_hash": ""
+  },
+  "website-revamp/source-text/all-pages.txt": {
+    "mtime": 1794869089.6700993,
+    "seen": 1794870570.243796,
+    "ast_hash": "faf2c69ec96e1df9ba7eed3b4e9da3c2",
+    "semantic_hash": ""
+  },
+  "website-revamp/source-text/docs.txt": {
+    "mtime": 1794869089.6700993,
+    "seen": 1794870570.243797,
+    "ast_hash": "952e13f870a3ed54da7ec6a0c60c0b50",
+    "semantic_hash": ""
+  },
+  "website-revamp/source-text/examples.txt": {
+    "mtime": 1794869089.6700993,
+    "seen": 1794870570.243798,
+    "ast_hash": "305ac954ce06b9976bbe78286e36df42",
+    "semantic_hash": ""
+  },
+  "website-revamp/source-text/index.txt": {
+    "mtime": 1794869089.6700993,
+    "seen": 1794870570.243799,
+    "ast_hash": "c8b15f5253fb6cfc20449d33bb5c9d19",
+    "semantic_hash": ""
+  },
+  "website-revamp/source-text/site-outline.txt": {
+    "mtime": 1794869089.6700993,
+    "seen": 1794870570.2438002,
+    "ast_hash": "50097371fa7e0820eb51e7f68b6538ed",
+    "semantic_hash": ""
+  },
+  "website-revamp/source-text/style-css.txt": {
+    "mtime": 1794869089.6700993,
+    "seen": 1794870570.243801,
+    "ast_hash": "cd7f19a468be9dcfa82088c1af7e4804",
+    "semantic_hash": ""
+  },
+  "docs/logo.png": {
+    "mtime": 1794869089.6621432,
+    "seen": 1794870570.243802,
+    "ast_hash": "bf4560458a8de6cf5db3f7ef290fb485",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/assets/favicon.png": {
+    "mtime": 1794869089.6677873,
+    "seen": 1794870570.243803,
+    "ast_hash": "2e63a5c4d61883a260a31e60c124ddf5",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/assets/logo-128.png": {
+    "mtime": 1794869089.6679304,
+    "seen": 1794870570.2438042,
+    "ast_hash": "b2958b260acc7cb3e6a110cea9e3ebbd",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/assets/logo.png": {
+    "mtime": 1794869089.6679304,
+    "seen": 1794870570.2438054,
+    "ast_hash": "9aeb1a0c4840c962a5178c9df08a0014",
+    "semantic_hash": ""
+  },
+  "website-revamp/site/assets/og.png": {
+    "mtime": 1794869089.6681433,
+    "seen": 1794870570.2438073,
+    "ast_hash": "717403ef20c83a67da8e0c0ac636dbd8",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/Cli/.github/workflows/build.yml": {
+    "mtime": 1794871708.8873448,
+    "seen": 1795186363.6095529,
+    "ast_hash": "dbbb8919cd6a7b31c90dddf675a092bb",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/Cli/lake-manifest.json": {
+    "mtime": 1794871708.8880706,
+    "seen": 1795186363.60957,
+    "ast_hash": "8b33d9e6ab00266b467c3629f1cb3c5d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/LeanSearchClient/.github/workflows/lean_action_ci.yml": {
+    "mtime": 1794871692.828158,
+    "seen": 1795186363.6095731,
+    "ast_hash": "b8f1b9aa45387f4bad09c32d719112ba",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/LeanSearchClient/lake-manifest.json": {
+    "mtime": 1794871692.8288677,
+    "seen": 1795186363.6095762,
+    "ast_hash": "f77ad00ce35e540f05e72bcd5330c300",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/Qq/.github/workflows/build.yml": {
+    "mtime": 1794871703.6081583,
+    "seen": 1795186363.609579,
+    "ast_hash": "5a5256510da1c67da4d07d30c7fe5db2",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/Qq/lake-manifest.json": {
+    "mtime": 1794871703.6094115,
+    "seen": 1795186363.6095824,
+    "ast_hash": "f28b23e01ae8b032e47e09d7ef08ed23",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/aesop/.github/dependabot.yml": {
+    "mtime": 1794871701.0159907,
+    "seen": 1795186363.6095848,
+    "ast_hash": "ff49abc8099b4beb83d5bc78c4c0ca2f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/aesop/.github/workflows/build.yml": {
+    "mtime": 1794871701.0172813,
+    "seen": 1795186363.6095874,
+    "ast_hash": "f2dd87992c1c3fd5bf5eb561f5e946ea",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/aesop/lake-manifest.json": {
+    "mtime": 1794871701.0279906,
+    "seen": 1795186363.6095903,
+    "ast_hash": "206452f225990dd3ab66195b13a6b7cc",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/build.yml": {
+    "mtime": 1794871706.2977595,
+    "seen": 1795186363.609593,
+    "ast_hash": "a790716364ae3171860c7ba9ad593723",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/docs-deploy.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6095955,
+    "ast_hash": "b85ecc43a6c21b165b3dcfb4d28a357e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/docs-release.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6095982,
+    "ast_hash": "fadd3440a3d0d919a512cd5b350397a7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/labels-from-comments.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6096008,
+    "ast_hash": "38f9a56163fc537fac0abbe40f438b9b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/labels-from-status.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6096034,
+    "ast_hash": "5e02fdcfc913cecd18f06238ddc17d63",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/merge_conflicts.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6096058,
+    "ast_hash": "275ea32a016fcdbc0215372ff813eddf",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/nightly_bump_toolchain.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6096084,
+    "ast_hash": "32d1d46de1faab2e183352741aab8295",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/nightly_detect_failure.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.609611,
+    "ast_hash": "fcafd93971b173702f9840155d9f216d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/nightly_merge_master.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6096137,
+    "ast_hash": "7e35b8e491ed323db4a57321a5e868af",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.github/workflows/test_mathlib.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6096156,
+    "ast_hash": "6c0e7b8b3b0010d88230412d2fa1003e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/.gitpod.yml": {
+    "mtime": 1794871706.2978473,
+    "seen": 1795186363.6096184,
+    "ast_hash": "5a5553386706a4244fc6dc5995604cf1",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/lake-manifest.json": {
+    "mtime": 1794871706.3117976,
+    "seen": 1795186363.609621,
+    "ast_hash": "8908580727684b5b840d082a8bc21b7f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/scripts/create-adaptation-pr.sh": {
+    "mtime": 1794871706.3120265,
+    "seen": 1795186363.6096237,
+    "ast_hash": "3cd2ccf7253d80e5a4a6c81b90f6dd5d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/scripts/lintWhitespace.sh": {
+    "mtime": 1794871706.3120265,
+    "seen": 1795186363.6096263,
+    "ast_hash": "7ed9a3f7278641f3f1de49a5aab87fa8",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/scripts/nolints.json": {
+    "mtime": 1794871706.3120265,
+    "seen": 1795186363.609629,
+    "ast_hash": "54bbb1df1cefbd7745e68fd4e827634c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/scripts/noshake.json": {
+    "mtime": 1794871706.3120265,
+    "seen": 1795186363.6096313,
+    "ast_hash": "c1180d9dbd41ec8dc18e7a936b2b550f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/scripts/updateBatteries.sh": {
+    "mtime": 1794871706.3120265,
+    "seen": 1795186363.6096337,
+    "ast_hash": "a0d7e5d73ea4ad24c9df4342523d2d36",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/.github/workflows/build.yml": {
+    "mtime": 1794871695.28232,
+    "seen": 1795186363.609636,
+    "ast_hash": "9b3d072ac3d3b1cff5d08496450b0fcd",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/.gitpod.yml": {
+    "mtime": 1794871695.28232,
+    "seen": 1795186363.6096387,
+    "ast_hash": "829c705b9d0dc8404f487aa1bd8ed1bb",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/html-template/vendor/graphology-library.min.js": {
+    "mtime": 1794871695.2872734,
+    "seen": 1795186363.6096413,
+    "ast_hash": "8571d574a53e6a6ce9e7bf3f16eaf9c6",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/html-template/vendor/graphology.min.js": {
+    "mtime": 1794871695.2872734,
+    "seen": 1795186363.6096437,
+    "ast_hash": "0af6ff19f81879aa97cbb5f6f4139f68",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/html-template/vendor/sigma.min.js": {
+    "mtime": 1794871695.2872734,
+    "seen": 1795186363.6096466,
+    "ast_hash": "a3653ffab0100552ac23a97984b23c1e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/lake-manifest.json": {
+    "mtime": 1794871695.2872734,
+    "seen": 1795186363.60965,
+    "ast_hash": "9d37059331927af574834cd9ac0d761b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.devcontainer/devcontainer.json": {
+    "mtime": 1794871685.7715461,
+    "seen": 1795186363.609653,
+    "ast_hash": "4220bffbfe43613134206467f05fc8de",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/actionlint.yml": {
+    "mtime": 1794871685.772015,
+    "seen": 1795186363.6096556,
+    "ast_hash": "2e7d4a8b1e8ec358f9602b26b2791a0b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/actions/cache-trust-dispatch/action.yml": {
+    "mtime": 1794871685.772114,
+    "seen": 1795186363.609658,
+    "ast_hash": "3341d0f11dff3847e2f956e8e03ae822",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/actions/get-cache/action.yml": {
+    "mtime": 1794871685.772114,
+    "seen": 1795186363.6096606,
+    "ast_hash": "8d3624dcaac6f98c3feeac7b1cda3635",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/actions/get-mathlib-ci/action.yml": {
+    "mtime": 1794871685.77237,
+    "seen": 1795186363.6096632,
+    "ast_hash": "8f89a8ec7509fb9577bbf584e3646aa3",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/actions/get-tools/action.yml": {
+    "mtime": 1794871685.77237,
+    "seen": 1795186363.6096659,
+    "ast_hash": "f1e27ae5130e2a103679292f1b5468e1",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/actions/setup-build-env/action.yml": {
+    "mtime": 1794871685.77237,
+    "seen": 1795186363.6096683,
+    "ast_hash": "94c2fe27b1995312618c9fc6b1c2f877",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/dependabot.yml": {
+    "mtime": 1794871685.77237,
+    "seen": 1795186363.6096709,
+    "ast_hash": "21e95c9729ea71133268efcf012dd36d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/PR_summary.yml": {
+    "mtime": 1794871685.77237,
+    "seen": 1795186363.6096737,
+    "ast_hash": "67a146b05e47cc61eac6165f7acd0428",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/actionlint.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096764,
+    "ast_hash": "b504fb1dc6337de84ab8ba5f2d3c0357",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/add_label_from_diff.yaml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096792,
+    "ast_hash": "f697aeeff2315cdee745a929e230c2b5",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/bors.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096814,
+    "ast_hash": "17d4365cef5e4b3edc52d5f87dc33b03",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/bot_fix_style.yaml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096842,
+    "ast_hash": "96bcd365708a999c16ca33df3f1c2602",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/build.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096866,
+    "ast_hash": "3d5dc51931ed929c5b398ae559ad3661",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/build_fork.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096888,
+    "ast_hash": "a306ae63d399ee236a965a78437100a8",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/build_template.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096916,
+    "ast_hash": "e11fbb2dfbbb7ad40b4a8c9d18ca5338",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/cache_test.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.609694,
+    "ast_hash": "822f72a9f6574c0e216d118e81f7211e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/check_pr_titles.yaml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096969,
+    "ast_hash": "fc2f9cb2165a7b3126541033137d7ea6",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/ci_dev.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6096992,
+    "ast_hash": "e882db3ebbe65c66e25fc42648a03953",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/commit_verification.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097019,
+    "ast_hash": "5ac7945766a39cbaf2197fc919f3ad59",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/commit_verification_wf_run.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097045,
+    "ast_hash": "9bda6e7703f21069601b205483c046e1",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/daily-master-tag.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.609708,
+    "ast_hash": "d1ab6a026e321a81167a5bc8a69f00da",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/daily.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097107,
+    "ast_hash": "d1ea4dcd892a643d7c81b9a495e0643e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/decls-diff.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097133,
+    "ast_hash": "e162ced8db87d000aebf985911604a3d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/dependent-issues.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.609716,
+    "ast_hash": "97a78e644b0fe61a0dd70864052f9930",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/docker_build.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097186,
+    "ast_hash": "3a68a4edfd8a29303c5eab03928017ae",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/export_crossrefs.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097214,
+    "ast_hash": "76de4d7cc6887077022663961caa7a5f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/export_telemetry.yaml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.609724,
+    "ast_hash": "ab5116482f13cd7d9b86c80b300d7fec",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/label_new_contributor.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097267,
+    "ast_hash": "ff8c4eea3db1694913e30e1716efd65f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/labels_from_comment.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.609729,
+    "ast_hash": "15b4226d3b6d9b7a286cfc6caf60a5ef",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/lake_cache_shadow.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097317,
+    "ast_hash": "89025261090742f34b4be6e9e2de867c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/latest_import.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.609734,
+    "ast_hash": "e9c37faf877c7902b7efdea7041e931c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/lint_and_suggest_pr.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097364,
+    "ast_hash": "c09616612aa1be40c496c0b33a161ecb",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/long_file_report.yml": {
+    "mtime": 1794871685.7726805,
+    "seen": 1795186363.6097393,
+    "ast_hash": "17bedd9814b25615c0d31cbf7a2179c1",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/maintainer_bors.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.609742,
+    "ast_hash": "0dcab1c6b1567f08c433f1fae0cc00cf",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/maintainer_bors_wf_run.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097448,
+    "ast_hash": "9666626069a28e899dacd7763ddb3a43",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/maintainer_merge.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097474,
+    "ast_hash": "3d0ba8f57a8b5946eb25271941c19b56",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/maintainer_merge_wf_run.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097503,
+    "ast_hash": "a293066726171d6a6ed89bcf52627e7b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/merge_conflicts.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097534,
+    "ast_hash": "5893c0a362cc1610449624d9043b7b96",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/nightly_bump_toolchain.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.609756,
+    "ast_hash": "6d8198e87b148afaa6234dba57c8226a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/nightly_detect_failure.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097581,
+    "ast_hash": "61380785e572d141644e3862c29d411b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/nightly_merge_master.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.609761,
+    "ast_hash": "06654fc7409646545cffcba2aa2227c7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/nolints.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097639,
+    "ast_hash": "0380f27eed962107479ff61197a98b43",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/olean_report.yaml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097665,
+    "ast_hash": "caa937543388446bf2afcfaa285acf83",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/olean_report_wf_run.yaml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097689,
+    "ast_hash": "e154b4e66534fb61f4ea1e45e48f8c34",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/pr_check_downstream.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097717,
+    "ast_hash": "d62e7491ec8fce74c020bc4fc98f3acd",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/pre-commit.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097744,
+    "ast_hash": "6803ca988ca19c581145ffafe332664c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/publish_tools.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097772,
+    "ast_hash": "81a50814747070507384a4452e53611a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/release.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097796,
+    "ast_hash": "dbd2f50b645da18c520758d2d41e0cb8",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/release_cache.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097822,
+    "ast_hash": "c0069ddc5ef66b66aaf314b9fb9a0699",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/remove_deprecated_decls.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097846,
+    "ast_hash": "09d4b57b161ecd9af51617353247db29",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/rm_set_option.yml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097872,
+    "ast_hash": "ae723346838377b5b1a88d0d48796d94",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/shake.yaml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097894,
+    "ast_hash": "97fd54f3d249da147e8f76f9b1046d8b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/splice_bot.yaml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.6097922,
+    "ast_hash": "4a4303322c238b82d79f140499922043",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/splice_bot_wf_run.yaml": {
+    "mtime": 1794871685.7730343,
+    "seen": 1795186363.609798,
+    "ast_hash": "81f4baaeabfc84f3e629d9ec7a58b1a9",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/sync_closed_tasks.yaml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098008,
+    "ast_hash": "a848869992b933f9da4b2942465c8930",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/technical_debt_metrics.yml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.609803,
+    "ast_hash": "75e903f5e4779554b5934f4091a4ce66",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/update_dependencies.yml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098053,
+    "ast_hash": "7a0b52d80dd34fa1ca9b3715720927b5",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/update_dependencies_zulip.yml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098077,
+    "ast_hash": "fd32a01d94b358bfdca4f7d8f6fb9b6c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/validate_mathlib_ci_paths.yml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.60981,
+    "ast_hash": "ad3fd8805be7cd899faaab66f1cf6c27",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/weekly-lints.yml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098127,
+    "ast_hash": "aa4dc085a9a6945ab774268b55ac429f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/workflows/zulip_emoji_reconcile.yml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098151,
+    "ast_hash": "da33b520ebcbe94d2cec6b7eb6f51f56",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/zulip-emoji-config-nightly.json": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098177,
+    "ast_hash": "671c88e77d1110f98050fa7e75207805",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/zulip-emoji-config.json": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098201,
+    "ast_hash": "c866470922ea80d4b11b00f766257d88",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.pre-commit-config.yaml": {
+    "mtime": 1794871685.7740343,
+    "seen": 1795186363.6098228,
+    "ast_hash": "fd3533cee38836233db2d0ff06dd511e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/docs/100.yaml": {
+    "mtime": 1794871686.3577225,
+    "seen": 1795186363.6098254,
+    "ast_hash": "03990616fc47b6cb98a881ea3a868408",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/docs/1000.yaml": {
+    "mtime": 1794871686.357955,
+    "seen": 1795186363.6098278,
+    "ast_hash": "6794c7a30c88bd28976861ab3c897e7d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/docs/overview.yaml": {
+    "mtime": 1794871686.3582544,
+    "seen": 1795186363.6098301,
+    "ast_hash": "3d99258627b13b7ac51cf0ef8469a309",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/docs/undergrad.yaml": {
+    "mtime": 1794871686.3582544,
+    "seen": 1795186363.6098328,
+    "ast_hash": "7f4e303ef6d8878c4eb4c1544624a2db",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/lake-manifest.json": {
+    "mtime": 1794871686.3582544,
+    "seen": 1795186363.6098351,
+    "ast_hash": "0a4a1afd3d9303ea5da91ffeb9279e6b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/add_deprecations.sh": {
+    "mtime": 1794871686.3593564,
+    "seen": 1795186363.6098378,
+    "ast_hash": "28c73849ec5c9edb43e68bd1b521792a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/add_module_set_option.py": {
+    "mtime": 1794871686.3593564,
+    "seen": 1795186363.6098402,
+    "ast_hash": "b067a1d496b0f2ce7fc7fe643ff920b2",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/add_set_option.py": {
+    "mtime": 1794871686.3593564,
+    "seen": 1795186363.6098428,
+    "ast_hash": "9a829ddfcc46273d9f702d8f85874acc",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/auto_commit.sh": {
+    "mtime": 1794871686.3593564,
+    "seen": 1795186363.609845,
+    "ast_hash": "fdd6c153a726181f5bd03a208d93ff32",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/combine.py": {
+    "mtime": 1794871686.3598254,
+    "seen": 1795186363.6098475,
+    "ast_hash": "8ca6c0c9269d5ea6f99c12de7d08b5f9",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/lint/run": {
+    "mtime": 1794871686.3601823,
+    "seen": 1795186363.60985,
+    "ast_hash": "a562e94aea0433317cf1e298ef8ebfcc",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/measure.py": {
+    "mtime": 1794871686.3601823,
+    "seen": 1795186363.6098528,
+    "ast_hash": "7c387992911a111acc703da845539523",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/open-mathlib/run": {
+    "mtime": 1794871686.3603325,
+    "seen": 1795186363.6098552,
+    "ast_hash": "c4841d494947891aa9c2b12e577c372b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/repeatedly.py": {
+    "mtime": 1794871686.3603325,
+    "seen": 1795186363.6098578,
+    "ast_hash": "a0ca556cd33583c3409e03075ae1174f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/run": {
+    "mtime": 1794871686.3603325,
+    "seen": 1795186363.6098602,
+    "ast_hash": "f4e2f6ce7c702222bd53daf5ab860ec4",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/size/run": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098626,
+    "ast_hash": "15799c6b8b02b58f7eabd76dab670260",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/dag_traversal.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098652,
+    "ast_hash": "02e089a9338a33dd55a504a2a42082c4",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/docker_build.sh": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098678,
+    "ast_hash": "3ce5bfcfc14c92f55f6f5f7a8c2d1bab",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/docker_push.sh": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098702,
+    "ast_hash": "2eb3779c6f12a22ce031c8cab9d96dde",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/downstream-tags.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098728,
+    "ast_hash": "4e55d250d4a7c2de45b713ac1ebbcb53",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/downstream_dashboard.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098754,
+    "ast_hash": "f8d2765feded25ca7ea30e41104fc2e9",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/downstream_repos.yml": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098783,
+    "ast_hash": "84567bc1c2e9e9246679e0230061518f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/find-ci-errors.sh": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098807,
+    "ast_hash": "5f158347257c5d2611ecfc241359320a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/fix_deprecations.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.609883,
+    "ast_hash": "52642cc321a0fa793f9a634c29f4c8a7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/fix_long_lines.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098855,
+    "ast_hash": "83127c8ea18c56564d0a366097ece3ed",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/fix_nonlocal_set_option.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.609888,
+    "ast_hash": "f940c8041d27874d6d0bfeb74705c77a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/fix_unused.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098905,
+    "ast_hash": "33f6d242ad2fc2eddd1f8f1441fb074f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/fix_unused_simp_args.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098928,
+    "ast_hash": "3f0d196e9420890fbb0fe4116be456b1",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/forbiddenDirs.json": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6098952,
+    "ast_hash": "b3ea2434e2ee35db4430152a065cc062",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/githelper.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.609898,
+    "ast_hash": "7bf0ffc44d849fa018754d0b1d5da570",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/grind_unused_lemmas.sh": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6099005,
+    "ast_hash": "3edca3b2082b1ed38fb08d0d10662a5c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/lake-build-with-retry.sh": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6099029,
+    "ast_hash": "16c470a04e9b995c2540805d5caf8ec4",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/lake-build-wrapper.py": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6099052,
+    "ast_hash": "ff2a945b46e278edaf539c52efb7dcf7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/lint-bib.sh": {
+    "mtime": 1794871686.3605075,
+    "seen": 1795186363.6099076,
+    "ast_hash": "f3128ef1953d2c6e3e1f579dcfbf4713",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/migrate_to_fork.py": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6099102,
+    "ast_hash": "3f027575ce343170c4c2f71c3fae1164",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/nolints.json": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.609913,
+    "ast_hash": "18a6451c60b70d52af1c23c21ff1c1b9",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/parse_shake_output.py": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6099155,
+    "ast_hash": "4266edebc9eedf65a89ab9f5fd9db0fe",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/rm_module_set_option.py": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6099179,
+    "ast_hash": "ffed56031b141b9a74fbc4a5fcbc9b28",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/rm_set_option.py": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6099203,
+    "ast_hash": "b8c6d508f2267271816d088703743430",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/runSkimmer.sh": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6099226,
+    "ast_hash": "a9ec259d455dffa5a03091fd658fa0bb",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/set_option_utils.py": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6099253,
+    "ast_hash": "b8ed121fb4339a3e62e08c9d6e909c2c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/topological_sort.py": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.609928,
+    "ast_hash": "62688d95f5f1544df4ac82a87996c7bc",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/user_activity_report.py": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6099305,
+    "ast_hash": "da4b606ce56728e6e21fbbfc50121f9a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/verify_version_tags.py": {
+    "mtime": 1794871686.3620327,
+    "seen": 1795186363.6099331,
+    "ast_hash": "47675409a0e18b47458ef94b199d7953",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/yaml_check.py": {
+    "mtime": 1794871686.3620327,
+    "seen": 1795186363.6099353,
+    "ast_hash": "ba7688e2a73dff793c167a31aa25c73d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/plausible/.github/workflows/lean_action_ci.yml": {
+    "mtime": 1794871690.4188857,
+    "seen": 1795186363.6099381,
+    "ast_hash": "b8f1b9aa45387f4bad09c32d719112ba",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/plausible/lake-manifest.json": {
+    "mtime": 1794871690.4204905,
+    "seen": 1795186363.6099408,
+    "ast_hash": "72bf0db98adb1db678e68bd74a600767",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/.github/workflows/build.yml": {
+    "mtime": 1794871697.9612744,
+    "seen": 1795186363.6099432,
+    "ast_hash": "4420195453524ec50202ae7171b2447c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/lake-manifest.json": {
+    "mtime": 1794871697.9631503,
+    "seen": 1795186363.6099453,
+    "ast_hash": "c139f48114d0f012f8535ed04cdbac10",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/RefreshComponent.js": {
+    "mtime": 1794871697.9650183,
+    "seen": 1795186363.6099477,
+    "ast_hash": "ec7a56f4d8d5a7765b89410d190a64e2",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/animatedHtml.js": {
+    "mtime": 1794871697.9650822,
+    "seen": 1795186363.6099503,
+    "ast_hash": "6863bd2ceb3fcb7f3f17cd7ca07c9d23",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/cancellable.js": {
+    "mtime": 1794871697.9650822,
+    "seen": 1795186363.6099527,
+    "ast_hash": "d4cc9a2a9e77a0a577ecac8083cef7b1",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/d3Graph.js": {
+    "mtime": 1794871697.9650822,
+    "seen": 1795186363.609955,
+    "ast_hash": "d100ad3b15f9ebd6d500877a9e4921c5",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/exprPresentation.js": {
+    "mtime": 1794871697.9650822,
+    "seen": 1795186363.6099577,
+    "ast_hash": "9b0e62639908c7a8cd9853a508f8fb38",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/filterDetails.js": {
+    "mtime": 1794871697.9650822,
+    "seen": 1795186363.6099598,
+    "ast_hash": "bda6a0fbdf656eb4eda2e85ba856842f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/forceGraphDisplay.js": {
+    "mtime": 1794871697.9650822,
+    "seen": 1795186363.6099622,
+    "ast_hash": "d100ad3b15f9ebd6d500877a9e4921c5",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/goalTypePanel.js": {
+    "mtime": 1794871697.9650822,
+    "seen": 1795186363.6099648,
+    "ast_hash": "580958e876c7c5aa1ef1c420f950e052",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/graphvizDisplay.js": {
+    "mtime": 1794871697.9669995,
+    "seen": 1795186363.6099668,
+    "ast_hash": "f6aee7032910aa8fa95749d779bc92bb",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/htmlDisplay.js": {
+    "mtime": 1794871697.9669995,
+    "seen": 1795186363.6099691,
+    "ast_hash": "8a10bbc4f38dee5d498e0a23b709fba3",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/htmlDisplayPanel.js": {
+    "mtime": 1794871697.9669995,
+    "seen": 1795186363.6099718,
+    "ast_hash": "87b7ee37e6a54fcaa0bc29e587f6ada6",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/index.js": {
+    "mtime": 1794871697.9699996,
+    "seen": 1795186363.609974,
+    "ast_hash": "1289ccabf2adfb164b708b8c562af83f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/interactiveExpr.js": {
+    "mtime": 1794871697.9699996,
+    "seen": 1795186363.6099765,
+    "ast_hash": "79310e7daefb4a26b88b95c595d76c90",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/interactiveSvg.js": {
+    "mtime": 1794871697.9709995,
+    "seen": 1795186363.6099787,
+    "ast_hash": "dcad4548082f7d556e59288031f1d147",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/makeEditLink.js": {
+    "mtime": 1794871697.9709995,
+    "seen": 1795186363.6099813,
+    "ast_hash": "5bbec1fa89bb739750b10154ff8ec4db",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/maximizable.js": {
+    "mtime": 1794871697.9709995,
+    "seen": 1795186363.6099834,
+    "ast_hash": "4650cba81a3837e6bdab415e2daa1dfe",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/ofRpcMethod.js": {
+    "mtime": 1794871697.9709995,
+    "seen": 1795186363.6099858,
+    "ast_hash": "8b7ddd5343b319e966dd9bf67d837a91",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/penroseCanvas.js": {
+    "mtime": 1794871697.9779994,
+    "seen": 1795186363.6099882,
+    "ast_hash": "a20886f22090f0266c5a9930b447dce4",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/penroseDisplay.js": {
+    "mtime": 1794871697.9799993,
+    "seen": 1795186363.6099906,
+    "ast_hash": "b8e586544a077007ccb70e07d909190d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/presentSelection.js": {
+    "mtime": 1794871697.9799993,
+    "seen": 1795186363.6099932,
+    "ast_hash": "fab9cd0241647187b31922caf2c237f6",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/rbTree.js": {
+    "mtime": 1794871697.9799993,
+    "seen": 1795186363.6099958,
+    "ast_hash": "25de957c2a4d79216df0d6995e84ea34",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/recharts.js": {
+    "mtime": 1794871697.9809995,
+    "seen": 1795186363.6099982,
+    "ast_hash": "b57cf6b3cc9ca47c9ed86593110804d3",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/js/rubiks.js": {
+    "mtime": 1794871697.9819994,
+    "seen": 1795186363.6100008,
+    "ast_hash": "e7c416a57dfeff831584eccdf90ae58d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/package.json": {
+    "mtime": 1794871697.9829993,
+    "seen": 1795186363.6100037,
+    "ast_hash": "8fb816e584ced500e71b0eab539e85ef",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/rollup.config.js": {
+    "mtime": 1794871697.9840846,
+    "seen": 1795186363.6100063,
+    "ast_hash": "366b828e1ca23e73895c2b158bf57887",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/RefreshComponent.tsx": {
+    "mtime": 1794871697.9840846,
+    "seen": 1795186363.6100087,
+    "ast_hash": "c9c0e93401e6205771a4f5f0ef48b756",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/animatedHtml.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.610011,
+    "ast_hash": "c0e4cd5b7826396617d934dc520e9ce2",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/cancellable.ts": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100137,
+    "ast_hash": "88ed8231ee25de4f4b24882e5406faad",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/d3-graphviz.d.ts": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100163,
+    "ast_hash": "2d375c3136d7e0de3478976fa791b00a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/exprPresentation.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100185,
+    "ast_hash": "623e5bf644c1ff582833fb2efbc264bc",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/filterDetails.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.610021,
+    "ast_hash": "39d4974101d2e79d879095c87ede4acc",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/forceGraphDisplay.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.610024,
+    "ast_hash": "cc540b31e60937295a17dd30b97bac09",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/goalTypePanel.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100261,
+    "ast_hash": "6622e010c67562698e32755d3efbea08",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/graphvizDisplay.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100287,
+    "ast_hash": "16975eb753c83e27c24be7dc317d5a29",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/htmlDisplay.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100311,
+    "ast_hash": "0e0ef8055ea328c267f0b70d8b8cbd3a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/htmlDisplayPanel.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100338,
+    "ast_hash": "cdea12fdd67e22019a8d74cbe79bd618",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/index.ts": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.610036,
+    "ast_hash": "de5c0250611c89ea35ade5a489952ad7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/interactiveExpr.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100383,
+    "ast_hash": "729f853599754d2867761bc42c101e2b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/interactiveSvg.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100411,
+    "ast_hash": "f177e10b360c350dda740c2435fcecf4",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/makeEditLink.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100433,
+    "ast_hash": "755e50e66ff9f9a4b57ab0aa2b8fe358",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/maximizable.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.610046,
+    "ast_hash": "edc2d3d1f5960fe15a7f4bfa9627b9b6",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/ofRpcMethod.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100485,
+    "ast_hash": "0cfc41f46960f190a47ee35b2174d477",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/penroseCanvas.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100512,
+    "ast_hash": "6a82f2d3fcf817309f13eb0fae6b05bd",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/penroseDisplay.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100535,
+    "ast_hash": "c3d1237a700ff2fa266005ce4250fd76",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/presentSelection.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100564,
+    "ast_hash": "4d4cf9b94b5e8575d2f849eae714600e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/rbTree.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.610059,
+    "ast_hash": "114fe546e3de0d9d89fec8c88711b4ba",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/recharts.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100614,
+    "ast_hash": "76d2ca2551cd524a6cc7d829294be937",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/src/rubiks.tsx": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.610064,
+    "ast_hash": "11c6fa837dd810afc8a0f9568a72a085",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/tsconfig.json": {
+    "mtime": 1794871697.9843688,
+    "seen": 1795186363.6100664,
+    "ast_hash": "1b6adc957b940d1c5c097c828f2ab7af",
+    "semantic_hash": ""
+  },
+  "docs/exact_arithmetic.md": {
+    "mtime": 1795187774.1947427,
+    "seen": 1795187931.1481075,
+    "ast_hash": "ea12da77ab0a07ee2bd5f6fd2e782bc3",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/Cli/README.md": {
+    "mtime": 1794871708.8880706,
+    "seen": 1795186363.610196,
+    "ast_hash": "2dc326b901b6e901aa49215f03d961e0",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/LeanSearchClient/README.md": {
+    "mtime": 1794871692.8288677,
+    "seen": 1795186363.6101992,
+    "ast_hash": "ba5d3fdf033969c4c03ba78a8cde00d9",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/Qq/README.md": {
+    "mtime": 1794871703.6094115,
+    "seen": 1795186363.610202,
+    "ast_hash": "0dd793896d80e197edd0cd9d5ee7bc0f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/aesop/README.md": {
+    "mtime": 1794871701.0279906,
+    "seen": 1795186363.6102047,
+    "ast_hash": "79b072bfe5945bd5e8ecb817f3e246a0",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/Batteries/Recycling/README.md": {
+    "mtime": 1794871706.3065834,
+    "seen": 1795186363.6102073,
+    "ast_hash": "ab07d3d601d8b30198514b9cc7a292d7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/README.md": {
+    "mtime": 1794871706.3099756,
+    "seen": 1795186363.6102095,
+    "ast_hash": "207a7ed195a37c7e1dbfe3bdf60afc37",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/batteries/docs/README.md": {
+    "mtime": 1794871706.3099756,
+    "seen": 1795186363.610212,
+    "ast_hash": "207a7ed195a37c7e1dbfe3bdf60afc37",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/README.md": {
+    "mtime": 1794871695.2866948,
+    "seen": 1795186363.6102152,
+    "ast_hash": "85c334e55432cbc81fb7469c7a31bc8a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/html-template/README.md": {
+    "mtime": 1794871695.28708,
+    "seen": 1795186363.610218,
+    "ast_hash": "1abe31ace7df9548830cdcfde5280a6a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/importGraph/html-template/index.html": {
+    "mtime": 1794871695.28708,
+    "seen": 1795186363.6102204,
+    "ast_hash": "b333d418c0ac0ade55dc9fd8eb936d44",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/CONTRIBUTING.md": {
+    "mtime": 1794871685.7716258,
+    "seen": 1795186363.6102228,
+    "ast_hash": "ed759f542bda1c0ddcd987a3adab29c7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/PULL_REQUEST_TEMPLATE.md": {
+    "mtime": 1794871685.772015,
+    "seen": 1795186363.6102254,
+    "ast_hash": "9df8aa143fe8368ad11a65902e0173a7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/.github/actions/get-mathlib-ci/README.md": {
+    "mtime": 1794871685.772114,
+    "seen": 1795186363.6102283,
+    "ast_hash": "19fc6f1e70222f212a9e48991c266919",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Archive/Imo/README.md": {
+    "mtime": 1794871685.7780344,
+    "seen": 1795186363.6102307,
+    "ast_hash": "748b208a43967527c8d51f38ba230e41",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Archive/README.md": {
+    "mtime": 1794871685.779254,
+    "seen": 1795186363.6102333,
+    "ast_hash": "8cf030b6e8bcc98f540a052064cf25d7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Archive/Wiedijk100Theorems/README.md": {
+    "mtime": 1794871685.7796395,
+    "seen": 1795186363.6102357,
+    "ast_hash": "6fe690a094feb138c8c21f020cd40a0f",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/CITATION.md": {
+    "mtime": 1794871685.7796395,
+    "seen": 1795186363.6102383,
+    "ast_hash": "42ae5d792373ddd00405a599a48507f0",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/CODE_OF_CONDUCT.md": {
+    "mtime": 1794871685.7796395,
+    "seen": 1795186363.610241,
+    "ast_hash": "8b0c67433980389609f07f15b89e49ba",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Cache/CI.md": {
+    "mtime": 1794871685.7796395,
+    "seen": 1795186363.6102436,
+    "ast_hash": "1cfe28c6e74e9247eb43842c16104755",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Cache/README.md": {
+    "mtime": 1794871685.7805626,
+    "seen": 1795186363.6102462,
+    "ast_hash": "09357a5e832318f22a87ba3bed4ac1b1",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Cache/SECURITY.md": {
+    "mtime": 1794871685.7805626,
+    "seen": 1795186363.6102488,
+    "ast_hash": "a0b633813a84d2c1b19a345137c843b3",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/DownstreamTest/README.md": {
+    "mtime": 1794871685.7836268,
+    "seen": 1795186363.6102512,
+    "ast_hash": "88f00d184a9ecc452dd9996613be681a",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Algebra/Notation/README.md": {
+    "mtime": 1794871685.840387,
+    "seen": 1795186363.6102538,
+    "ast_hash": "d798e1713cff1d50ff08367e9c74c8aa",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Algebra/README.md": {
+    "mtime": 1794871685.8582578,
+    "seen": 1795186363.6102567,
+    "ast_hash": "acd0961aa09ef7d7b2dcd76cb5ccfd73",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Analysis/Convex/Cone/README.md": {
+    "mtime": 1794871685.906424,
+    "seen": 1795186363.6102593,
+    "ast_hash": "9e7c2052572b4f5aff36711aac121413",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Analysis/Convex/README.md": {
+    "mtime": 1794871685.907034,
+    "seen": 1795186363.610262,
+    "ast_hash": "e774ea2c5c0c8f8d4143f69974496792",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Basic/README.md": {
+    "mtime": 1794871685.9409904,
+    "seen": 1795186363.6102645,
+    "ast_hash": "6485859b23ee5745681ab1c79ea27c33",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Data/README.md": {
+    "mtime": 1794871686.0568516,
+    "seen": 1795186363.610267,
+    "ast_hash": "2ca3aaaef19f897d1091e2bf99ff229b",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Geometry/Convex/Cone/README.md": {
+    "mtime": 1794871686.0751984,
+    "seen": 1795186363.6102695,
+    "ast_hash": "4b029cb9c1f61915a16034ba589a6b4d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Geometry/Convex/README.md": {
+    "mtime": 1794871686.0755498,
+    "seen": 1795186363.6102717,
+    "ast_hash": "b01893dd7c0f4ca566aa443e59a28713",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Geometry/Group/Growth/README.md": {
+    "mtime": 1794871686.079451,
+    "seen": 1795186363.6102743,
+    "ast_hash": "d8eb074f575c294465bb4ba7bb6c4cf2",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Geometry/Group/README.md": {
+    "mtime": 1794871686.079451,
+    "seen": 1795186363.6102772,
+    "ast_hash": "40980772fbc239513f9a764dd22a9861",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Logic/README.md": {
+    "mtime": 1794871686.1281002,
+    "seen": 1795186363.6102798,
+    "ast_hash": "d86cd7994d067706a713007b3e7c715d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Order/README.md": {
+    "mtime": 1794871686.1903024,
+    "seen": 1795186363.610282,
+    "ast_hash": "2f37954b6e0fb5e2a7f3e38c2f82aaf9",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/Mathlib/Probability/Combinatorics/README.md": {
+    "mtime": 1794871686.195481,
+    "seen": 1795186363.6102853,
+    "ast_hash": "d34ca3f4867928a4463455249647c445",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/README.md": {
+    "mtime": 1794871686.3550327,
+    "seen": 1795186363.610288,
+    "ast_hash": "a7d49e9b72b660333a37bfe1213aa0e9",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/SECURITY.md": {
+    "mtime": 1794871686.3550327,
+    "seen": 1795186363.6102905,
+    "ast_hash": "e8ed7ab8f30d74b1729349427675251d",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/docs/workflows.md": {
+    "mtime": 1794871686.3582544,
+    "seen": 1795186363.610293,
+    "ast_hash": "85408742c98345047dbb8f3064b64fe2",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/README.md": {
+    "mtime": 1794871686.3582544,
+    "seen": 1795186363.6102955,
+    "ast_hash": "163f13ed28e30d349d28974110d1ac37",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/README.md": {
+    "mtime": 1794871686.3593564,
+    "seen": 1795186363.6102982,
+    "ast_hash": "7b8350b6d080d6fcfde597283c915ffa",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/lint/README.md": {
+    "mtime": 1794871686.3598254,
+    "seen": 1795186363.6103008,
+    "ast_hash": "2bbd2c7b049420421fac4b3158054f71",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/open-mathlib/README.md": {
+    "mtime": 1794871686.3601823,
+    "seen": 1795186363.6103168,
+    "ast_hash": "b47c5bea15f3caa8ca5911f0d6be5b08",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/bench/size/README.md": {
+    "mtime": 1794871686.3603325,
+    "seen": 1795186363.6103196,
+    "ast_hash": "3c2cdc75cc8b1551d1e1457e7e5165c7",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/nolints-style.txt": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.610322,
+    "ast_hash": "afdfedb6f851ed02955a87f147cf83e2",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/scripts/nolints_prime_decls.txt": {
+    "mtime": 1794871686.3610327,
+    "seen": 1795186363.6103244,
+    "ast_hash": "543a1db7800ccdc5ab20422d9fd87d61",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/mathlib/widget/src/penrose/README.md": {
+    "mtime": 1794871686.3630433,
+    "seen": 1795186363.6103268,
+    "ast_hash": "26b461789ba95229b4ce3a7b0825f29e",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/plausible/README.md": {
+    "mtime": 1794871690.4204905,
+    "seen": 1795186363.6103296,
+    "ast_hash": "f4563e1b86ea06941555c5669c3efb3c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/README.md": {
+    "mtime": 1794871697.9631503,
+    "seen": 1795186363.6103323,
+    "ast_hash": "fa4462137e69324b84808cf60e9666dd",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/RELEASES.md": {
+    "mtime": 1794871697.9631503,
+    "seen": 1795186363.6103346,
+    "ast_hash": "addd1e71d8964157444b4a76f47cf18c",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/doc/infoview-rbtree.png": {
+    "mtime": 1794871697.9631503,
+    "seen": 1795186363.6103847,
+    "ast_hash": "d1404f54feaa8ab0d98024e3563fc9de",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/src/foreign.rs": {
+    "mtime": 1795820465.0344174,
+    "seen": 1795820751.9206724,
+    "ast_hash": "f7a8deff21843436d09b1136f0862661",
+    "semantic_hash": ""
+  },
+  "crates/cremona_core/tests/inline_foreign.rs": {
+    "mtime": 1795820735.4731138,
+    "seen": 1795820751.9207022,
+    "ast_hash": "70442d12172b160346456f284e6dbd7b",
+    "semantic_hash": ""
+  },
+  "tasks/plan.md": {
+    "mtime": 1795710203.700174,
+    "seen": 1795820751.9212224,
+    "ast_hash": "3679df1c80d30a713aa8b14b0cf83b22",
+    "semantic_hash": ""
+  },
+  "tasks/todo.md": {
+    "mtime": 1795710203.700174,
+    "seen": 1795820751.921224,
+    "ast_hash": "c88d462b11081169af03db01ea71ce67",
+    "semantic_hash": ""
+  },
+  "research/erdos103/lean/.lake/packages/proofwidgets/widget/package-lock.json": {
+    "mtime": 1794871697.9819994,
+    "seen": 1795186363.6103995,
+    "ast_hash": "4813392a091706f0244df56722cd40f9",
+    "semantic_hash": ""
+  }
+}

@@ -12,6 +12,7 @@ pub struct Program {
     pub funs: Vec<FunDecl>,
     pub structs: Vec<StructDecl>,
     pub enums: Vec<EnumDecl>,
+    pub foreign_items: Vec<ForeignItem>,
     /// Script mode: top-level statements of the entry file (empty for
     /// classic `fun main` programs and for imported modules). The resolver
     /// validates ownership and synthesizes `main` from these.
@@ -68,6 +69,82 @@ pub enum Item {
     Struct(StructDecl),
     Enum(EnumDecl),
     Import(ImportDecl),
+    Foreign(ForeignItem),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ForeignLang {
+    Rust,
+    Kotlin,
+}
+
+/// Top-level `unsafe rust { ... }` or `unsafe kotlin { ... }` helper block.
+#[derive(Debug, Clone)]
+pub struct ForeignItem {
+    pub id: NodeId,
+    pub lang: ForeignLang,
+    pub body: String,
+    pub span: Span,
+    pub module: String,
+    pub cfg: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsmDir {
+    In,
+    Out,
+    InOut,
+    LateOut,
+}
+
+#[derive(Debug, Clone)]
+pub enum AsmOperand {
+    Reg {
+        dir: AsmDir,
+        reg_class: String,
+        expr: Option<Expr>,
+        place: Option<Place>,
+        span: Span,
+    },
+    Const {
+        expr: Expr,
+        span: Span,
+    },
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AsmOptions {
+    pub pure: bool,
+    pub nomem: bool,
+    pub readonly: bool,
+    pub nostack: bool,
+    pub preserves_flags: bool,
+    pub att_syntax: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct InlineAsm {
+    pub templates: Vec<String>,
+    pub operands: Vec<AsmOperand>,
+    pub clobbers: Vec<String>,
+    pub options: AsmOptions,
+}
+
+#[derive(Debug, Clone)]
+pub struct ForeignArg {
+    pub name: String,
+    pub name_span: Span,
+    pub ty: Ty,
+    pub expr: Expr,
+}
+
+#[derive(Debug, Clone)]
+pub struct InlineForeign {
+    pub lang: ForeignLang,
+    pub args: Vec<ForeignArg>,
+    pub ret: Ty,
+    pub ret_span: Span,
+    pub body: String,
 }
 
 /// A struct declaration: named fields, tuple form, or unit (`struct Empty;`).
@@ -549,6 +626,12 @@ pub enum ExprKind {
         var_span: Span,
         args: Vec<Expr>,
     },
+    /// `unsafe { ... }` block.
+    UnsafeBlock(Block),
+    /// `unsafe asm("...", ...)` inline assembly.
+    InlineAsm(Box<InlineAsm>),
+    /// `unsafe rust(...) -> T { ... }` / `unsafe kotlin(...) -> T { ... }`.
+    InlineForeign(Box<InlineForeign>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

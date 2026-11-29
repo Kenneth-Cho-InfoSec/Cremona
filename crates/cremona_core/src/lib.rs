@@ -1,6 +1,7 @@
 pub mod ast;
 pub mod codegen;
 pub mod diag;
+pub mod foreign;
 pub mod lexer;
 pub mod manifest;
 pub mod ownership;

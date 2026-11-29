@@ -2,6 +2,12 @@ use crate::diag::Diagnostic;
 use crate::source::{Source, Span};
 use crate::token::{keyword, Tok, Token};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ForeignScanKind {
+    Rust,
+    Kotlin,
+}
+
 /// Handwritten lexer. Never panics on user input; reports E0001/E0003/E0010.
 pub fn lex(source: &Source) -> (Vec<Token>, Vec<Diagnostic>) {
     let mut lx = Lexer {
@@ -9,6 +15,8 @@ pub fn lex(source: &Source) -> (Vec<Token>, Vec<Diagnostic>) {
         pos: 0,
         out: vec![],
         errs: vec![],
+        prev_sig_unsafe: false,
+        pending_foreign: None,
     };
     lx.run();
     (lx.out, lx.errs)
@@ -19,6 +27,8 @@ struct Lexer<'a> {
     pos: usize,
     out: Vec<Token>,
     errs: Vec<Diagnostic>,
+    prev_sig_unsafe: bool,
+    pending_foreign: Option<(ForeignScanKind, usize)>,
 }
 
 impl<'a> Lexer<'a> {
@@ -89,6 +99,10 @@ impl<'a> Lexer<'a> {
                     );
                 }
             }
+            b'{' if matches!(self.pending_foreign, Some((_, 0))) => {
+                let (kind, _) = self.pending_foreign.take().unwrap();
+                i = self.scan_foreign_body(i, kind);
+            }
             b'"' => i = self.string(i),
             b'\'' => i = self.char_lit(i),
             b'0'..=b'9' => i = self.number(i),
@@ -105,10 +119,193 @@ impl<'a> Lexer<'a> {
     }
 
     fn push(&mut self, kind: Tok, s: usize, e: usize) {
+        if kind != Tok::Nl {
+            if let Tok::Ident(w) = &kind {
+                if self.prev_sig_unsafe && (w == "rust" || w == "kotlin") {
+                    let fk = if w == "rust" {
+                        ForeignScanKind::Rust
+                    } else {
+                        ForeignScanKind::Kotlin
+                    };
+                    self.pending_foreign = Some((fk, 0));
+                }
+            } else if let Some((fk, depth)) = self.pending_foreign {
+                match &kind {
+                    Tok::LParen => self.pending_foreign = Some((fk, depth + 1)),
+                    Tok::RParen if depth > 0 => self.pending_foreign = Some((fk, depth - 1)),
+                    _ if depth == 0
+                        && matches!(
+                            kind,
+                            Tok::Semi
+                                | Tok::RBrace
+                                | Tok::Fun
+                                | Tok::Val
+                                | Tok::Var
+                                | Tok::If
+                                | Tok::While
+                                | Tok::For
+                                | Tok::Return
+                                | Tok::Eof
+                        ) =>
+                    {
+                        self.pending_foreign = None;
+                    }
+                    _ => {}
+                }
+            }
+            self.prev_sig_unsafe = matches!(kind, Tok::Unsafe);
+        }
         self.out.push(Token {
             kind,
             span: Span::new(s, e),
         });
+    }
+
+    fn scan_foreign_body(&mut self, open: usize, kind: ForeignScanKind) -> usize {
+        let mut i = open + 1;
+        let mut depth = 1usize;
+        while i < self.text.len() && depth > 0 {
+            let c = self.text[i];
+            match c {
+                b'{' => {
+                    depth += 1;
+                    i += 1;
+                }
+                b'}' => {
+                    depth -= 1;
+                    i += 1;
+                }
+                b'/' if self.peek(i + 1) == Some(b'/') => {
+                    i += 2;
+                    while i < self.text.len() && self.text[i] != b'\n' {
+                        i += 1;
+                    }
+                }
+                b'/' if self.peek(i + 1) == Some(b'*') => {
+                    i += 2;
+                    let mut cdepth = 1usize;
+                    while i < self.text.len() && cdepth > 0 {
+                        if self.text[i] == b'/' && self.peek(i + 1) == Some(b'*') {
+                            cdepth += 1;
+                            i += 2;
+                        } else if self.text[i] == b'*' && self.peek(i + 1) == Some(b'/') {
+                            cdepth -= 1;
+                            i += 2;
+                        } else {
+                            i += 1;
+                        }
+                    }
+                }
+                b'"' => {
+                    if kind == ForeignScanKind::Kotlin
+                        && self.peek(i + 1) == Some(b'"')
+                        && self.peek(i + 2) == Some(b'"')
+                    {
+                        i += 3;
+                        while i < self.text.len() {
+                            if self.text[i] == b'"'
+                                && self.peek(i + 1) == Some(b'"')
+                                && self.peek(i + 2) == Some(b'"')
+                            {
+                                i += 3;
+                                while self.peek(i) == Some(b'"') {
+                                    i += 1;
+                                }
+                                break;
+                            }
+                            i += 1;
+                        }
+                    } else {
+                        i += 1;
+                        while i < self.text.len() {
+                            if self.text[i] == b'\\' {
+                                i = (i + 2).min(self.text.len());
+                            } else if self.text[i] == b'"' {
+                                i += 1;
+                                break;
+                            } else {
+                                i += 1;
+                            }
+                        }
+                    }
+                }
+                b'r' | b'b' if kind == ForeignScanKind::Rust => {
+                    let mut j = i;
+                    if self.text[j] == b'b' && self.peek(j + 1) == Some(b'r') {
+                        j += 2;
+                    } else if self.text[j] == b'r' {
+                        j += 1;
+                    } else {
+                        i += 1;
+                        continue;
+                    }
+                    let mut hashes = 0usize;
+                    while self.peek(j) == Some(b'#') {
+                        hashes += 1;
+                        j += 1;
+                    }
+                    if self.peek(j) == Some(b'"') && (hashes > 0 || j == i + 1 || j == i + 2) {
+                        j += 1;
+                        while j < self.text.len() {
+                            if self.text[j] == b'"' {
+                                let mut matched = 0usize;
+                                while matched < hashes && self.peek(j + 1 + matched) == Some(b'#') {
+                                    matched += 1;
+                                }
+                                if matched == hashes {
+                                    j += 1 + hashes;
+                                    break;
+                                }
+                            }
+                            j += 1;
+                        }
+                        i = j;
+                    } else {
+                        i += 1;
+                    }
+                }
+                b'\'' => {
+                    // Distinguish char literals ('x', '\'', '\u{...}') from Rust lifetimes ('a).
+                    if self.peek(i + 1) == Some(b'\\') {
+                        i += 2;
+                        while i < self.text.len() && self.text[i] != b'\'' && self.text[i] != b'\n'
+                        {
+                            if self.text[i] == b'\\' {
+                                i += 2;
+                            } else {
+                                i += 1;
+                            }
+                        }
+                        if self.peek(i) == Some(b'\'') {
+                            i += 1;
+                        }
+                    } else if let Some(ch) = self.peek(i + 1) {
+                        if ch != b'\'' && ch != b'\n' && self.peek(i + 2) == Some(b'\'') {
+                            i += 3;
+                        } else {
+                            i += 1;
+                        }
+                    } else {
+                        i += 1;
+                    }
+                }
+                _ => i += 1,
+            }
+        }
+        if depth > 0 {
+            self.errs.push(
+                Diagnostic::error(
+                    "E0003",
+                    Span::new(open, self.text.len()),
+                    "unterminated foreign block",
+                )
+                .with_help("close the foreign block with }"),
+            );
+            return self.text.len();
+        }
+        let body = String::from_utf8_lossy(&self.text[open + 1..i - 1]).into_owned();
+        self.push(Tok::ForeignBody(body), open, i);
+        i
     }
 
     fn word(&mut self, mut i: usize) -> usize {

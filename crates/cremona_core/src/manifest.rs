@@ -10,6 +10,9 @@ pub struct Manifest {
     pub profile_lto: bool,
     /// Declared `[features]` names (Batch 7 gates item `cfg`).
     pub features: Vec<String>,
+    pub allow_inline_asm: bool,
+    pub allow_inline_rust: bool,
+    pub allow_inline_kotlin: bool,
 }
 
 /// One dependency: path (`{ path, version }`) or git (`{ git, rev }` for
@@ -106,8 +109,23 @@ pub fn parse(text: &str) -> Result<Manifest, String> {
         if line.starts_with('[') && line.ends_with(']') {
             section = line[1..line.len() - 1].trim().to_string();
             match section.as_str() {
-                "package" | "dependencies" | "profile" | "features" => {}
+                "package" | "dependencies" | "profile" | "features" | "capabilities" => {}
                 _ => return Err(bad(i, &format!("unknown section `[{}]`", section))),
+            }
+            continue;
+        }
+        if section == "capabilities" {
+            let (k, v) = kv(line).ok_or_else(|| bad(i, "expected `key = value`"))?;
+            let b = match v.trim() {
+                "true" => true,
+                "false" => false,
+                _ => return Err(bad(i, "capability value must be `true` or `false`")),
+            };
+            match k.as_str() {
+                "inline_asm" => m.allow_inline_asm = b,
+                "inline_rust" => m.allow_inline_rust = b,
+                "inline_kotlin" => m.allow_inline_kotlin = b,
+                _ => return Err(bad(i, &format!("unknown capability `{}`", k))),
             }
             continue;
         }

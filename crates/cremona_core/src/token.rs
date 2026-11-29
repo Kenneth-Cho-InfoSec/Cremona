@@ -60,6 +60,8 @@ pub enum Tok {
     CharLit(char),
     /// Explicit lifetime `'a` (disambiguated from char literals in the lexer).
     Lifetime(String),
+    /// Raw balanced `{ ... }` body for `unsafe rust { ... }` / `unsafe kotlin { ... }`.
+    ForeignBody(String),
     // Symbols
     Plus,
     Minus,

@@ -81,3 +81,7 @@ Factor columns are written as strings by both writers.
 
 ## Ownership + borrowck (0.1.0)
 Copy: Int32/Int64/Float64/Bool/Unit (+ shared `&T`). Owned (move on assign-arg-return, use-after-move E0301): String, `Vec<T>`, `Mat`, `ArrayD<T>`, `Array<T, N>`, `Factor`, `StringIndex`, ADTs with owned content, `&mut T`. `var` reassignment frees old; `val` reassignment is E0205. References `&T`/`&mut T` with AST-level NLL: loans end at last use, field-precise overlap, exclusivity E0302, dangling returns E0303, moves-while-borrowed E0301. Scoped frees on all exits (incl. `return` in nested blocks).
+
+## Inline Assembly, Rust, and Kotlin (without JVM)
+- `unsafe { ... }` blocks, `unsafe asm(...)` (lowered to C11 `__asm__` / `__asm__ volatile`), `unsafe rust(...) -> T { ... }`, and `unsafe kotlin(...) -> T { ... }` cross an explicit, typed C-ABI boundary (`Int32`, `Int64`, `Float64`, `Bool`, `&String`, `()`).
+- Inline Rust is aggregated into one `staticlib` compiled via `rustc`; inline Kotlin is aggregated into one native `staticlib` compiled via Kotlin/Native (`kotlinc-native -produce static`), producing native machine code with zero JVM at runtime.

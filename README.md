@@ -426,5 +426,6 @@ match (v) {
   flat lazy plans exist as of 0.5.0.
   Still deferred: closures, traits, generics beyond the builtins, user
   FFI, macros, `Display` for user structs, lazy-lazy joins,
+  inline `unsafe asm(...)`, `unsafe rust(...)`, and `unsafe kotlin(...)` (Kotlin/Native, zero JVM at runtime) are supported via explicit typed captures.
   nested/dictionary/compressed Parquet and Arrow, and a general `Map<K,V>`.
 - `docs/implementation/SPECIFICATION_GAPS.md` records resolved ambiguities.

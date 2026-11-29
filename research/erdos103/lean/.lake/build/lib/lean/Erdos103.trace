@@ -1,0 +1,38 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"rs": "4b1a75e8246c38a6.ir.sig",
+  "r": "41cd74e66ddf0252.ir",
+  "o":
+  ["389427f1bbbf741d.olean",
+   "cc07b1474836a9ea.olean.server",
+   "26911df90c64ac36.olean.private"],
+  "m": true,
+  "i": "32819c1e5913a53d.ilean",
+  "c": "2c348b9bb9a94a1d.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/Cli/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/batteries/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/Qq/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/aesop/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/proofwidgets/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/importGraph/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/plausible/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/mathlib/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean /home/kenneth/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /home/kenneth/Cremona/research/erdos103/lean/Erdos103.lean -o /home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean/Erdos103.olean -i /home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean/Erdos103.ilean -c /home/kenneth/Cremona/research/erdos103/lean/.lake/build/ir/Erdos103.c --setup /home/kenneth/Cremona/research/erdos103/lean/.lake/build/ir/Erdos103.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["erdos103/Erdos103:extraDep",
+     [["@erdos103:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["Mathlib transitive imports (public)", "5e96eebb6777c97f"],
+      ["Mathlib:importArts", "54904642f234d420"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+   "407ce514b71d5a10"],
+  ["/home/kenneth/Cremona/research/erdos103/lean/Erdos103.lean",
+   "119d1bf237707258"],
+  ["options", "00000000000006bb"],
+  ["isModule: true", "760fcc16989f4b9b"],
+  ["Module.name: Erdos103", "60e390f693677ba9"],
+  ["Package.id?: (some erdos103)", "1fba3534bf672659"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "eedb1175f9c34bce"}

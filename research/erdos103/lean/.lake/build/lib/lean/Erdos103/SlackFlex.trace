@@ -1,0 +1,38 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"rs": "2a97986ef5c26f66.ir.sig",
+  "r": "5ca8f4f874341644.ir",
+  "o":
+  ["7d59b0a48bae80ca.olean",
+   "d2b68a996d49dc19.olean.server",
+   "49b6f9e0786333a0.olean.private"],
+  "m": true,
+  "i": "39d965e6475938bf.ilean",
+  "c": "965110749297217a.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/Cli/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/batteries/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/Qq/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/aesop/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/proofwidgets/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/importGraph/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/plausible/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/packages/mathlib/.lake/build/lib/lean:/home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean /home/kenneth/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /home/kenneth/Cremona/research/erdos103/lean/Erdos103/SlackFlex.lean -o /home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean/Erdos103/SlackFlex.olean -i /home/kenneth/Cremona/research/erdos103/lean/.lake/build/lib/lean/Erdos103/SlackFlex.ilean -c /home/kenneth/Cremona/research/erdos103/lean/.lake/build/ir/Erdos103/SlackFlex.c --setup /home/kenneth/Cremona/research/erdos103/lean/.lake/build/ir/Erdos103/SlackFlex.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["erdos103/Erdos103:extraDep",
+     [["@erdos103:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["Erdos103 transitive imports (public)", "0d78505755e22874"],
+      ["Erdos103:importArts", "e13d694bca5d0d5b"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+   "407ce514b71d5a10"],
+  ["/home/kenneth/Cremona/research/erdos103/lean/Erdos103/SlackFlex.lean",
+   "c2a05f3b4b6f0389"],
+  ["options", "00000000000006bb"],
+  ["isModule: true", "760fcc16989f4b9b"],
+  ["Module.name: Erdos103.SlackFlex", "b9e0e4742d37edbb"],
+  ["Package.id?: (some erdos103)", "1fba3534bf672659"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "f59818be97d0b624"}

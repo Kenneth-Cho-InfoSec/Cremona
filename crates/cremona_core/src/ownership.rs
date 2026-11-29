@@ -251,7 +251,24 @@ fn number_uses(
                     }
                 }
                 ExprKind::Loop { body } => self.walk_block(body),
-                ExprKind::Block(b) => self.walk_block(b),
+                ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => self.walk_block(b),
+                ExprKind::InlineAsm(asm) => {
+                    for op in &asm.operands {
+                        match op {
+                            crate::ast::AsmOperand::Reg { expr, .. } => {
+                                if let Some(ex) = expr {
+                                    self.walk_expr(ex);
+                                }
+                            }
+                            crate::ast::AsmOperand::Const { expr, .. } => self.walk_expr(expr),
+                        }
+                    }
+                }
+                ExprKind::InlineForeign(f) => {
+                    for a in &f.args {
+                        self.walk_expr(&a.expr);
+                    }
+                }
                 ExprKind::Match { scrutinee, arms } => {
                     self.walk_expr(scrutinee);
                     for a in arms {
@@ -1262,7 +1279,26 @@ impl<'a> Cx<'a> {
                 }
             }
             ExprKind::Loop { body } => Self::collect_block_refs(body, cx, out),
-            ExprKind::Block(b) => Self::collect_block_refs(b, cx, out),
+            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => Self::collect_block_refs(b, cx, out),
+            ExprKind::InlineAsm(asm) => {
+                for op in &asm.operands {
+                    match op {
+                        crate::ast::AsmOperand::Reg { expr, .. } => {
+                            if let Some(ex) = expr {
+                                Self::collect_ref_vars(ex, cx, out);
+                            }
+                        }
+                        crate::ast::AsmOperand::Const { expr, .. } => {
+                            Self::collect_ref_vars(expr, cx, out);
+                        }
+                    }
+                }
+            }
+            ExprKind::InlineForeign(f) => {
+                for a in &f.args {
+                    Self::collect_ref_vars(&a.expr, cx, out);
+                }
+            }
             ExprKind::Match { scrutinee, arms } => {
                 Self::collect_ref_vars(scrutinee, cx, out);
                 for a in arms {
@@ -2119,7 +2155,7 @@ impl<'a> Cx<'a> {
                 self.restore_snapshot(&before);
                 self.apply_moved(&moved_body.vars, &moved_body.spans);
             }
-            ExprKind::Block(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
                 // Desugared statement sequence: scoped like a value-loop
                 // body; a tail (never present in our desugars) inherits
                 // the ambient move context like `if` tails.
@@ -2138,6 +2174,57 @@ impl<'a> Cx<'a> {
                 let moved_body = self.moved_snapshot();
                 self.restore_snapshot(&before);
                 self.apply_moved(&moved_body.vars, &moved_body.spans);
+            }
+            ExprKind::InlineAsm(asm) => {
+                for op in &asm.operands {
+                    match op {
+                        crate::ast::AsmOperand::Reg {
+                            dir,
+                            expr,
+                            place,
+                            span,
+                            ..
+                        } => {
+                            if let Some(ex) = expr {
+                                self.check_expr(ex, false);
+                            }
+                            if let Some(pl) = place {
+                                let is_write = matches!(
+                                    dir,
+                                    crate::ast::AsmDir::Out
+                                        | crate::ast::AsmDir::InOut
+                                        | crate::ast::AsmDir::LateOut
+                                );
+                                if is_write {
+                                    let (root, path) = self.resolve_place(pl);
+                                    let mut chain = vec![];
+                                    Self::collect_target_holders(pl, &mut chain);
+                                    if !self.live_conflicts(&root, &path, &chain).is_empty() {
+                                        self.errs.push(
+                                            Diagnostic::error(
+                                                "E0302",
+                                                *span,
+                                                format!(
+                                                    "cannot write asm output to `{}` while it is borrowed",
+                                                    Self::describe_target(pl)
+                                                ),
+                                            )
+                                            .with_help("the borrow ends at its last use".to_string()),
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                        crate::ast::AsmOperand::Const { expr, .. } => {
+                            self.check_expr(expr, false);
+                        }
+                    }
+                }
+            }
+            ExprKind::InlineForeign(f) => {
+                for a in &f.args {
+                    self.check_expr(&a.expr, false);
+                }
             }
             ExprKind::Assign { target, value, .. } => {
                 let moves = self.moves_ty(value.id);

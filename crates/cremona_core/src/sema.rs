@@ -89,6 +89,8 @@ pub struct Checked {
     /// `fold`/`split_apply` over named functions; codegen emits one C
     /// kernel per entry (deduped).
     pub fun_kernels: Vec<(String, Vec<Ty>)>,
+    /// NodeId -> (resolved capture types, resolved return type) for `InlineForeign`.
+    pub foreign_sigs: HashMap<NodeId, (Vec<Ty>, Ty)>,
 }
 
 /// Structural Copy analysis: an ADT is Copy iff all its fields/payloads are.
@@ -96,6 +98,25 @@ pub struct Checked {
 /// Diagnostic sites check this first and stay silent instead of
 /// emitting follow-on (cascade) errors; the poison itself renders as
 /// `<error>` only if a guard is ever missed (backstop, never committed).
+fn is_foreign_abi_param_ty(ty: &Ty) -> bool {
+    match ty {
+        Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool => true,
+        Ty::Reference {
+            mutable: false,
+            inner,
+            ..
+        } => matches!(inner.as_ref(), Ty::Str),
+        _ => false,
+    }
+}
+
+fn is_foreign_abi_ret_ty(ty: &Ty) -> bool {
+    matches!(
+        ty,
+        Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool | Ty::Unit
+    )
+}
+
 pub fn ty_has_error(ty: &Ty) -> bool {
     match ty {
         Ty::Error => true,
@@ -171,6 +192,7 @@ pub fn check_with_files(
         enums: HashMap::new(),
         generic_insts: HashMap::new(),
         fun_kernels: vec![],
+        foreign_sigs: HashMap::new(),
         cur_module: String::new(),
         mode: prog.mode,
         cur_file: String::new(),
@@ -309,6 +331,7 @@ pub fn check_with_files(
             print_insts: cx.print_insts,
             is_in_insts: cx.is_in_insts.clone(),
             fun_kernels: cx.fun_kernels,
+            foreign_sigs: cx.foreign_sigs,
             dims: cx.dims,
             param_dims: pdims2,
         }),
@@ -360,6 +383,7 @@ struct Cx {
     is_in_insts: std::collections::HashSet<String>,
     /// Stage-1 functional kernels (see `Checked::fun_kernels`).
     fun_kernels: Vec<(String, Vec<Ty>)>,
+    foreign_sigs: HashMap<NodeId, (Vec<Ty>, Ty)>,
     /// NodeId -> resolved dimension (units of measure; absent =
     /// dimensionless). Exported via `Checked::dims` for scale conversions.
     dims: HashMap<NodeId, Dim>,
@@ -521,7 +545,8 @@ fn expr_tree_has_return(e: &Expr) -> bool {
                 })
         }
         ExprKind::Loop { body, .. } => block_tree_has_return(body),
-        ExprKind::Block(b) => block_tree_has_return(b),
+        ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => block_tree_has_return(b),
+        ExprKind::InlineAsm(_) | ExprKind::InlineForeign(_) => false,
         ExprKind::StructLit { fields, .. } => {
             fields.iter().any(|(_, _, f)| expr_tree_has_return(f))
         }
@@ -1685,7 +1710,7 @@ impl Cx {
                         .map(|t| self.contains_local_borrow(t, params))
                         .unwrap_or(false)
             }
-            ExprKind::Block(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
                 b.stmts
                     .iter()
                     .any(|s| self.stmt_has_local_borrow(s, params))
@@ -1694,6 +1719,7 @@ impl Cx {
                         .map(|t| self.contains_local_borrow(t, params))
                         .unwrap_or(false)
             }
+            ExprKind::InlineAsm(_) | ExprKind::InlineForeign(_) => false,
             ExprKind::Cast { expr, .. } => self.contains_local_borrow(expr, params),
             ExprKind::AsUnit { expr, .. } => self.contains_local_borrow(expr, params),
             ExprKind::StructLit { fields, .. } => fields
@@ -3216,12 +3242,165 @@ impl Cx {
                 self.set_dim(e.id, d);
                 t
             }
-            ExprKind::Block(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
                 // Desugared statement sequence (A3 multi-`println`, chained
                 // comparisons): check like a value block, take its type.
                 let (t, _) = self.check_block_expr(b);
                 self.set_dim(e.id, self.dim_of(b.id));
                 t
+            }
+            ExprKind::InlineAsm(asm) => {
+                if asm.templates.is_empty() {
+                    self.err(
+                        "E0802",
+                        e.span,
+                        "`unsafe asm(...)` requires at least one assembly template string",
+                        None,
+                    );
+                }
+                for op in &asm.operands {
+                    match op {
+                        AsmOperand::Reg {
+                            dir,
+                            expr,
+                            place,
+                            span,
+                            ..
+                        } => {
+                            if let Some(ex) = expr {
+                                let t = self.check_expr(ex);
+                                if !ty_has_error(&t)
+                                    && !matches!(
+                                        t,
+                                        Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool
+                                    )
+                                {
+                                    self.err(
+                                        "E0803",
+                                        *span,
+                                        format!(
+                                            "unsupported inline asm operand type `{}` (expected Int32, Int64, Float64, or Bool)",
+                                            t.display()
+                                        ),
+                                        None,
+                                    );
+                                }
+                            }
+                            if let Some(pl) = place {
+                                if let Some((t, is_mut, _)) = self.check_place(pl) {
+                                    if matches!(dir, AsmDir::Out | AsmDir::InOut | AsmDir::LateOut)
+                                        && !is_mut
+                                    {
+                                        self.err(
+                                            "E0205",
+                                            *span,
+                                            "cannot write asm output to immutable `val`",
+                                            None,
+                                        );
+                                    }
+                                    if !ty_has_error(&t)
+                                        && !matches!(
+                                            t,
+                                            Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool
+                                        )
+                                    {
+                                        self.err(
+                                            "E0803",
+                                            *span,
+                                            format!(
+                                                "unsupported inline asm output type `{}` (expected Int32, Int64, Float64, or Bool)",
+                                                t.display()
+                                            ),
+                                            None,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                        AsmOperand::Const { expr, span } => {
+                            let t = self.check_expr(expr);
+                            if !ty_has_error(&t) && !matches!(t, Ty::Int32 | Ty::Int64) {
+                                self.err(
+                                    "E0803",
+                                    *span,
+                                    format!(
+                                        "asm `const` operand must be Int32 or Int64, got `{}`",
+                                        t.display()
+                                    ),
+                                    None,
+                                );
+                            }
+                        }
+                    }
+                }
+                Ty::Unit
+            }
+            ExprKind::InlineForeign(f) => {
+                let mut seen_names = std::collections::HashSet::new();
+                let mut arg_tys = Vec::with_capacity(f.args.len());
+                for arg in &f.args {
+                    if !seen_names.insert(arg.name.clone()) {
+                        self.err(
+                            "E0102",
+                            arg.name_span,
+                            format!("duplicate capture parameter `{}`", arg.name),
+                            None,
+                        );
+                    }
+                    let decl_ty = self.resolve_ty(&arg.ty, arg.name_span);
+                    if !ty_has_error(&decl_ty) && !is_foreign_abi_param_ty(&decl_ty) {
+                        self.err(
+                            "E0803",
+                            arg.name_span,
+                            format!(
+                                "unsupported inline foreign parameter type `{}` (supported: Int32, Int64, Float64, Bool, &String)",
+                                decl_ty.display()
+                            ),
+                            None,
+                        );
+                    }
+                    let expr_ty = self.check_expr(&arg.expr);
+                    let ok = decl_ty == expr_ty
+                        || matches!(
+                            (&decl_ty, &expr_ty),
+                            (
+                                Ty::Reference {
+                                    mutable: false,
+                                    inner: a,
+                                    ..
+                                },
+                                Ty::Reference { inner: b, .. }
+                            ) if a == b
+                        );
+                    if !ty_has_error(&decl_ty) && !ty_has_error(&expr_ty) && !ok {
+                        self.err(
+                            "E0202",
+                            arg.expr.span,
+                            format!(
+                                "capture `{}` expects `{}`, found `{}`",
+                                arg.name,
+                                decl_ty.display(),
+                                expr_ty.display()
+                            ),
+                            None,
+                        );
+                    }
+                    arg_tys.push(decl_ty);
+                }
+                let ret_ty = self.resolve_ty(&f.ret, f.ret_span);
+                if !ty_has_error(&ret_ty) && !is_foreign_abi_ret_ty(&ret_ty) {
+                    self.err(
+                        "E0803",
+                        f.ret_span,
+                        format!(
+                            "unsupported inline foreign return type `{}` (supported: Int32, Int64, Float64, Bool, ())",
+                            ret_ty.display()
+                        ),
+                        None,
+                    );
+                }
+                self.foreign_sigs.insert(e.id, (arg_tys, ret_ty.clone()));
+                ret_ty
             }
             ExprKind::Loop { body } => {
                 self.loop_stack.push(LoopCtx {

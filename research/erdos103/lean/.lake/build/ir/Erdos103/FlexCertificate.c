@@ -1,0 +1,1793 @@
+// Lean compiler output
+// Module: Erdos103.FlexCertificate
+// Imports: public import Init public meta import Init public import Erdos103
+#include <lean/lean.h>
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Wunused-parameter"
+#pragma clang diagnostic ignored "-Wunused-label"
+#elif defined(__GNUC__) && !defined(__CLANG__)
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#pragma GCC diagnostic ignored "-Wunused-label"
+#pragma GCC diagnostic ignored "-Wunused-but-set-variable"
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+lean_object* l_List_finRange(lean_object*);
+lean_object* lean_nat_to_int(lean_object*);
+lean_object* l_Rat_ofInt(lean_object*);
+lean_object* l_Fin_cases___redArg(lean_object*, lean_object*, lean_object*);
+lean_object* l_Rat_neg(lean_object*);
+lean_object* l_Rat_sub(lean_object*, lean_object*);
+lean_object* l_Rat_pow(lean_object*, lean_object*);
+lean_object* l_Rat_mul(lean_object*, lean_object*);
+lean_object* l_Rat_add(lean_object*, lean_object*);
+lean_object* lp_mathlib_Multiset_map___redArg(lean_object*, lean_object*);
+lean_object* lp_mathlib___private_Mathlib_Basic_Real_Basic_0__Real_add(lean_object*, lean_object*);
+extern lean_object* lp_mathlib___private_Mathlib_Basic_Real_Basic_0__Real_zero;
+lean_object* l_List_foldrTR___redArg(lean_object*, lean_object*, lean_object*);
+lean_object* l_Rat_div(lean_object*, lean_object*);
+uint8_t l_Rat_instDecidableLe(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__0(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__0___boxed(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__1(lean_object*, lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed(lean_object*, lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0(lean_object*);
+static const lean_closure_object lp_erdos103_Erdos103_FlexCertificate_base___closed__0_value = {.m_header = {.m_rc = 0, .m_cs_sz = sizeof(lean_closure_object) + sizeof(void*)*0, .m_other = 0, .m_tag = 245}, .m_fun = (void*)lp_erdos103_Erdos103_FlexCertificate_base___lam__0___boxed, .m_arity = 1, .m_num_fixed = 0, .m_objs = {} };
+static const lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__0 = (const lean_object*)&lp_erdos103_Erdos103_FlexCertificate_base___closed__0_value;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__1;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__2;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__3;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__4_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__4;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__5_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__5;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__6;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__7_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__7;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__8_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__8;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__9;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__10_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__10;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__11_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__11;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__12_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__12;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__13_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__13;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__14_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__14;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__15_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__15;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__16_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__16;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__17_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__17;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__18_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__18;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__19_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__19;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__20_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__20;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__21_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__21;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__22_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__22;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__23_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__23;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__24_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__24;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__25_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__25;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__26_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__26;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__27_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__27;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__28_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__28;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__29_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__29;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__30_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__30;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__31_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__31;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__32_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__32;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__33_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__33;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__34_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__34;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__35_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__35;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__36_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__36;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__37_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__37;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__38_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__38;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__39_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__39;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__40_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__40;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__41_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__41;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_base___closed__42_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_base___closed__42;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___boxed(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Nat_cast___at___00Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0_spec__0(lean_object*);
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__0_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__0;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__7_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__7;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__8_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__8;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__9_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__9;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__11_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__11;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__12_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__12;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__13_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__13;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__14_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__14;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__15_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__15;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__16_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__16;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__17_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__17;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__18_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__18;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__19_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__19;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__20_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__20;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__21_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__21;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__22_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__22;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__23_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__23;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__24_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__24;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_velocity___closed__25_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___closed__25;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___boxed(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_subAxial(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_sqAxial(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseSq(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseSq___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linear(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linear___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadratic(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadratic___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_axialBilinear(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_abs___at___00Erdos103_FlexCertificate_errorBound_spec__0(lean_object*);
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__0_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__0;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__2_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__2;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_errorBound(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_errorBound___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__0(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__0___boxed(lean_object*, lean_object*);
+static const lean_closure_object lp_erdos103_Multiset_sum___at___00Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1_spec__2___closed__0_value = {.m_header = {.m_rc = 0, .m_cs_sz = sizeof(lean_closure_object) + sizeof(void*)*0, .m_other = 0, .m_tag = 245}, .m_fun = (void*)lp_mathlib___private_Mathlib_Basic_Real_Basic_0__Real_add, .m_arity = 2, .m_num_fixed = 0, .m_objs = {} };
+static const lean_object* lp_erdos103_Multiset_sum___at___00Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1_spec__2___closed__0 = (const lean_object*)&lp_erdos103_Multiset_sum___at___00Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1_spec__2___closed__0_value;
+LEAN_EXPORT lean_object* lp_erdos103_Multiset_sum___at___00Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1_spec__2(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__1(lean_object*, lean_object*);
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__1_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__1;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__2_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__2;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR;
+LEAN_EXPORT lean_object* lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1(lean_object*, lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__1(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__1___boxed(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg(lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5(lean_object*, lean_object*, lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___boxed(lean_object*, lean_object*, lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2___redArg(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2___redArg___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2(lean_object*, lean_object*, lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2___boxed(lean_object*, lean_object*, lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__0(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__0___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__1(lean_object*, lean_object*);
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__0_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__0;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__1_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__1;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__0(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__0___boxed(lean_object*, lean_object*);
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__1(lean_object*, lean_object*);
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__0_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__0;
+static lean_once_cell_t lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__1_once = LEAN_ONCE_CELL_INITIALIZER;
+static lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__1;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR;
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__0(lean_object* v___y_1_){
+_start:
+{
+lean_internal_panic_unreachable();
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__0___boxed(lean_object* v___y_2_){
+_start:
+{
+lean_object* v_res_3_; 
+v_res_3_ = lp_erdos103_Erdos103_FlexCertificate_base___lam__0(v___y_2_);
+lean_dec(v___y_2_);
+return v_res_3_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__1(lean_object* v___x_4_, lean_object* v___f_5_, lean_object* v___y_6_){
+_start:
+{
+lean_object* v___x_7_; 
+v___x_7_ = l_Fin_cases___redArg(v___x_4_, v___f_5_, v___y_6_);
+return v___x_7_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed(lean_object* v___x_8_, lean_object* v___f_9_, lean_object* v___y_10_){
+_start:
+{
+lean_object* v_res_11_; 
+v_res_11_ = lp_erdos103_Erdos103_FlexCertificate_base___lam__1(v___x_8_, v___f_9_, v___y_10_);
+lean_dec(v___y_10_);
+lean_dec_ref(v___x_8_);
+return v_res_11_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0(lean_object* v_a_12_){
+_start:
+{
+lean_object* v___x_13_; lean_object* v___x_14_; 
+v___x_13_ = lean_nat_to_int(v_a_12_);
+v___x_14_ = l_Rat_ofInt(v___x_13_);
+return v___x_14_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1(void){
+_start:
+{
+lean_object* v___x_16_; lean_object* v___x_17_; 
+v___x_16_ = lean_unsigned_to_nat(0u);
+v___x_17_ = lp_erdos103_Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0(v___x_16_);
+return v___x_17_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2(void){
+_start:
+{
+lean_object* v___x_18_; lean_object* v___x_19_; 
+v___x_18_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_19_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_19_, 0, v___x_18_);
+lean_ctor_set(v___x_19_, 1, v___x_18_);
+return v___x_19_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3(void){
+_start:
+{
+lean_object* v___x_20_; lean_object* v___x_21_; 
+v___x_20_ = lean_unsigned_to_nat(2u);
+v___x_21_ = lp_erdos103_Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0(v___x_20_);
+return v___x_21_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__4(void){
+_start:
+{
+lean_object* v___x_22_; lean_object* v___x_23_; 
+v___x_22_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_23_ = l_Rat_neg(v___x_22_);
+return v___x_23_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__5(void){
+_start:
+{
+lean_object* v___x_24_; lean_object* v___x_25_; lean_object* v___x_26_; 
+v___x_24_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_25_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__4, &lp_erdos103_Erdos103_FlexCertificate_base___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__4);
+v___x_26_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_26_, 0, v___x_25_);
+lean_ctor_set(v___x_26_, 1, v___x_24_);
+return v___x_26_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6(void){
+_start:
+{
+lean_object* v___x_27_; lean_object* v___x_28_; 
+v___x_27_ = lean_unsigned_to_nat(1u);
+v___x_28_ = lp_erdos103_Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0(v___x_27_);
+return v___x_28_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__7(void){
+_start:
+{
+lean_object* v___x_29_; lean_object* v___x_30_; lean_object* v___x_31_; 
+v___x_29_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_30_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__4, &lp_erdos103_Erdos103_FlexCertificate_base___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__4);
+v___x_31_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_31_, 0, v___x_30_);
+lean_ctor_set(v___x_31_, 1, v___x_29_);
+return v___x_31_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__8(void){
+_start:
+{
+lean_object* v___x_32_; lean_object* v___x_33_; lean_object* v___x_34_; 
+v___x_32_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_33_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__4, &lp_erdos103_Erdos103_FlexCertificate_base___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__4);
+v___x_34_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_34_, 0, v___x_33_);
+lean_ctor_set(v___x_34_, 1, v___x_32_);
+return v___x_34_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9(void){
+_start:
+{
+lean_object* v___x_35_; lean_object* v___x_36_; 
+v___x_35_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_36_ = l_Rat_neg(v___x_35_);
+return v___x_36_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__10(void){
+_start:
+{
+lean_object* v___x_37_; lean_object* v___x_38_; 
+v___x_37_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_38_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_38_, 0, v___x_37_);
+lean_ctor_set(v___x_38_, 1, v___x_37_);
+return v___x_38_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__11(void){
+_start:
+{
+lean_object* v___x_39_; lean_object* v___x_40_; lean_object* v___x_41_; 
+v___x_39_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_40_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_41_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_41_, 0, v___x_40_);
+lean_ctor_set(v___x_41_, 1, v___x_39_);
+return v___x_41_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__12(void){
+_start:
+{
+lean_object* v___x_42_; lean_object* v___x_43_; lean_object* v___x_44_; 
+v___x_42_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_43_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_44_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_44_, 0, v___x_43_);
+lean_ctor_set(v___x_44_, 1, v___x_42_);
+return v___x_44_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__13(void){
+_start:
+{
+lean_object* v___x_45_; lean_object* v___x_46_; lean_object* v___x_47_; 
+v___x_45_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_46_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_47_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_47_, 0, v___x_46_);
+lean_ctor_set(v___x_47_, 1, v___x_45_);
+return v___x_47_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__14(void){
+_start:
+{
+lean_object* v___x_48_; lean_object* v___x_49_; lean_object* v___x_50_; 
+v___x_48_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__4, &lp_erdos103_Erdos103_FlexCertificate_base___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__4);
+v___x_49_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_50_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_50_, 0, v___x_49_);
+lean_ctor_set(v___x_50_, 1, v___x_48_);
+return v___x_50_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__15(void){
+_start:
+{
+lean_object* v___x_51_; lean_object* v___x_52_; lean_object* v___x_53_; 
+v___x_51_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_52_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_53_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_53_, 0, v___x_52_);
+lean_ctor_set(v___x_53_, 1, v___x_51_);
+return v___x_53_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__16(void){
+_start:
+{
+lean_object* v___x_54_; lean_object* v___x_55_; lean_object* v___x_56_; 
+v___x_54_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_55_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_56_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_56_, 0, v___x_55_);
+lean_ctor_set(v___x_56_, 1, v___x_54_);
+return v___x_56_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__17(void){
+_start:
+{
+lean_object* v___x_57_; lean_object* v___x_58_; lean_object* v___x_59_; 
+v___x_57_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_58_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_59_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_59_, 0, v___x_58_);
+lean_ctor_set(v___x_59_, 1, v___x_57_);
+return v___x_59_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__18(void){
+_start:
+{
+lean_object* v___x_60_; lean_object* v___x_61_; lean_object* v___x_62_; 
+v___x_60_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__4, &lp_erdos103_Erdos103_FlexCertificate_base___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__4);
+v___x_61_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_62_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_62_, 0, v___x_61_);
+lean_ctor_set(v___x_62_, 1, v___x_60_);
+return v___x_62_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__19(void){
+_start:
+{
+lean_object* v___x_63_; lean_object* v___x_64_; lean_object* v___x_65_; 
+v___x_63_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_64_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_65_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_65_, 0, v___x_64_);
+lean_ctor_set(v___x_65_, 1, v___x_63_);
+return v___x_65_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__20(void){
+_start:
+{
+lean_object* v___x_66_; lean_object* v___x_67_; lean_object* v___x_68_; 
+v___x_66_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_67_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_68_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_68_, 0, v___x_67_);
+lean_ctor_set(v___x_68_, 1, v___x_66_);
+return v___x_68_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__21(void){
+_start:
+{
+lean_object* v___x_69_; lean_object* v___x_70_; 
+v___x_69_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_70_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_70_, 0, v___x_69_);
+lean_ctor_set(v___x_70_, 1, v___x_69_);
+return v___x_70_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__22(void){
+_start:
+{
+lean_object* v___x_71_; lean_object* v___x_72_; lean_object* v___x_73_; 
+v___x_71_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__4, &lp_erdos103_Erdos103_FlexCertificate_base___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__4);
+v___x_72_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_73_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_73_, 0, v___x_72_);
+lean_ctor_set(v___x_73_, 1, v___x_71_);
+return v___x_73_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__23(void){
+_start:
+{
+lean_object* v___x_74_; lean_object* v___x_75_; lean_object* v___x_76_; 
+v___x_74_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_75_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_76_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_76_, 0, v___x_75_);
+lean_ctor_set(v___x_76_, 1, v___x_74_);
+return v___x_76_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__24(void){
+_start:
+{
+lean_object* v___x_77_; lean_object* v___x_78_; lean_object* v___x_79_; 
+v___x_77_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__1, &lp_erdos103_Erdos103_FlexCertificate_base___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__1);
+v___x_78_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_79_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_79_, 0, v___x_78_);
+lean_ctor_set(v___x_79_, 1, v___x_77_);
+return v___x_79_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__25(void){
+_start:
+{
+lean_object* v___f_80_; lean_object* v___x_81_; lean_object* v___f_82_; 
+v___f_80_ = ((lean_object*)(lp_erdos103_Erdos103_FlexCertificate_base___closed__0));
+v___x_81_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__24, &lp_erdos103_Erdos103_FlexCertificate_base___closed__24_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__24);
+v___f_82_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_82_, 0, v___x_81_);
+lean_closure_set(v___f_82_, 1, v___f_80_);
+return v___f_82_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__26(void){
+_start:
+{
+lean_object* v___f_83_; lean_object* v___x_84_; lean_object* v___f_85_; 
+v___f_83_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__25, &lp_erdos103_Erdos103_FlexCertificate_base___closed__25_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__25);
+v___x_84_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__23, &lp_erdos103_Erdos103_FlexCertificate_base___closed__23_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__23);
+v___f_85_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_85_, 0, v___x_84_);
+lean_closure_set(v___f_85_, 1, v___f_83_);
+return v___f_85_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__27(void){
+_start:
+{
+lean_object* v___f_86_; lean_object* v___x_87_; lean_object* v___f_88_; 
+v___f_86_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__26, &lp_erdos103_Erdos103_FlexCertificate_base___closed__26_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__26);
+v___x_87_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__22, &lp_erdos103_Erdos103_FlexCertificate_base___closed__22_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__22);
+v___f_88_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_88_, 0, v___x_87_);
+lean_closure_set(v___f_88_, 1, v___f_86_);
+return v___f_88_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__28(void){
+_start:
+{
+lean_object* v___f_89_; lean_object* v___x_90_; lean_object* v___f_91_; 
+v___f_89_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__27, &lp_erdos103_Erdos103_FlexCertificate_base___closed__27_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__27);
+v___x_90_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__21, &lp_erdos103_Erdos103_FlexCertificate_base___closed__21_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__21);
+v___f_91_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_91_, 0, v___x_90_);
+lean_closure_set(v___f_91_, 1, v___f_89_);
+return v___f_91_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__29(void){
+_start:
+{
+lean_object* v___f_92_; lean_object* v___x_93_; lean_object* v___f_94_; 
+v___f_92_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__28, &lp_erdos103_Erdos103_FlexCertificate_base___closed__28_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__28);
+v___x_93_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__20, &lp_erdos103_Erdos103_FlexCertificate_base___closed__20_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__20);
+v___f_94_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_94_, 0, v___x_93_);
+lean_closure_set(v___f_94_, 1, v___f_92_);
+return v___f_94_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__30(void){
+_start:
+{
+lean_object* v___f_95_; lean_object* v___x_96_; lean_object* v___f_97_; 
+v___f_95_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__29, &lp_erdos103_Erdos103_FlexCertificate_base___closed__29_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__29);
+v___x_96_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__19, &lp_erdos103_Erdos103_FlexCertificate_base___closed__19_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__19);
+v___f_97_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_97_, 0, v___x_96_);
+lean_closure_set(v___f_97_, 1, v___f_95_);
+return v___f_97_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__31(void){
+_start:
+{
+lean_object* v___f_98_; lean_object* v___x_99_; lean_object* v___f_100_; 
+v___f_98_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__30, &lp_erdos103_Erdos103_FlexCertificate_base___closed__30_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__30);
+v___x_99_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__18, &lp_erdos103_Erdos103_FlexCertificate_base___closed__18_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__18);
+v___f_100_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_100_, 0, v___x_99_);
+lean_closure_set(v___f_100_, 1, v___f_98_);
+return v___f_100_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__32(void){
+_start:
+{
+lean_object* v___f_101_; lean_object* v___x_102_; lean_object* v___f_103_; 
+v___f_101_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__31, &lp_erdos103_Erdos103_FlexCertificate_base___closed__31_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__31);
+v___x_102_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__17, &lp_erdos103_Erdos103_FlexCertificate_base___closed__17_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__17);
+v___f_103_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_103_, 0, v___x_102_);
+lean_closure_set(v___f_103_, 1, v___f_101_);
+return v___f_103_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__33(void){
+_start:
+{
+lean_object* v___f_104_; lean_object* v___x_105_; lean_object* v___f_106_; 
+v___f_104_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__32, &lp_erdos103_Erdos103_FlexCertificate_base___closed__32_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__32);
+v___x_105_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__16, &lp_erdos103_Erdos103_FlexCertificate_base___closed__16_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__16);
+v___f_106_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_106_, 0, v___x_105_);
+lean_closure_set(v___f_106_, 1, v___f_104_);
+return v___f_106_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__34(void){
+_start:
+{
+lean_object* v___f_107_; lean_object* v___x_108_; lean_object* v___f_109_; 
+v___f_107_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__33, &lp_erdos103_Erdos103_FlexCertificate_base___closed__33_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__33);
+v___x_108_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__15, &lp_erdos103_Erdos103_FlexCertificate_base___closed__15_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__15);
+v___f_109_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_109_, 0, v___x_108_);
+lean_closure_set(v___f_109_, 1, v___f_107_);
+return v___f_109_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__35(void){
+_start:
+{
+lean_object* v___f_110_; lean_object* v___x_111_; lean_object* v___f_112_; 
+v___f_110_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__34, &lp_erdos103_Erdos103_FlexCertificate_base___closed__34_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__34);
+v___x_111_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__14, &lp_erdos103_Erdos103_FlexCertificate_base___closed__14_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__14);
+v___f_112_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_112_, 0, v___x_111_);
+lean_closure_set(v___f_112_, 1, v___f_110_);
+return v___f_112_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__36(void){
+_start:
+{
+lean_object* v___f_113_; lean_object* v___x_114_; lean_object* v___f_115_; 
+v___f_113_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__35, &lp_erdos103_Erdos103_FlexCertificate_base___closed__35_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__35);
+v___x_114_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__13, &lp_erdos103_Erdos103_FlexCertificate_base___closed__13_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__13);
+v___f_115_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_115_, 0, v___x_114_);
+lean_closure_set(v___f_115_, 1, v___f_113_);
+return v___f_115_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__37(void){
+_start:
+{
+lean_object* v___f_116_; lean_object* v___x_117_; lean_object* v___f_118_; 
+v___f_116_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__36, &lp_erdos103_Erdos103_FlexCertificate_base___closed__36_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__36);
+v___x_117_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__12, &lp_erdos103_Erdos103_FlexCertificate_base___closed__12_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__12);
+v___f_118_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_118_, 0, v___x_117_);
+lean_closure_set(v___f_118_, 1, v___f_116_);
+return v___f_118_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__38(void){
+_start:
+{
+lean_object* v___f_119_; lean_object* v___x_120_; lean_object* v___f_121_; 
+v___f_119_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__37, &lp_erdos103_Erdos103_FlexCertificate_base___closed__37_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__37);
+v___x_120_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__11, &lp_erdos103_Erdos103_FlexCertificate_base___closed__11_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__11);
+v___f_121_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_121_, 0, v___x_120_);
+lean_closure_set(v___f_121_, 1, v___f_119_);
+return v___f_121_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__39(void){
+_start:
+{
+lean_object* v___f_122_; lean_object* v___x_123_; lean_object* v___f_124_; 
+v___f_122_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__38, &lp_erdos103_Erdos103_FlexCertificate_base___closed__38_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__38);
+v___x_123_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__10, &lp_erdos103_Erdos103_FlexCertificate_base___closed__10_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__10);
+v___f_124_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_124_, 0, v___x_123_);
+lean_closure_set(v___f_124_, 1, v___f_122_);
+return v___f_124_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__40(void){
+_start:
+{
+lean_object* v___f_125_; lean_object* v___x_126_; lean_object* v___f_127_; 
+v___f_125_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__39, &lp_erdos103_Erdos103_FlexCertificate_base___closed__39_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__39);
+v___x_126_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__8, &lp_erdos103_Erdos103_FlexCertificate_base___closed__8_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__8);
+v___f_127_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_127_, 0, v___x_126_);
+lean_closure_set(v___f_127_, 1, v___f_125_);
+return v___f_127_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__41(void){
+_start:
+{
+lean_object* v___f_128_; lean_object* v___x_129_; lean_object* v___f_130_; 
+v___f_128_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__40, &lp_erdos103_Erdos103_FlexCertificate_base___closed__40_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__40);
+v___x_129_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__7, &lp_erdos103_Erdos103_FlexCertificate_base___closed__7_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__7);
+v___f_130_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_130_, 0, v___x_129_);
+lean_closure_set(v___f_130_, 1, v___f_128_);
+return v___f_130_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__42(void){
+_start:
+{
+lean_object* v___f_131_; lean_object* v___x_132_; lean_object* v___f_133_; 
+v___f_131_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__41, &lp_erdos103_Erdos103_FlexCertificate_base___closed__41_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__41);
+v___x_132_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__5, &lp_erdos103_Erdos103_FlexCertificate_base___closed__5_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__5);
+v___f_133_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_133_, 0, v___x_132_);
+lean_closure_set(v___f_133_, 1, v___f_131_);
+return v___f_133_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base(lean_object* v_a_134_){
+_start:
+{
+lean_object* v___x_135_; lean_object* v___f_136_; lean_object* v___x_137_; 
+v___x_135_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_136_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__42, &lp_erdos103_Erdos103_FlexCertificate_base___closed__42_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__42);
+v___x_137_ = l_Fin_cases___redArg(v___x_135_, v___f_136_, v_a_134_);
+return v___x_137_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_base___boxed(lean_object* v_a_138_){
+_start:
+{
+lean_object* v_res_139_; 
+v_res_139_ = lp_erdos103_Erdos103_FlexCertificate_base(v_a_138_);
+lean_dec(v_a_138_);
+return v_res_139_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Nat_cast___at___00Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0_spec__0(lean_object* v_a_140_){
+_start:
+{
+lean_object* v___x_141_; 
+v___x_141_ = lean_nat_to_int(v_a_140_);
+return v___x_141_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__0(void){
+_start:
+{
+lean_object* v___f_142_; lean_object* v___x_143_; lean_object* v___f_144_; 
+v___f_142_ = ((lean_object*)(lp_erdos103_Erdos103_FlexCertificate_base___closed__0));
+v___x_143_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_144_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_144_, 0, v___x_143_);
+lean_closure_set(v___f_144_, 1, v___f_142_);
+return v___f_144_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1(void){
+_start:
+{
+lean_object* v___x_145_; lean_object* v___x_146_; lean_object* v___x_147_; 
+v___x_145_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_146_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_147_ = l_Rat_div(v___x_146_, v___x_145_);
+return v___x_147_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2(void){
+_start:
+{
+lean_object* v___x_148_; lean_object* v___x_149_; lean_object* v___x_150_; 
+v___x_148_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1);
+v___x_149_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_150_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_150_, 0, v___x_149_);
+lean_ctor_set(v___x_150_, 1, v___x_148_);
+return v___x_150_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3(void){
+_start:
+{
+lean_object* v___x_151_; lean_object* v___x_152_; lean_object* v___x_153_; 
+v___x_151_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_152_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_153_ = l_Rat_div(v___x_152_, v___x_151_);
+return v___x_153_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4(void){
+_start:
+{
+lean_object* v___x_154_; lean_object* v___x_155_; lean_object* v___x_156_; 
+v___x_154_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_155_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3);
+v___x_156_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_156_, 0, v___x_155_);
+lean_ctor_set(v___x_156_, 1, v___x_154_);
+return v___x_156_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5(void){
+_start:
+{
+lean_object* v___x_157_; lean_object* v___x_158_; 
+v___x_157_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1);
+v___x_158_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_158_, 0, v___x_157_);
+lean_ctor_set(v___x_158_, 1, v___x_157_);
+return v___x_158_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6(void){
+_start:
+{
+lean_object* v___x_159_; lean_object* v___x_160_; lean_object* v___x_161_; 
+v___x_159_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3);
+v___x_160_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_161_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_161_, 0, v___x_160_);
+lean_ctor_set(v___x_161_, 1, v___x_159_);
+return v___x_161_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__7(void){
+_start:
+{
+lean_object* v___f_162_; lean_object* v___x_163_; lean_object* v___f_164_; 
+v___f_162_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__0, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__0);
+v___x_163_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6);
+v___f_164_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_164_, 0, v___x_163_);
+lean_closure_set(v___f_164_, 1, v___f_162_);
+return v___f_164_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__8(void){
+_start:
+{
+lean_object* v___f_165_; lean_object* v___x_166_; lean_object* v___f_167_; 
+v___f_165_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__7, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__7_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__7);
+v___x_166_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_167_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_167_, 0, v___x_166_);
+lean_closure_set(v___f_167_, 1, v___f_165_);
+return v___f_167_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__9(void){
+_start:
+{
+lean_object* v___f_168_; lean_object* v___x_169_; lean_object* v___f_170_; 
+v___f_168_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__8, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__8_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__8);
+v___x_169_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5);
+v___f_170_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_170_, 0, v___x_169_);
+lean_closure_set(v___f_170_, 1, v___f_168_);
+return v___f_170_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10(void){
+_start:
+{
+lean_object* v___x_171_; lean_object* v___x_172_; lean_object* v___x_173_; 
+v___x_171_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__9, &lp_erdos103_Erdos103_FlexCertificate_base___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__9);
+v___x_172_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__1);
+v___x_173_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_173_, 0, v___x_172_);
+lean_ctor_set(v___x_173_, 1, v___x_171_);
+return v___x_173_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__11(void){
+_start:
+{
+lean_object* v___f_174_; lean_object* v___x_175_; lean_object* v___f_176_; 
+v___f_174_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__9, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__9_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__9);
+v___x_175_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10);
+v___f_176_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_176_, 0, v___x_175_);
+lean_closure_set(v___f_176_, 1, v___f_174_);
+return v___f_176_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__12(void){
+_start:
+{
+lean_object* v___x_177_; lean_object* v___x_178_; 
+v___x_177_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__3);
+v___x_178_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_178_, 0, v___x_177_);
+lean_ctor_set(v___x_178_, 1, v___x_177_);
+return v___x_178_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__13(void){
+_start:
+{
+lean_object* v___f_179_; lean_object* v___x_180_; lean_object* v___f_181_; 
+v___f_179_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__11, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__11_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__11);
+v___x_180_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__12, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__12_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__12);
+v___f_181_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_181_, 0, v___x_180_);
+lean_closure_set(v___f_181_, 1, v___f_179_);
+return v___f_181_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__14(void){
+_start:
+{
+lean_object* v___f_182_; lean_object* v___x_183_; lean_object* v___f_184_; 
+v___f_182_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__13, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__13_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__13);
+v___x_183_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__10);
+v___f_184_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_184_, 0, v___x_183_);
+lean_closure_set(v___f_184_, 1, v___f_182_);
+return v___f_184_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__15(void){
+_start:
+{
+lean_object* v___f_185_; lean_object* v___x_186_; lean_object* v___f_187_; 
+v___f_185_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__14, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__14_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__14);
+v___x_186_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_187_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_187_, 0, v___x_186_);
+lean_closure_set(v___f_187_, 1, v___f_185_);
+return v___f_187_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__16(void){
+_start:
+{
+lean_object* v___f_188_; lean_object* v___x_189_; lean_object* v___f_190_; 
+v___f_188_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__15, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__15_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__15);
+v___x_189_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__6);
+v___f_190_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_190_, 0, v___x_189_);
+lean_closure_set(v___f_190_, 1, v___f_188_);
+return v___f_190_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__17(void){
+_start:
+{
+lean_object* v___f_191_; lean_object* v___x_192_; lean_object* v___f_193_; 
+v___f_191_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__16, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__16_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__16);
+v___x_192_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2);
+v___f_193_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_193_, 0, v___x_192_);
+lean_closure_set(v___f_193_, 1, v___f_191_);
+return v___f_193_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__18(void){
+_start:
+{
+lean_object* v___f_194_; lean_object* v___x_195_; lean_object* v___f_196_; 
+v___f_194_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__17, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__17_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__17);
+v___x_195_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_196_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_196_, 0, v___x_195_);
+lean_closure_set(v___f_196_, 1, v___f_194_);
+return v___f_196_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__19(void){
+_start:
+{
+lean_object* v___f_197_; lean_object* v___x_198_; lean_object* v___f_199_; 
+v___f_197_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__18, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__18_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__18);
+v___x_198_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4);
+v___f_199_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_199_, 0, v___x_198_);
+lean_closure_set(v___f_199_, 1, v___f_197_);
+return v___f_199_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__20(void){
+_start:
+{
+lean_object* v___f_200_; lean_object* v___x_201_; lean_object* v___f_202_; 
+v___f_200_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__19, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__19_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__19);
+v___x_201_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__5);
+v___f_202_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_202_, 0, v___x_201_);
+lean_closure_set(v___f_202_, 1, v___f_200_);
+return v___f_202_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__21(void){
+_start:
+{
+lean_object* v___f_203_; lean_object* v___x_204_; lean_object* v___f_205_; 
+v___f_203_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__20, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__20_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__20);
+v___x_204_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__4);
+v___f_205_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_205_, 0, v___x_204_);
+lean_closure_set(v___f_205_, 1, v___f_203_);
+return v___f_205_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__22(void){
+_start:
+{
+lean_object* v___f_206_; lean_object* v___x_207_; lean_object* v___f_208_; 
+v___f_206_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__21, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__21_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__21);
+v___x_207_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__10, &lp_erdos103_Erdos103_FlexCertificate_base___closed__10_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__10);
+v___f_208_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_208_, 0, v___x_207_);
+lean_closure_set(v___f_208_, 1, v___f_206_);
+return v___f_208_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__23(void){
+_start:
+{
+lean_object* v___f_209_; lean_object* v___x_210_; lean_object* v___f_211_; 
+v___f_209_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__22, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__22_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__22);
+v___x_210_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_211_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_211_, 0, v___x_210_);
+lean_closure_set(v___f_211_, 1, v___f_209_);
+return v___f_211_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__24(void){
+_start:
+{
+lean_object* v___f_212_; lean_object* v___x_213_; lean_object* v___f_214_; 
+v___f_212_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__23, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__23_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__23);
+v___x_213_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__2);
+v___f_214_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_214_, 0, v___x_213_);
+lean_closure_set(v___f_214_, 1, v___f_212_);
+return v___f_214_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__25(void){
+_start:
+{
+lean_object* v___f_215_; lean_object* v___x_216_; lean_object* v___f_217_; 
+v___f_215_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__24, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__24_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__24);
+v___x_216_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_217_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_base___lam__1___boxed), 3, 2);
+lean_closure_set(v___f_217_, 0, v___x_216_);
+lean_closure_set(v___f_217_, 1, v___f_215_);
+return v___f_217_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity(lean_object* v_a_218_){
+_start:
+{
+lean_object* v___x_219_; lean_object* v___f_220_; lean_object* v___x_221_; 
+v___x_219_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__2, &lp_erdos103_Erdos103_FlexCertificate_base___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__2);
+v___f_220_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_velocity___closed__25, &lp_erdos103_Erdos103_FlexCertificate_velocity___closed__25_once, _init_lp_erdos103_Erdos103_FlexCertificate_velocity___closed__25);
+v___x_221_ = l_Fin_cases___redArg(v___x_219_, v___f_220_, v_a_218_);
+return v___x_221_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_velocity___boxed(lean_object* v_a_222_){
+_start:
+{
+lean_object* v_res_223_; 
+v_res_223_ = lp_erdos103_Erdos103_FlexCertificate_velocity(v_a_222_);
+lean_dec(v_a_222_);
+return v_res_223_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_subAxial(lean_object* v_a_224_, lean_object* v_b_225_){
+_start:
+{
+lean_object* v_fst_226_; lean_object* v_snd_227_; lean_object* v_fst_228_; lean_object* v_snd_229_; lean_object* v___x_231_; uint8_t v_isShared_232_; uint8_t v_isSharedCheck_238_; 
+v_fst_226_ = lean_ctor_get(v_a_224_, 0);
+lean_inc(v_fst_226_);
+v_snd_227_ = lean_ctor_get(v_a_224_, 1);
+lean_inc(v_snd_227_);
+lean_dec_ref(v_a_224_);
+v_fst_228_ = lean_ctor_get(v_b_225_, 0);
+v_snd_229_ = lean_ctor_get(v_b_225_, 1);
+v_isSharedCheck_238_ = !lean_is_exclusive(v_b_225_);
+if (v_isSharedCheck_238_ == 0)
+{
+v___x_231_ = v_b_225_;
+v_isShared_232_ = v_isSharedCheck_238_;
+goto v_resetjp_230_;
+}
+else
+{
+lean_inc(v_snd_229_);
+lean_inc(v_fst_228_);
+lean_dec(v_b_225_);
+v___x_231_ = lean_box(0);
+v_isShared_232_ = v_isSharedCheck_238_;
+goto v_resetjp_230_;
+}
+v_resetjp_230_:
+{
+lean_object* v___x_233_; lean_object* v___x_234_; lean_object* v___x_236_; 
+v___x_233_ = l_Rat_sub(v_fst_226_, v_fst_228_);
+v___x_234_ = l_Rat_sub(v_snd_227_, v_snd_229_);
+if (v_isShared_232_ == 0)
+{
+lean_ctor_set(v___x_231_, 1, v___x_234_);
+lean_ctor_set(v___x_231_, 0, v___x_233_);
+v___x_236_ = v___x_231_;
+goto v_reusejp_235_;
+}
+else
+{
+lean_object* v_reuseFailAlloc_237_; 
+v_reuseFailAlloc_237_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v_reuseFailAlloc_237_, 0, v___x_233_);
+lean_ctor_set(v_reuseFailAlloc_237_, 1, v___x_234_);
+v___x_236_ = v_reuseFailAlloc_237_;
+goto v_reusejp_235_;
+}
+v_reusejp_235_:
+{
+return v___x_236_;
+}
+}
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_sqAxial(lean_object* v_a_239_){
+_start:
+{
+lean_object* v_fst_240_; lean_object* v_snd_241_; lean_object* v___x_242_; lean_object* v___x_243_; lean_object* v___x_244_; lean_object* v___x_245_; lean_object* v___x_246_; lean_object* v___x_247_; 
+v_fst_240_ = lean_ctor_get(v_a_239_, 0);
+lean_inc_n(v_fst_240_, 2);
+v_snd_241_ = lean_ctor_get(v_a_239_, 1);
+lean_inc_n(v_snd_241_, 2);
+lean_dec_ref(v_a_239_);
+v___x_242_ = lean_unsigned_to_nat(2u);
+v___x_243_ = l_Rat_pow(v_fst_240_, v___x_242_);
+v___x_244_ = l_Rat_mul(v_fst_240_, v_snd_241_);
+lean_dec(v_fst_240_);
+v___x_245_ = l_Rat_add(v___x_243_, v___x_244_);
+v___x_246_ = l_Rat_pow(v_snd_241_, v___x_242_);
+v___x_247_ = l_Rat_add(v___x_245_, v___x_246_);
+return v___x_247_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseSq(lean_object* v_i_248_, lean_object* v_j_249_){
+_start:
+{
+lean_object* v___x_250_; lean_object* v___x_251_; lean_object* v___x_252_; lean_object* v___x_253_; 
+v___x_250_ = lp_erdos103_Erdos103_FlexCertificate_base(v_i_248_);
+v___x_251_ = lp_erdos103_Erdos103_FlexCertificate_base(v_j_249_);
+v___x_252_ = lp_erdos103_Erdos103_FlexCertificate_subAxial(v___x_250_, v___x_251_);
+v___x_253_ = lp_erdos103_Erdos103_FlexCertificate_sqAxial(v___x_252_);
+return v___x_253_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseSq___boxed(lean_object* v_i_254_, lean_object* v_j_255_){
+_start:
+{
+lean_object* v_res_256_; 
+v_res_256_ = lp_erdos103_Erdos103_FlexCertificate_baseSq(v_i_254_, v_j_255_);
+lean_dec(v_j_255_);
+lean_dec(v_i_254_);
+return v_res_256_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linear(lean_object* v_i_257_, lean_object* v_j_258_){
+_start:
+{
+lean_object* v___x_259_; lean_object* v___x_260_; lean_object* v_d_261_; lean_object* v_fst_262_; lean_object* v_snd_263_; lean_object* v___x_264_; lean_object* v___x_265_; lean_object* v_v_266_; lean_object* v_fst_267_; lean_object* v_snd_268_; lean_object* v___x_269_; lean_object* v___x_270_; lean_object* v___x_271_; lean_object* v___x_272_; lean_object* v___x_273_; lean_object* v___x_274_; lean_object* v___x_275_; lean_object* v___x_276_; lean_object* v___x_277_; lean_object* v___x_278_; 
+v___x_259_ = lp_erdos103_Erdos103_FlexCertificate_base(v_i_257_);
+v___x_260_ = lp_erdos103_Erdos103_FlexCertificate_base(v_j_258_);
+v_d_261_ = lp_erdos103_Erdos103_FlexCertificate_subAxial(v___x_259_, v___x_260_);
+v_fst_262_ = lean_ctor_get(v_d_261_, 0);
+lean_inc_n(v_fst_262_, 2);
+v_snd_263_ = lean_ctor_get(v_d_261_, 1);
+lean_inc(v_snd_263_);
+lean_dec_ref(v_d_261_);
+v___x_264_ = lp_erdos103_Erdos103_FlexCertificate_velocity(v_i_257_);
+v___x_265_ = lp_erdos103_Erdos103_FlexCertificate_velocity(v_j_258_);
+v_v_266_ = lp_erdos103_Erdos103_FlexCertificate_subAxial(v___x_264_, v___x_265_);
+v_fst_267_ = lean_ctor_get(v_v_266_, 0);
+lean_inc_n(v_fst_267_, 2);
+v_snd_268_ = lean_ctor_get(v_v_266_, 1);
+lean_inc_n(v_snd_268_, 2);
+lean_dec_ref(v_v_266_);
+v___x_269_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_270_ = l_Rat_mul(v___x_269_, v_fst_262_);
+v___x_271_ = l_Rat_mul(v___x_270_, v_fst_267_);
+lean_dec_ref(v___x_270_);
+v___x_272_ = l_Rat_mul(v_fst_262_, v_snd_268_);
+lean_dec(v_fst_262_);
+v___x_273_ = l_Rat_add(v___x_271_, v___x_272_);
+v___x_274_ = l_Rat_mul(v_snd_263_, v_fst_267_);
+v___x_275_ = l_Rat_add(v___x_273_, v___x_274_);
+v___x_276_ = l_Rat_mul(v___x_269_, v_snd_263_);
+v___x_277_ = l_Rat_mul(v___x_276_, v_snd_268_);
+lean_dec_ref(v___x_276_);
+v___x_278_ = l_Rat_add(v___x_275_, v___x_277_);
+return v___x_278_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linear___boxed(lean_object* v_i_279_, lean_object* v_j_280_){
+_start:
+{
+lean_object* v_res_281_; 
+v_res_281_ = lp_erdos103_Erdos103_FlexCertificate_linear(v_i_279_, v_j_280_);
+lean_dec(v_j_280_);
+lean_dec(v_i_279_);
+return v_res_281_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadratic(lean_object* v_i_282_, lean_object* v_j_283_){
+_start:
+{
+lean_object* v___x_284_; lean_object* v___x_285_; lean_object* v___x_286_; lean_object* v___x_287_; 
+v___x_284_ = lp_erdos103_Erdos103_FlexCertificate_velocity(v_i_282_);
+v___x_285_ = lp_erdos103_Erdos103_FlexCertificate_velocity(v_j_283_);
+v___x_286_ = lp_erdos103_Erdos103_FlexCertificate_subAxial(v___x_284_, v___x_285_);
+v___x_287_ = lp_erdos103_Erdos103_FlexCertificate_sqAxial(v___x_286_);
+return v___x_287_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadratic___boxed(lean_object* v_i_288_, lean_object* v_j_289_){
+_start:
+{
+lean_object* v_res_290_; 
+v_res_290_ = lp_erdos103_Erdos103_FlexCertificate_quadratic(v_i_288_, v_j_289_);
+lean_dec(v_j_289_);
+lean_dec(v_i_288_);
+return v_res_290_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_axialBilinear(lean_object* v_a_291_, lean_object* v_b_292_){
+_start:
+{
+lean_object* v_fst_293_; lean_object* v_snd_294_; lean_object* v_fst_295_; lean_object* v_snd_296_; lean_object* v___x_297_; lean_object* v___x_298_; lean_object* v___x_299_; lean_object* v___x_300_; lean_object* v___x_301_; lean_object* v___x_302_; lean_object* v___x_303_; lean_object* v___x_304_; lean_object* v___x_305_; lean_object* v___x_306_; 
+v_fst_293_ = lean_ctor_get(v_a_291_, 0);
+lean_inc_n(v_fst_293_, 2);
+v_snd_294_ = lean_ctor_get(v_a_291_, 1);
+lean_inc(v_snd_294_);
+lean_dec_ref(v_a_291_);
+v_fst_295_ = lean_ctor_get(v_b_292_, 0);
+lean_inc_n(v_fst_295_, 2);
+v_snd_296_ = lean_ctor_get(v_b_292_, 1);
+lean_inc_n(v_snd_296_, 2);
+lean_dec_ref(v_b_292_);
+v___x_297_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__3, &lp_erdos103_Erdos103_FlexCertificate_base___closed__3_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__3);
+v___x_298_ = l_Rat_mul(v___x_297_, v_fst_293_);
+v___x_299_ = l_Rat_mul(v___x_298_, v_fst_295_);
+lean_dec_ref(v___x_298_);
+v___x_300_ = l_Rat_mul(v_fst_293_, v_snd_296_);
+lean_dec(v_fst_293_);
+v___x_301_ = l_Rat_add(v___x_299_, v___x_300_);
+v___x_302_ = l_Rat_mul(v_snd_294_, v_fst_295_);
+v___x_303_ = l_Rat_add(v___x_301_, v___x_302_);
+v___x_304_ = l_Rat_mul(v___x_297_, v_snd_294_);
+v___x_305_ = l_Rat_mul(v___x_304_, v_snd_296_);
+lean_dec_ref(v___x_304_);
+v___x_306_ = l_Rat_add(v___x_303_, v___x_305_);
+return v___x_306_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_abs___at___00Erdos103_FlexCertificate_errorBound_spec__0(lean_object* v_a_307_){
+_start:
+{
+lean_object* v___x_308_; uint8_t v___x_309_; 
+lean_inc_ref_n(v_a_307_, 2);
+v___x_308_ = l_Rat_neg(v_a_307_);
+lean_inc_ref(v___x_308_);
+v___x_309_ = l_Rat_instDecidableLe(v_a_307_, v___x_308_);
+if (v___x_309_ == 0)
+{
+lean_dec_ref(v___x_308_);
+return v_a_307_;
+}
+else
+{
+lean_dec_ref(v_a_307_);
+return v___x_308_;
+}
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__0(void){
+_start:
+{
+lean_object* v___x_310_; lean_object* v___x_311_; 
+v___x_310_ = lean_unsigned_to_nat(10u);
+v___x_311_ = lp_erdos103_Nat_cast___at___00Erdos103_FlexCertificate_base_spec__0(v___x_310_);
+return v___x_311_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1(void){
+_start:
+{
+lean_object* v___x_312_; lean_object* v___x_313_; lean_object* v___x_314_; 
+v___x_312_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__0, &lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__0);
+v___x_313_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_base___closed__6, &lp_erdos103_Erdos103_FlexCertificate_base___closed__6_once, _init_lp_erdos103_Erdos103_FlexCertificate_base___closed__6);
+v___x_314_ = l_Rat_div(v___x_313_, v___x_312_);
+return v___x_314_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__2(void){
+_start:
+{
+lean_object* v___x_315_; lean_object* v___x_316_; lean_object* v___x_317_; 
+v___x_315_ = lean_unsigned_to_nat(2u);
+v___x_316_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1, &lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1);
+v___x_317_ = l_Rat_pow(v___x_316_, v___x_315_);
+return v___x_317_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_errorBound(lean_object* v_i_318_, lean_object* v_j_319_){
+_start:
+{
+lean_object* v___x_320_; lean_object* v___x_321_; lean_object* v___x_322_; lean_object* v___x_323_; lean_object* v___x_324_; lean_object* v___x_325_; lean_object* v___x_326_; lean_object* v___x_327_; 
+v___x_320_ = lp_erdos103_Erdos103_FlexCertificate_linear(v_i_318_, v_j_319_);
+v___x_321_ = lp_erdos103_abs___at___00Erdos103_FlexCertificate_errorBound_spec__0(v___x_320_);
+v___x_322_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1, &lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__1);
+v___x_323_ = l_Rat_mul(v___x_321_, v___x_322_);
+lean_dec_ref(v___x_321_);
+v___x_324_ = lp_erdos103_Erdos103_FlexCertificate_quadratic(v_i_318_, v_j_319_);
+v___x_325_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__2, &lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_errorBound___closed__2);
+v___x_326_ = l_Rat_mul(v___x_324_, v___x_325_);
+lean_dec_ref(v___x_324_);
+v___x_327_ = l_Rat_add(v___x_323_, v___x_326_);
+return v___x_327_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_errorBound___boxed(lean_object* v_i_328_, lean_object* v_j_329_){
+_start:
+{
+lean_object* v_res_330_; 
+v_res_330_ = lp_erdos103_Erdos103_FlexCertificate_errorBound(v_i_328_, v_j_329_);
+lean_dec(v_j_329_);
+lean_dec(v_i_328_);
+return v_res_330_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0(lean_object* v_a_331_, lean_object* v_x_332_){
+_start:
+{
+lean_inc_ref(v_a_331_);
+return v_a_331_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0___boxed(lean_object* v_a_333_, lean_object* v_x_334_){
+_start:
+{
+lean_object* v_res_335_; 
+v_res_335_ = lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0(v_a_333_, v_x_334_);
+lean_dec(v_x_334_);
+lean_dec_ref(v_a_333_);
+return v_res_335_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0(lean_object* v_a_336_){
+_start:
+{
+lean_object* v___f_337_; 
+v___f_337_ = lean_alloc_closure((void*)(lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_337_, 0, v_a_336_);
+return v___f_337_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0(lean_object* v_a_338_){
+_start:
+{
+lean_object* v___f_339_; 
+v___f_339_ = lean_alloc_closure((void*)(lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_339_, 0, v_a_338_);
+return v___f_339_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__0(lean_object* v_i_340_, lean_object* v_j_341_){
+_start:
+{
+lean_object* v___x_342_; lean_object* v___f_343_; 
+v___x_342_ = lp_erdos103_Erdos103_FlexCertificate_baseSq(v_i_340_, v_j_341_);
+v___f_343_ = lean_alloc_closure((void*)(lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_343_, 0, v___x_342_);
+return v___f_343_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__0___boxed(lean_object* v_i_344_, lean_object* v_j_345_){
+_start:
+{
+lean_object* v_res_346_; 
+v_res_346_ = lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__0(v_i_344_, v_j_345_);
+lean_dec(v_j_345_);
+lean_dec(v_i_344_);
+return v_res_346_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Multiset_sum___at___00Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1_spec__2(lean_object* v_s_348_){
+_start:
+{
+lean_object* v___f_349_; lean_object* v___x_350_; lean_object* v___x_351_; 
+v___f_349_ = ((lean_object*)(lp_erdos103_Multiset_sum___at___00Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1_spec__2___closed__0));
+v___x_350_ = lp_mathlib___private_Mathlib_Basic_Real_Basic_0__Real_zero;
+v___x_351_ = l_List_foldrTR___redArg(v___f_349_, v___x_350_, v_s_348_);
+return v___x_351_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(lean_object* v_s_352_, lean_object* v_f_353_){
+_start:
+{
+lean_object* v___x_354_; lean_object* v___x_355_; 
+v___x_354_ = lp_mathlib_Multiset_map___redArg(v_f_353_, v_s_352_);
+v___x_355_ = lp_erdos103_Multiset_sum___at___00Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1_spec__2(v___x_354_);
+return v___x_355_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__1(lean_object* v___x_356_, lean_object* v_i_357_){
+_start:
+{
+lean_object* v___f_358_; lean_object* v___x_359_; 
+v___f_358_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_358_, 0, v_i_357_);
+v___x_359_ = lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(v___x_356_, v___f_358_);
+return v___x_359_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0(void){
+_start:
+{
+lean_object* v___x_360_; lean_object* v___x_361_; 
+v___x_360_ = lean_unsigned_to_nat(19u);
+v___x_361_ = l_List_finRange(v___x_360_);
+return v___x_361_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__1(void){
+_start:
+{
+lean_object* v___x_362_; lean_object* v___f_363_; 
+v___x_362_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0);
+v___f_363_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___lam__1), 2, 1);
+lean_closure_set(v___f_363_, 0, v___x_362_);
+return v___f_363_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__2(void){
+_start:
+{
+lean_object* v___f_364_; lean_object* v___x_365_; lean_object* v___x_366_; 
+v___f_364_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__1, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__1);
+v___x_365_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0);
+v___x_366_ = lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(v___x_365_, v___f_364_);
+return v___x_366_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR(void){
+_start:
+{
+lean_object* v___x_367_; 
+v___x_367_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__2, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__2_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__2);
+return v___x_367_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1(lean_object* v_00_u03b9_368_, lean_object* v_s_369_, lean_object* v_f_370_){
+_start:
+{
+lean_object* v___x_371_; 
+v___x_371_ = lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(v_s_369_, v_f_370_);
+return v___x_371_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__1(lean_object* v_a_372_){
+_start:
+{
+lean_inc_ref(v_a_372_);
+return v_a_372_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Rat_cast___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__1___boxed(lean_object* v_a_373_){
+_start:
+{
+lean_object* v_res_374_; 
+v_res_374_ = lp_erdos103_Rat_cast___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__1(v_a_373_);
+lean_dec_ref(v_a_373_);
+return v_res_374_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0(lean_object* v_x_375_, lean_object* v_x_376_){
+_start:
+{
+lean_inc_ref(v_x_375_);
+return v_x_375_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0___boxed(lean_object* v_x_377_, lean_object* v_x_378_){
+_start:
+{
+lean_object* v_res_379_; 
+v_res_379_ = lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0(v_x_377_, v_x_378_);
+lean_dec(v_x_378_);
+lean_dec_ref(v_x_377_);
+return v_res_379_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg(lean_object* v_x_380_){
+_start:
+{
+lean_object* v___f_381_; 
+v___f_381_ = lean_alloc_closure((void*)(lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_381_, 0, v_x_380_);
+return v___f_381_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5(lean_object* v_inst_382_, lean_object* v_abv_383_, lean_object* v_inst_384_, lean_object* v_x_385_){
+_start:
+{
+lean_object* v___f_386_; 
+v___f_386_ = lean_alloc_closure((void*)(lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_386_, 0, v_x_385_);
+return v___f_386_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___boxed(lean_object* v_inst_387_, lean_object* v_abv_388_, lean_object* v_inst_389_, lean_object* v_x_390_){
+_start:
+{
+lean_object* v_res_391_; 
+v_res_391_ = lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5(v_inst_387_, v_abv_388_, v_inst_389_, v_x_390_);
+lean_dec_ref(v_abv_388_);
+return v_res_391_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2___redArg(lean_object* v_abv_392_, lean_object* v_x_393_){
+_start:
+{
+lean_object* v___f_394_; 
+v___f_394_ = lean_alloc_closure((void*)(lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_394_, 0, v_x_393_);
+return v___f_394_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2___redArg___boxed(lean_object* v_abv_395_, lean_object* v_x_396_){
+_start:
+{
+lean_object* v_res_397_; 
+v_res_397_ = lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2___redArg(v_abv_395_, v_x_396_);
+lean_dec_ref(v_abv_395_);
+return v_res_397_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2(lean_object* v_inst_398_, lean_object* v_abv_399_, lean_object* v_inst_400_, lean_object* v_x_401_){
+_start:
+{
+lean_object* v___f_402_; 
+v___f_402_ = lean_alloc_closure((void*)(lp_erdos103_CauSeq_const___at___00CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2_spec__5___redArg___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_402_, 0, v_x_401_);
+return v___f_402_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2___boxed(lean_object* v_inst_403_, lean_object* v_abv_404_, lean_object* v_inst_405_, lean_object* v_x_406_){
+_start:
+{
+lean_object* v_res_407_; 
+v_res_407_ = lp_erdos103_CauSeq_Completion_ofRat___at___00Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0_spec__2(v_inst_403_, v_abv_404_, v_inst_405_, v_x_406_);
+lean_dec_ref(v_abv_404_);
+return v_res_407_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__0(lean_object* v_i_408_, lean_object* v_j_409_){
+_start:
+{
+lean_object* v___x_410_; lean_object* v___f_411_; 
+v___x_410_ = lp_erdos103_Erdos103_FlexCertificate_linear(v_i_408_, v_j_409_);
+v___f_411_ = lean_alloc_closure((void*)(lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_411_, 0, v___x_410_);
+return v___f_411_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__0___boxed(lean_object* v_i_412_, lean_object* v_j_413_){
+_start:
+{
+lean_object* v_res_414_; 
+v_res_414_ = lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__0(v_i_412_, v_j_413_);
+lean_dec(v_j_413_);
+lean_dec(v_i_412_);
+return v_res_414_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__1(lean_object* v___x_415_, lean_object* v_i_416_){
+_start:
+{
+lean_object* v___f_417_; lean_object* v___x_418_; 
+v___f_417_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_417_, 0, v_i_416_);
+v___x_418_ = lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(v___x_415_, v___f_417_);
+return v___x_418_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__0(void){
+_start:
+{
+lean_object* v___x_419_; lean_object* v___f_420_; 
+v___x_419_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0);
+v___f_420_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___lam__1), 2, 1);
+lean_closure_set(v___f_420_, 0, v___x_419_);
+return v___f_420_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__1(void){
+_start:
+{
+lean_object* v___f_421_; lean_object* v___x_422_; lean_object* v___x_423_; 
+v___f_421_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__0);
+v___x_422_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0);
+v___x_423_ = lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(v___x_422_, v___f_421_);
+return v___x_423_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_linearEnergyR(void){
+_start:
+{
+lean_object* v___x_424_; 
+v___x_424_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__1, &lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_linearEnergyR___closed__1);
+return v___x_424_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__0(lean_object* v_i_425_, lean_object* v_j_426_){
+_start:
+{
+lean_object* v___x_427_; lean_object* v___f_428_; 
+v___x_427_ = lp_erdos103_Erdos103_FlexCertificate_quadratic(v_i_425_, v_j_426_);
+v___f_428_ = lean_alloc_closure((void*)(lp_erdos103_Rat_cast___at___00Rat_cast___at___00Erdos103_FlexCertificate_baseEnergyR_spec__0_spec__0___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_428_, 0, v___x_427_);
+return v___f_428_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__0___boxed(lean_object* v_i_429_, lean_object* v_j_430_){
+_start:
+{
+lean_object* v_res_431_; 
+v_res_431_ = lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__0(v_i_429_, v_j_430_);
+lean_dec(v_j_430_);
+lean_dec(v_i_429_);
+return v_res_431_;
+}
+}
+LEAN_EXPORT lean_object* lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__1(lean_object* v___x_432_, lean_object* v_i_433_){
+_start:
+{
+lean_object* v___f_434_; lean_object* v___x_435_; 
+v___f_434_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__0___boxed), 2, 1);
+lean_closure_set(v___f_434_, 0, v_i_433_);
+v___x_435_ = lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(v___x_432_, v___f_434_);
+return v___x_435_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__0(void){
+_start:
+{
+lean_object* v___x_436_; lean_object* v___f_437_; 
+v___x_436_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0);
+v___f_437_ = lean_alloc_closure((void*)(lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___lam__1), 2, 1);
+lean_closure_set(v___f_437_, 0, v___x_436_);
+return v___f_437_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__1(void){
+_start:
+{
+lean_object* v___f_438_; lean_object* v___x_439_; lean_object* v___x_440_; 
+v___f_438_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__0);
+v___x_439_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0, &lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0_once, _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR___closed__0);
+v___x_440_ = lp_erdos103_Finset_sum___at___00Erdos103_FlexCertificate_baseEnergyR_spec__1___redArg(v___x_439_, v___f_438_);
+return v___x_440_;
+}
+}
+static lean_object* _init_lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR(void){
+_start:
+{
+lean_object* v___x_441_; 
+v___x_441_ = lean_obj_once(&lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__1, &lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__1_once, _init_lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR___closed__1);
+return v___x_441_;
+}
+}
+lean_object* runtime_initialize_Init(uint8_t builtin);
+lean_object* runtime_initialize_erdos103_Erdos103(uint8_t builtin);
+void lean_initialize();
+static bool _G_runtime_initialized = false;
+LEAN_EXPORT lean_object* runtime_initialize_erdos103_Erdos103_FlexCertificate(uint8_t builtin) {
+lean_object * res;
+if (_G_runtime_initialized) return lean_io_result_mk_ok(lean_box(0));
+_G_runtime_initialized = true;
+lean_initialize();
+res = runtime_initialize_Init(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+res = runtime_initialize_erdos103_Erdos103(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+lp_erdos103_Erdos103_FlexCertificate_baseEnergyR = _init_lp_erdos103_Erdos103_FlexCertificate_baseEnergyR();
+lean_mark_persistent(lp_erdos103_Erdos103_FlexCertificate_baseEnergyR);
+lp_erdos103_Erdos103_FlexCertificate_linearEnergyR = _init_lp_erdos103_Erdos103_FlexCertificate_linearEnergyR();
+lean_mark_persistent(lp_erdos103_Erdos103_FlexCertificate_linearEnergyR);
+lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR = _init_lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR();
+lean_mark_persistent(lp_erdos103_Erdos103_FlexCertificate_quadraticEnergyR);
+return lean_io_result_mk_ok(lean_box(0));
+}
+lean_object* runtime_initialize_Init(uint8_t builtin);
+static bool _G_meta_initialized = false;
+LEAN_EXPORT lean_object* meta_initialize_erdos103_Erdos103_FlexCertificate(uint8_t builtin) {
+lean_object * res;
+if (_G_meta_initialized) return lean_io_result_mk_ok(lean_box(0));
+_G_meta_initialized = true;
+res = runtime_initialize_Init(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+return lean_io_result_mk_ok(lean_box(0));
+}
+lean_object* initialize_Init(uint8_t builtin);
+lean_object* initialize_Init(uint8_t builtin);
+lean_object* initialize_erdos103_Erdos103(uint8_t builtin);
+static bool _G_initialized = false;
+LEAN_EXPORT lean_object* initialize_erdos103_Erdos103_FlexCertificate(uint8_t builtin) {
+lean_object * res;
+if (_G_initialized) return lean_io_result_mk_ok(lean_box(0));
+_G_initialized = true;
+res = initialize_Init(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+res = initialize_Init(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+res = initialize_erdos103_Erdos103(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+res = runtime_initialize_erdos103_Erdos103_FlexCertificate(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+res = meta_initialize_erdos103_Erdos103_FlexCertificate(builtin);
+if (lean_io_result_is_error(res)) return res;
+lean_dec_ref(res);
+return initialize_erdos103_Erdos103_FlexCertificate(builtin);
+}
+#ifdef __cplusplus
+}
+#endif
