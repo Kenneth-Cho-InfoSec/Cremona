@@ -1,0 +1,15 @@
+{
+  "name": "tree-sitter-cremona",
+  "version": "0.1.0",
+  "description": "Tree-sitter grammar for Cremona editor highlighting",
+  "main": "index.js",
+  "keywords": ["cremona", "tree-sitter", "parser"],
+  "license": "SEE LICENSE IN ../../../LICENSE",
+  "tree-sitter": [
+    {
+      "scope": "source.cremona",
+      "file-types": ["cremona", "vv", "vvt"],
+      "highlights": "queries/highlights.scm"
+    }
+  ]
+}

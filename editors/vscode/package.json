@@ -1,0 +1,47 @@
+{
+  "name": "cremona-language",
+  "displayName": "Cremona Language",
+  "description": "Syntax highlighting for Cremona sources (.cremona, .vv, .vvt)",
+  "version": "0.1.0",
+  "publisher": "Kenneth-Cho-InfoSec",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "cremona",
+    "vv",
+    "vvt"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "cremona",
+        "aliases": [
+          "Cremona",
+          "cremona"
+        ],
+        "extensions": [
+          ".cremona",
+          ".vv",
+          ".vvt"
+        ],
+        "firstLine": "^#!.*\\bcremona\\b",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cremona",
+        "scopeName": "source.cremona",
+        "path": "./syntaxes/cremona.tmLanguage.json"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kenneth-Cho-InfoSec/cremona.git"
+  }
+}

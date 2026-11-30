@@ -1,0 +1,12 @@
+id = "cremona"
+name = "Cremona"
+description = "Cremona syntax highlighting for .cremona, .vv, and .vvt files"
+version = "0.1.0"
+schema_version = 1
+authors = ["Cremona contributors"]
+repository = "https://github.com/Kenneth-Cho-InfoSec/cremona"
+
+[grammars.cremona]
+repository = "https://github.com/Kenneth-Cho-InfoSec/cremona"
+rev = "main"
+path = "editors/zed/tree-sitter-cremona"

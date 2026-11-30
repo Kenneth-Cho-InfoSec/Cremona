@@ -1,0 +1,199 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Cremona",
+  "scopeName": "source.cremona",
+  "fileTypes": ["cremona", "vv", "vvt"],
+  "patterns": [
+    { "include": "#shebang" },
+    { "include": "#comments" },
+    { "include": "#attributes" },
+    { "include": "#strings" },
+    { "include": "#chars" },
+    { "include": "#raw-identifiers" },
+    { "include": "#numbers" },
+    { "include": "#headers" },
+    { "include": "#foreign-context" },
+    { "include": "#function-declarations" },
+    { "include": "#keywords" },
+    { "include": "#modifiers" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#builtins" },
+    { "include": "#units" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "shebang": {
+      "match": "^#!.*$",
+      "name": "comment.line.shebang.cremona"
+    },
+    "comments": {
+      "patterns": [
+        {
+          "match": "//.*$",
+          "name": "comment.line.double-slash.cremona"
+        },
+        {
+          "begin": "/\\*",
+          "end": "\\*/",
+          "name": "comment.block.cremona",
+          "patterns": [{ "include": "#comments" }]
+        }
+      ]
+    },
+    "attributes": {
+      "begin": "\\[\\s*cfg\\(",
+      "end": "\\]",
+      "name": "meta.attribute.cremona",
+      "patterns": [
+        {
+          "match": "\\b(cfg|feature|arch)\\b",
+          "name": "constant.language.attribute.cremona"
+        },
+        { "include": "#strings" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "name": "string.quoted.triple.cremona",
+          "patterns": [
+            {
+              "match": "\\\\\"\"\"",
+              "name": "constant.character.escape.cremona"
+            }
+          ]
+        },
+        {
+          "begin": "\"",
+          "end": "\"",
+          "name": "string.quoted.double.cremona",
+          "patterns": [
+            { "match": "\\\\.", "name": "constant.character.escape.cremona" },
+            { "include": "#interpolation" }
+          ]
+        }
+      ]
+    },
+    "interpolation": {
+      "patterns": [
+        {
+          "match": "\\$[A-Za-z_][A-Za-z0-9_]*",
+          "name": "variable.interpolation.cremona"
+        },
+        {
+          "begin": "\\$\\{",
+          "end": "\\}",
+          "name": "meta.interpolation.cremona",
+          "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "chars": {
+      "patterns": [
+        {
+          "match": "'(\\\\.|[^'\\\\])'",
+          "name": "string.quoted.single.cremona"
+        },
+        {
+          "match": "'[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.lifetime.cremona"
+        }
+      ]
+    },
+    "raw-identifiers": {
+      "match": "\\br#[A-Za-z_][A-Za-z0-9_]*",
+      "name": "variable.other.raw.cremona"
+    },
+    "numbers": {
+      "match": "\\b(0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|[0-9][0-9_]*(\\.[0-9][0-9_]*)?([eE][+-]?[0-9]+)?)(i32|i64|f64)?\\b",
+      "name": "constant.numeric.cremona"
+    },
+    "headers": {
+      "patterns": [
+        {
+          "match": "^\\s*\\b(mode)\\s+(imp|exp)\\s*;",
+          "name": "meta.header.mode.cremona",
+          "captures": {
+            "1": { "name": "keyword.control.cremona" },
+            "2": { "name": "constant.language.cremona" }
+          }
+        },
+        {
+          "match": "^\\s*\\b(prelude)\\s*;",
+          "name": "meta.header.prelude.cremona",
+          "captures": {
+            "1": { "name": "keyword.control.cremona" }
+          }
+        },
+        {
+          "match": "^\\s*\\b(module)\\s+[A-Za-z_][A-Za-z0-9_.]*\\s*;",
+          "name": "meta.header.module.cremona",
+          "captures": {
+            "1": { "name": "keyword.control.cremona" }
+          }
+        }
+      ]
+    },
+    "foreign-context": {
+      "match": "\\b(unsafe)\\s+(asm|rust|kotlin)\\b",
+      "captures": {
+        "1": { "name": "storage.modifier.cremona" },
+        "2": { "name": "keyword.other.foreign.cremona" }
+      }
+    },
+    "function-declarations": {
+      "match": "\\bfun\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "0": { "name": "storage.type.function.cremona" },
+        "1": { "name": "entity.name.function.cremona" }
+      }
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "match": "\\b(if|else|unless|until|when|for|while|loop|in|match|break|continue|return|defer)\\b",
+          "name": "keyword.control.cremona"
+        },
+        {
+          "match": "\\b(fun|val|var|let|struct|enum)\\b",
+          "name": "storage.type.cremona"
+        },
+        {
+          "match": "\\b(import|as|use)\\b",
+          "name": "keyword.other.import.cremona"
+        },
+        {
+          "match": "\\b(trait|impl|type|const|static|dyn|move|mut|ref|where|self|Self)\\b",
+          "name": "keyword.reserved.cremona"
+        }
+      ]
+    },
+    "modifiers": {
+      "match": "\\b(pub|unsafe|extern)\\b",
+      "name": "storage.modifier.cremona"
+    },
+    "types": {
+      "match": "\\b(Int32|Int64|Float64|Bool|String|Unit|Option|Result|Vec|Array|ArrayD|Mat|Factor|StringIndex)\\b",
+      "name": "support.type.cremona"
+    },
+    "constants": {
+      "match": "\\b(true|false|Some|None|Ok|Err)\\b",
+      "name": "constant.language.cremona"
+    },
+    "builtins": {
+      "match": "\\b(println|print|vec)\\b",
+      "name": "support.function.builtin.cremona"
+    },
+    "units": {
+      "match": "@[A-Za-z_][A-Za-z0-9_/*^()-]*",
+      "name": "constant.language.unit.cremona"
+    },
+    "operators": {
+      "match": "\\|>|\\?\\?|\\?\\.|::|\\.\\.=|\\.\\.|&&|\\|\\||==|!=|<=|>=|->|\\+=|-=|\\*=|/=|%=|[+*/%<>=!&|?@^]",
+      "name": "keyword.operator.cremona"
+    }
+  }
+}

@@ -1,0 +1,203 @@
+%YAML 1.2
+---
+name: Cremona
+file_extensions: [cremona, vv, vvt]
+first_line_match: '^#!.*\bcremona\b'
+scope: source.cremona
+version: 2
+
+variables:
+  ident: '[A-Za-z_][A-Za-z0-9_]*'
+  digit: '[0-9][0-9_]*'
+  suffix: '(i32|i64|f64)'
+
+contexts:
+  prototype:
+    - include: shebang
+    - include: comments
+
+  main:
+    - include: attributes
+    - include: strings
+    - include: chars
+    - include: numbers
+    - include: headers
+    - include: declarations
+    - include: keywords
+    - include: modifiers
+    - include: types
+    - include: constants
+    - include: builtins
+    - include: units
+    - include: operators
+    - include: punctuation
+
+  shebang:
+    - match: ^#!.*$
+      scope: comment.line.shebang.cremona
+
+  comments:
+    - match: /\*
+      scope: punctuation.definition.comment.begin.cremona
+      push: block-comment
+    - match: //
+      scope: punctuation.definition.comment.begin.cremona
+      push: line-comment
+
+  block-comment:
+    - meta_scope: comment.block.cremona
+    - match: /\*
+      scope: punctuation.definition.comment.begin.cremona
+      push: block-comment
+    - match: \*/
+      scope: punctuation.definition.comment.end.cremona
+      pop: true
+
+  line-comment:
+    - meta_scope: comment.line.double-slash.cremona
+    - match: $\n?
+      pop: true
+
+  attributes:
+    - match: (\[)\s*(cfg)(\()
+      captures:
+        1: punctuation.section.brackets.begin.cremona
+        2: constant.language.attribute.cremona
+        3: punctuation.section.parens.begin.cremona
+      push: attribute-args
+
+  attribute-args:
+    - meta_scope: meta.attribute.cremona
+    - match: \)
+      scope: punctuation.section.parens.end.cremona
+      set: attribute-close
+    - match: \]
+      scope: punctuation.section.brackets.end.cremona
+      pop: true
+    - include: main
+
+  attribute-close:
+    - meta_scope: meta.attribute.cremona
+    - match: \]
+      scope: punctuation.section.brackets.end.cremona
+      pop: true
+
+  strings:
+    - match: '"""'
+      scope: punctuation.definition.string.begin.cremona
+      push: triple-string
+    - match: '"'
+      scope: punctuation.definition.string.begin.cremona
+      push: string
+
+  string:
+    - meta_include_prototype: false
+    - meta_scope: string.quoted.double.cremona
+    - match: '\\.'
+      scope: constant.character.escape.cremona
+    - include: interpolation
+    - match: '"'
+      scope: punctuation.definition.string.end.cremona
+      pop: true
+
+  triple-string:
+    - meta_include_prototype: false
+    - meta_scope: string.quoted.triple.cremona
+    # Triple-quoted strings opt out of interpolation; only \"\"\" is an escape.
+    - match: '\\"""'
+      scope: constant.character.escape.cremona
+    - match: '"""'
+      scope: punctuation.definition.string.end.cremona
+      pop: true
+
+  interpolation:
+    - match: \$({{ident}})
+      scope: variable.interpolation.cremona
+    - match: \$\{
+      scope: punctuation.definition.interpolation.begin.cremona
+      push: interpolation-expression
+
+  interpolation-expression:
+    - meta_scope: meta.interpolation.cremona
+    - match: \}
+      scope: punctuation.definition.interpolation.end.cremona
+      pop: true
+    - include: main
+
+  chars:
+    - match: "'(\\\\.|[^'\\\\])'"
+      scope: string.quoted.single.cremona
+    - match: "'[A-Za-z_][A-Za-z0-9_]*"
+      scope: entity.name.lifetime.cremona
+    - match: \br#{{ident}}
+      scope: variable.other.raw.cremona
+
+  numbers:
+    - match: \b(0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|{{digit}}(\.{{digit}})?([eE][+-]?[0-9]+)?)({{suffix}})?\b
+      scope: constant.numeric.cremona
+
+  headers:
+    - match: ^\s*\b(mode)\s+(imp|exp)\s*;
+      captures:
+        1: keyword.control.cremona
+        2: constant.language.cremona
+    - match: ^\s*\b(prelude)\s*;
+      captures:
+        1: keyword.control.cremona
+    - match: ^\s*\b(module)\s+{{ident}}(\s*\.\s*{{ident}})*\s*;
+      captures:
+        1: keyword.control.cremona
+
+  declarations:
+    - match: \bfun\s+({{ident}})
+      captures:
+        0: storage.type.function.cremona
+        1: entity.name.function.cremona
+    - match: \b(struct|enum|trait|impl)\s+({{ident}})
+      captures:
+        1: storage.type.cremona
+        2: entity.name.type.cremona
+
+  keywords:
+    - match: \bunsafe\s+(asm|rust|kotlin)\b
+      captures:
+        1: storage.modifier.cremona
+        2: keyword.other.foreign.cremona
+    - match: \b(if|else|unless|until|when|for|while|loop|in|match|break|continue|return|defer)\b
+      scope: keyword.control.cremona
+    - match: \b(val|var|let|struct|enum)\b
+      scope: storage.type.cremona
+    - match: \b(import|as|use)\b
+      scope: keyword.other.import.cremona
+    - match: \b(trait|impl|type|const|static|dyn|move|mut|ref|where|self|Self)\b
+      scope: keyword.reserved.cremona
+
+  modifiers:
+    - match: \b(pub|unsafe|extern)\b
+      scope: storage.modifier.cremona
+
+  types:
+    - match: \b(Int32|Int64|Float64|Bool|String|Unit|Option|Result|Vec|Array|ArrayD|Mat|Factor|StringIndex)\b
+      scope: support.type.cremona
+
+  constants:
+    - match: \b(true|false|Some|None|Ok|Err)\b
+      scope: constant.language.cremona
+
+  builtins:
+    - match: \b(println|print|vec)\b
+      scope: support.function.builtin.cremona
+
+  units:
+    - match: '@[A-Za-z_][A-Za-z0-9_/*^()-]*'
+      scope: constant.language.unit.cremona
+
+  operators:
+    - match: '\|>|\?\?|\?\.|::|\.\.=|\.\.|&&|\|\||==|!=|<=|>=|->|\+=|-=|\*=|/=|%=|[+*/%<>=!&|?@^]'
+      scope: keyword.operator.cremona
+
+  punctuation:
+    - match: '[\[\]{}()]'
+      scope: punctuation.bracket.cremona
+    - match: '[,;:]'
+      scope: punctuation.separator.cremona

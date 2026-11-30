@@ -1,0 +1,19 @@
+; Registers Cremona grammar, language configuration, and file icons for Visual Studio.
+
+[$RootKey$\TextMate\Repositories]
+"CremonaGrammars"="$PackageFolder$\Grammars"
+
+[$RootKey$\TextMate\LanguageConfiguration\GrammarMapping]
+"source.cremona"="$PackageFolder$\cremona-language-configuration.json"
+
+[$RootKey$\TextMate\LanguageConfiguration\ContentTypeMapping]
+"CREMONA"="$PackageFolder$\cremona-language-configuration.json"
+
+[$RootKey$\ShellFileAssociations\.cremona]
+"DefaultIconMoniker"="KnownMonikers.SourceFile"
+
+[$RootKey$\ShellFileAssociations\.vv]
+"DefaultIconMoniker"="KnownMonikers.SourceFile"
+
+[$RootKey$\ShellFileAssociations\.vvt]
+"DefaultIconMoniker"="KnownMonikers.SourceFile"
