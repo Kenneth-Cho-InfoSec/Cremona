@@ -1,0 +1,71 @@
+// std::microbit: terminal emulation of the BBC micro:bit display, buttons,
+// random source, sleep, and sound for the Cremona port of the snake game.
+module std.microbit;
+
+import std::sys::run;
+import std::sys::capture;
+
+pub fun sleep_ms(ms: Int64) {
+    val secs = ms / (1000 as Int64);
+    var rem = ms % (1000 as Int64);
+    var frac = to_string(rem);
+    if (rem < (10 as Int64)) {
+        frac = "00" + frac;
+    } else {
+        if (rem < (100 as Int64)) {
+            frac = "0" + frac;
+        }
+    }
+    run("sleep " + to_string(secs) + "." + frac);
+}
+
+pub fun tty_raw() {
+    run("stty raw -echo 2>/dev/null");
+}
+
+pub fun tty_sane() {
+    run("stty sane 2>/dev/null");
+}
+
+pub fun poll_key(): String {
+    return capture("timeout 0.05 head -c 1");
+}
+
+pub fun render_display(buf: &Vec<Int64>) {
+    var out = "\u{1b}[2J\u{1b}[H";
+    var y = (0 as Int64);
+    while (y < (5 as Int64)) {
+        var x = (0 as Int64);
+        while (x < (5 as Int64)) {
+            val b = (*buf)[y * (5 as Int64) + x];
+            if (b == (0 as Int64)) {
+                out = out + ".";
+            } else {
+                if (b < (20 as Int64)) {
+                    out = out + "O";
+                } else {
+                    if (b < (100 as Int64)) {
+                        out = out + "H";
+                    } else {
+                        out = out + "*";
+                    }
+                }
+            }
+            x = x + (1 as Int64);
+        }
+        out = out + "\n";
+        y = y + (1 as Int64);
+    }
+    println(out);
+}
+
+pub fun microbit_random(rng: &mut Rng, n: Int64): Int64 {
+    if (n <= (0 as Int64)) {
+        return (0 as Int64);
+    }
+    return (*rng).next_int(n);
+}
+
+pub fun sound_play(name: String) {
+    println(name + " \u{0007}");
+}

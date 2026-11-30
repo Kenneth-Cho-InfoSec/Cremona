@@ -1,0 +1,383 @@
+// Cremona port of the SCCM4310 micro:bit snake (Stages 1-4).
+// Behaviour mirrors source/main.cpp; display/buttons/sleep/random are
+// emulated by std::microbit (terminal).
+import std::microbit::sleep_ms;
+import std::microbit::tty_raw;
+import std::microbit::tty_sane;
+import std::microbit::poll_key;
+import std::microbit::render_display;
+import std::microbit::microbit_random;
+import std::microbit::sound_play;
+
+struct Pixel { x: Int64, y: Int64 }
+
+
+fun new_int_vec(): Vec<Int64> {
+    var v: Vec<Int64> = vec![];
+    return v;
+}
+
+fun zero_vec(n: Int64): Vec<Int64> {
+    var v: Vec<Int64> = vec![];
+    var i = (0 as Int64);
+    while (i < n) {
+        v.push((0 as Int64));
+        i = i + (1 as Int64);
+    }
+    return v;
+}
+
+struct GameState {
+    snake: Vec<Pixel>,
+    apple: Pixel,
+    old_tail: Pixel,
+    current_length: Int64,
+    direction: Int64,
+    apples_eaten: Int64,
+    sleep_period: Int64,
+    button_pressed: Bool,
+    game_paused: Bool,
+    game_started: Bool,
+    game_ended: Bool,
+    autoplay_enabled: Bool,
+    snake_grew: Bool,
+    empty_array: Vec<Int64>,
+    display: Vec<Int64>,
+    rng: Rng,
+    head_bright: Bool,
+}
+
+fun absolute(v: Int64): Int64 {
+    if (v < (0 as Int64)) { return 0 - v; }
+    return v;
+}
+
+fun same_pixel(a: Pixel, b: Pixel): Bool {
+    return (a.x == b.x) && (a.y == b.y);
+}
+
+fun cell_is_safe(p: Pixel): Bool {
+    return (p.x >= (0 as Int64)) && (p.x < (5 as Int64)) && (p.y >= (0 as Int64)) && (p.y < (5 as Int64));
+}
+
+fun body_contains(snake: &Vec<Pixel>, current_length: Int64, p: Pixel): Bool {
+    var i = (0 as Int64);
+    while (i < current_length) {
+        if (same_pixel((*snake)[i], p)) { return true; }
+        i = i + (1 as Int64);
+    }
+    return false;
+}
+
+fun next_cell(d: Int64, p: Pixel): Pixel {
+    var q = p;
+    if (d == (0 as Int64)) { q.x = q.x + (1 as Int64); }
+    else if (d == (1 as Int64)) { q.y = q.y + (1 as Int64); }
+    else if (d == (2 as Int64)) { q.x = q.x - (1 as Int64); }
+    else { q.y = q.y - (1 as Int64); }
+    return q;
+}
+
+fun empty_cells(state: &mut GameState) {
+    state.empty_array = vec![];
+    var cell = (0 as Int64);
+    while (cell < (25 as Int64)) {
+        var on_snake = false;
+        var i = (0 as Int64);
+        while (i < state.current_length) {
+            val p = state.snake[i];
+            if (p.y * (5 as Int64) + p.x == cell) { on_snake = true; }
+            i = i + (1 as Int64);
+        }
+        if (!on_snake) { state.empty_array.push(cell); }
+        cell = cell + (1 as Int64);
+    }
+}
+
+fun display_snake(state: &mut GameState) {
+    if (!state.snake_grew) {
+        val ot = state.old_tail;
+        if (cell_is_safe(ot)) {
+            state.display[ot.y * (5 as Int64) + ot.x] = (0 as Int64);
+        }
+    }
+    var i = (0 as Int64);
+    while (i < state.current_length) {
+        val p = state.snake[i];
+        state.display[p.y * (5 as Int64) + p.x] = (15 as Int64);
+        i = i + (1 as Int64);
+    }
+}
+
+fun display_apple(state: &mut GameState) {
+    val a = state.apple;
+    state.display[a.y * (5 as Int64) + a.x] = (120 as Int64);
+}
+
+fun spawn_apple(state: &mut GameState) {
+    var t = state;
+    var arr: Vec<Int64> = new_int_vec();
+    var cell = (0 as Int64);
+    while (cell < (25 as Int64)) {
+        var on_snake = false;
+        var i = (0 as Int64);
+        while (i < t.current_length) {
+            val p = t.snake[i];
+            if (p.y * (5 as Int64) + p.x == cell) { on_snake = true; }
+            i = i + (1 as Int64);
+        }
+        if (!on_snake) { arr.push(cell); }
+        cell = cell + (1 as Int64);
+    }
+    t.empty_array = arr;
+    val n = (25 as Int64) - t.current_length;
+    var _rng = t.rng;
+    val chosen = _rng.next_int(n);
+    t.rng = _rng;
+    val value = t.empty_array[chosen];
+    t.apple.x = value % (5 as Int64);
+    t.apple.y = value / (5 as Int64);
+}
+
+fun move_snake(state: &mut GameState) {
+    var t = state;
+    val nh = next_cell(t.direction, t.snake[0]);
+    if (!cell_is_safe(nh)) {
+        t.game_ended = true;
+        return;
+    }
+    t.old_tail = t.snake[t.current_length - (1 as Int64)];
+    t.snake_grew = false;
+    val ate = same_pixel(nh, t.apple);
+    if (ate) {
+        t.apples_eaten = t.apples_eaten + (1 as Int64);
+        sound_play("giggle");
+        if (t.current_length < (4 as Int64)) {
+            t.current_length = t.current_length + (1 as Int64);
+            t.snake_grew = true;
+            t.snake.push(Pixel { x: (0 as Int64), y: (0 as Int64) });
+        }
+        t.sleep_period = t.sleep_period - (25 as Int64);
+        if (t.sleep_period < (150 as Int64)) {
+            t.sleep_period = (150 as Int64);
+        }
+    }
+    var i = t.current_length - (1 as Int64);
+    while (i > (0 as Int64)) {
+        t.snake[i] = t.snake[i - (1 as Int64)];
+        i = i - (1 as Int64);
+    }
+    t.snake[0] = nh;
+
+    // rebuild display
+    var k = (0 as Int64);
+    while (k < (25 as Int64)) {
+        t.display[k] = (0 as Int64);
+        k = k + (1 as Int64);
+    }
+    // display_snake
+    if (!t.snake_grew) {
+        val ot = t.old_tail;
+        if (cell_is_safe(ot)) {
+            t.display[ot.y * (5 as Int64) + ot.x] = (0 as Int64);
+        }
+    }
+    var j = (0 as Int64);
+    while (j < t.current_length) {
+        val p = t.snake[j];
+        t.display[p.y * (5 as Int64) + p.x] = (15 as Int64);
+        j = j + (1 as Int64);
+    }
+    if (ate) { spawn_apple(&mut *t); }
+    // display_apple
+    val a = t.apple;
+    t.display[a.y * (5 as Int64) + a.x] = (120 as Int64);
+    render_display(&t.display);
+}
+
+fun distance_to_apple(apple: Pixel, p: Pixel): Int64 {
+    return absolute(p.x - apple.x) + absolute(p.y - apple.y);
+}
+
+fun autoplay_steer(state: &mut GameState) {
+    var best_direction = state.direction;
+    var best_score = (1000 as Int64);
+    var d = (0 as Int64);
+    while (d < (4 as Int64)) {
+        if ((d + (2 as Int64)) % (4 as Int64) == state.direction) { d = d + (1 as Int64); continue; }
+        val cand = next_cell(d, state.snake[0]);
+        if (!cell_is_safe(cand)) { d = d + (1 as Int64); continue; }
+        var score = distance_to_apple(state.apple, cand);
+        if (body_contains(&state.snake, state.current_length, cand)) { score = score + (20 as Int64); }
+        if (score < best_score) {
+            best_score = score;
+            best_direction = d;
+        }
+        d = d + (1 as Int64);
+    }
+    state.direction = best_direction;
+}
+
+fun on_button_a(state: &mut GameState) {
+    if (state.game_ended || state.autoplay_enabled) { return; }
+    if (!state.game_started) { state.game_started = true; }
+    if (state.game_paused || state.button_pressed) { return; }
+    state.button_pressed = true;
+    state.direction = (state.direction + (3 as Int64)) % (4 as Int64);
+}
+
+fun on_button_b(state: &mut GameState) {
+    if (state.game_ended || state.autoplay_enabled) { return; }
+    if (!state.game_started) { state.game_started = true; }
+    if (state.game_paused || state.button_pressed) { return; }
+    state.button_pressed = true;
+    state.direction = (state.direction + (1 as Int64)) % (4 as Int64);
+}
+
+fun on_button_ab(state: &mut GameState) {
+    if (state.game_ended || state.autoplay_enabled || !state.game_started) { return; }
+    state.game_paused = !state.game_paused;
+}
+
+fun on_logo(state: &mut GameState) {
+    var t = state;
+    if (t.game_ended) { return; }
+    t.autoplay_enabled = !t.autoplay_enabled;
+    if (t.autoplay_enabled) {
+        t.game_started = true;
+        t.game_paused = false;
+        autoplay_steer(&mut *t);
+    }
+    t.button_pressed = false;
+}
+
+fun handle_key(state: &mut GameState, key: String) {
+    if (key == "") { return; }
+    if (key == "q") { state.game_ended = true; return; }
+    if (key == "a" || key == "A") { on_button_a(state); }
+    else if (key == "b" || key == "B") { on_button_b(state); }
+    else if (key == "p" || key == " ") { on_button_ab(state); }
+    else if (key == "l") { on_logo(state); }
+    else { }
+}
+
+fun init_game(state: &mut GameState) {
+    var t = state;
+    var k = (0 as Int64);
+    while (k < (25 as Int64)) {
+        t.display[k] = (0 as Int64);
+        k = k + (1 as Int64);
+    }
+    t.snake = vec![Pixel { x: (2 as Int64), y: (2 as Int64) }];
+    t.current_length = (1 as Int64);
+    t.direction = (0 as Int64);
+    t.apples_eaten = (0 as Int64);
+    t.sleep_period = (400 as Int64);
+    t.button_pressed = false;
+    t.game_paused = false;
+    t.game_started = false;
+    t.game_ended = false;
+    t.autoplay_enabled = false;
+    t.snake_grew = false;
+    // display_snake
+    if (!t.snake_grew) {
+        val ot = t.old_tail;
+        if (cell_is_safe(ot)) {
+            t.display[ot.y * (5 as Int64) + ot.x] = (0 as Int64);
+        }
+    }
+    var j = (0 as Int64);
+    while (j < t.current_length) {
+        val p = t.snake[j];
+        t.display[p.y * (5 as Int64) + p.x] = (15 as Int64);
+        j = j + (1 as Int64);
+    }
+    spawn_apple(&mut *t);
+    // display_apple
+    val a = t.apple;
+    t.display[a.y * (5 as Int64) + a.x] = (120 as Int64);
+    render_display(&t.display);
+}
+
+fun game_over(state: &mut GameState) {
+    sound_play("sad");
+    var k = (0 as Int64);
+    while (k < (25 as Int64)) { state.display[k] = (0 as Int64); k = k + (1 as Int64); }
+    render_display(&state.display);
+    sleep_ms(200);
+    println(to_string(state.apples_eaten));
+    sleep_ms(200);
+    k = (0 as Int64);
+    while (k < (5 as Int64)) {
+        state.display[k * (5 as Int64) + k] = (120 as Int64);
+        state.display[k * (5 as Int64) + ((4 as Int64) - k)] = (120 as Int64);
+        k = k + (1 as Int64);
+    }
+    render_display(&state.display);
+    while (true) { sleep_ms(1000); }
+}
+
+// ---- entry ----
+var state = GameState {
+    snake: vec![Pixel { x: (2 as Int64), y: (2 as Int64) }],
+    apple: Pixel { x: (0 as Int64), y: (0 as Int64) },
+    old_tail: Pixel { x: (0 as Int64), y: (0 as Int64) },
+    current_length: (1 as Int64),
+    direction: (0 as Int64),
+    apples_eaten: (0 as Int64),
+    sleep_period: (400 as Int64),
+    button_pressed: false,
+    game_paused: false,
+    game_started: false,
+    game_ended: false,
+    autoplay_enabled: false,
+    snake_grew: false,
+    empty_array: zero_vec((25 as Int64)),
+    display: zero_vec((25 as Int64)),
+    rng: rng_seeded((1 as Int64)),
+    head_bright: false,
+};
+
+// init display buffer
+var _i = (0 as Int64);
+while (_i < (25 as Int64)) {
+    state.display.push((0 as Int64));
+    _i = _i + (1 as Int64);
+}
+
+tty_raw();
+init_game(&mut state);
+
+var head_bright = false;
+while (!state.game_ended) {
+    if (!state.game_started) {
+        head_bright = !head_bright;
+        val b = if (head_bright) { (90 as Int64) } else { (15 as Int64) };
+        state.display[state.snake[0].y * (5 as Int64) + state.snake[0].x] = b;
+        render_display(&state.display);
+        sleep_ms(300);
+        val key = poll_key();
+        handle_key(&mut state, key);
+        continue;
+    }
+    if (state.game_paused) {
+        sleep_ms(50);
+        val keyp = poll_key();
+        handle_key(&mut state, keyp);
+        continue;
+    }
+    if (state.autoplay_enabled) {
+        autoplay_steer(&mut state);
+    }
+    val key1 = poll_key();
+    handle_key(&mut state, key1);
+    sleep_ms(state.sleep_period);
+    val key2 = poll_key();
+    handle_key(&mut state, key2);
+    if (state.game_paused) { continue; }
+    move_snake(&mut state);
+    state.button_pressed = false;
+}
+
+game_over(&mut state);
+tty_sane();
