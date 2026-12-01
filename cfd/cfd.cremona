@@ -1,0 +1,45 @@
+// cfd: computational fluid dynamics helpers.
+module cfd;
+
+import std::math::log;
+import std::math::sqrt;
+import std::math::abs;
+
+pub fun log_mean(a: Float64, b: Float64): Float64 {
+    if (a == b) { return a; }
+    if (a <= 0.0 || b <= 0.0) { return 0.0; }
+    return (b - a) / (log(b) - log(a));
+}
+
+pub fun ideal_gas_pressure(rho: Float64, e: Float64, gamma: Float64): Float64 {
+    return (gamma - 1.0) * rho * e;
+}
+
+pub fun speed_of_sound(p: Float64, rho: Float64, gamma: Float64): Float64 {
+    if (rho <= 0.0) { return 0.0; }
+    return sqrt(gamma * p / rho);
+}
+
+pub fun mach_number(v: Float64, a: Float64): Float64 {
+    if (a == 0.0) { return 0.0; }
+    return v / a;
+}
+
+// Lax-Friedrichs flux for scalar conservation law: 0.5*(f(u_l)+f(u_r)) - 0.5*(u_r-u_l)/dt_dx
+pub fun lax_friedrichs(f_l: Float64, f_r: Float64, u_l: Float64, u_r: Float64, alpha: Float64): Float64 {
+    return 0.5 * (f_l + f_r) - 0.5 * alpha * (u_r - u_l);
+}
+
+// Rusanov (local Lax-Friedrichs) flux.
+pub fun rusanov(f_l: Float64, f_r: Float64, u_l: Float64, u_r: Float64, smax: Float64): Float64 {
+    return 0.5 * (f_l + f_r) - 0.5 * smax * (u_r - u_l);
+}
+
+pub fun total_energy(rho: Float64, u: Float64, e: Float64): Float64 {
+    return rho * (e + 0.5 * u * u);
+}
+
+pub fun enthalpy(e: Float64, p: Float64, rho: Float64): Float64 {
+    if (rho == 0.0) { return e; }
+    return e + p / rho;
+}

@@ -1,0 +1,26 @@
+// harness: label emission helpers for the oracle comparison protocol.
+module harness;
+
+pub fun label(name: String) {
+    println(name);
+}
+
+pub fun emit_f64(x: Float64) {
+    println(x);
+}
+
+pub fun emit_i64(x: Int64) {
+    println(x);
+}
+
+pub fun emit_str(s: String) {
+    println(s);
+}
+
+pub fun blank() {
+    println("");
+}
+
+pub fun section(name: String) {
+    println("=== " + name + " ===");
+}

@@ -1,0 +1,59 @@
+// stochastic: stochastic processes and increments.
+module stochastic;
+
+import std::math::sqrt;
+import std::math::log;
+
+pub fun wiener_increment(dt: Float64, rng_seed: Int64): Float64 {
+    var rng = rng_seeded(rng_seed);
+    val u1 = rng.next_f64();
+    val u2 = rng.next_f64();
+    // Box-Muller
+    val r = sqrt(0.0 - 2.0 * log(u1));
+    val theta = 2.0 * 3.141592653589793 * u2;
+    return r * cos(theta) * sqrt(dt);
+}
+
+pub fun wiener_path(n: Int64, dt: Float64, seed: Int64): Vec<Float64> {
+    var rng = rng_seeded(seed);
+    var out = Vec<Float64>::with_capacity(n + 1);
+    out.push(0.0);
+    var i = 0 as Int64;
+    var w = 0.0;
+    while (i < n) {
+        val u1 = rng.next_f64();
+        val u2 = rng.next_f64();
+        val r = sqrt(0.0 - 2.0 * log(u1));
+        val theta = 2.0 * 3.141592653589793 * u2;
+        val dw = r * cos(theta) * sqrt(dt);
+        w = w + dw;
+        out.push(w);
+        i = i + 1;
+    }
+    return out;
+}
+
+// Three-point increment (weak SDE helper): returns (dw, dt) packed as
+// the increment value only (dt implied by caller).
+pub fun three_point_increment(dt: Float64, seed: Int64): Float64 {
+    var rng = rng_seeded(seed);
+    val u = rng.next_f64();
+    if (u < 1.0 / 6.0) {
+        return 0.0 - sqrt(3.0 * dt);
+    }
+    if (u < 5.0 / 6.0) {
+        return 0.0;
+    }
+    return sqrt(3.0 * dt);
+}
+
+pub fun brownian_increment_sum(path: &Vec<Float64>): Float64 {
+    var s = 0.0;
+    var i = 1 as Int64;
+    while (i < (*path).len()) {
+        val d = (*path)[i] - (*path)[i - 1];
+        s = s + d * d;
+        i = i + 1;
+    }
+    return s;
+}

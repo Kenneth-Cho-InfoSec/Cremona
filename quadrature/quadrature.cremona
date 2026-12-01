@@ -1,0 +1,92 @@
+// quadrature: numerical integration.
+module quadrature;
+
+import std::math::exp;
+
+pub fun trapezoidal_uniform(h: Float64, ys: &Vec<Float64>): Float64 {
+    val n = (*ys).len();
+    if (n < 2) { return 0.0; }
+    var s = 0.5 * ((*ys)[0] + (*ys)[n - 1]);
+    var i = 1 as Int64;
+    while (i < n - 1) {
+        s = s + (*ys)[i];
+        i = i + 1;
+    }
+    return s * h;
+}
+
+pub fun simpson_uniform(h: Float64, ys: &Vec<Float64>): Float64 {
+    val n = (*ys).len();
+    // n must be odd (even number of intervals)
+    if (n < 3) { return 0.0; }
+    var s = (*ys)[0] + (*ys)[n - 1];
+    var i = 1 as Int64;
+    while (i < n - 1) {
+        if (i % 2 == 0) {
+            s = s + 2.0 * (*ys)[i];
+        } else {
+            s = s + 4.0 * (*ys)[i];
+        }
+        i = i + 1;
+    }
+    return s * h / 3.0;
+}
+
+// Gauss-Legendre 2-point nodes/weights mapped to [a,b].
+pub fun gl2_node0(a: Float64, b: Float64): Float64 {
+    val m = (a + b) * 0.5;
+    val d = (b - a) * 0.5;
+    return m - d / sqrt(3.0);
+}
+
+pub fun gl2_node1(a: Float64, b: Float64): Float64 {
+    val m = (a + b) * 0.5;
+    val d = (b - a) * 0.5;
+    return m + d / sqrt(3.0);
+}
+
+pub fun gl2_weight(a: Float64, b: Float64): Float64 {
+    return (b - a) * 0.5;
+}
+
+pub fun gl2(f0: Float64, f1: Float64, a: Float64, b: Float64): Float64 {
+    val w = (b - a) * 0.5;
+    return w * (f0 + f1);
+}
+
+// Concrete integrals.
+pub fun integrate_sin(a: Float64, b: Float64, n: Int64): Float64 {
+    val h = (b - a) / (n as Float64);
+    var ys: Vec<Float64> = Vec<Float64>::with_capacity(n + 1);
+    var i = 0 as Int64;
+    while (i <= n) {
+        val x = a + (i as Float64) * h;
+        ys.push(sin(x));
+        i = i + 1;
+    }
+    return trapezoidal_uniform(h, &ys);
+}
+
+pub fun integrate_exp(a: Float64, b: Float64, n: Int64): Float64 {
+    val h = (b - a) / (n as Float64);
+    var ys: Vec<Float64> = Vec<Float64>::with_capacity(n + 1);
+    var i = 0 as Int64;
+    while (i <= n) {
+        val x = a + (i as Float64) * h;
+        ys.push(exp(x));
+        i = i + 1;
+    }
+    return trapezoidal_uniform(h, &ys);
+}
+
+pub fun integrate_cos(a: Float64, b: Float64, n: Int64): Float64 {
+    val h = (b - a) / (n as Float64);
+    var ys: Vec<Float64> = Vec<Float64>::with_capacity(n + 1);
+    var i = 0 as Int64;
+    while (i <= n) {
+        val x = a + (i as Float64) * h;
+        ys.push(cos(x));
+        i = i + 1;
+    }
+    return trapezoidal_uniform(h, &ys);
+}

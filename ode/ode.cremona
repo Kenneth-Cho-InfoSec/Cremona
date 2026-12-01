@@ -1,0 +1,90 @@
+// ode: ordinary differential equation utilities and concrete solvers.
+// Layer 3 domain package. Provides step combinators and reference solvers
+// for common scalar and small-system ODEs. General higher-order solvers
+// require closures (deferred, ARR-01/ARR-02); until then use the step
+// helpers with an inlined derivative in the caller's loop.
+module ode;
+
+import std::math::log;
+
+pub fun euler_update(y: Float64, dydt: Float64, h: Float64): Float64 {
+    return y + h * dydt;
+}
+
+pub fun heun_update(y: Float64, k1: Float64, k2: Float64, h: Float64): Float64 {
+    return y + h * 0.5 * (k1 + k2);
+}
+
+pub fun rk4_combine(k1: Float64, k2: Float64, k3: Float64, k4: Float64, h: Float64): Float64 {
+    return (k1 + 2.0 * k2 + 2.0 * k3 + k4) * h / 6.0;
+}
+
+pub fun convergence_ratio(err_coarse: Float64, err_fine: Float64): Float64 {
+    if (err_fine == 0.0) { return 0.0; }
+    return err_coarse / err_fine;
+}
+
+pub fun estimated_order(ratio: Float64, refinement: Float64): Float64 {
+    // order = log(ratio) / log(refinement)
+    if (ratio <= 0.0 || refinement <= 1.0) { return 0.0; }
+    return log(ratio) / log(refinement);
+}
+
+// Concrete solver: exponential decay dy/dt = -lambda * y, RK4, n steps.
+pub fun solve_decay(y0: Float64, lambda: Float64, t0: Float64, h: Float64, n: Int64): Float64 {
+    var y = y0;
+    var t = t0;
+    var i = 0 as Int64;
+    while (i < n) {
+        val k1 = 0.0 - lambda * y;
+        val k2 = 0.0 - lambda * (y + 0.5 * h * k1);
+        val k3 = 0.0 - lambda * (y + 0.5 * h * k2);
+        val k4 = 0.0 - lambda * (y + h * k3);
+        y = y + h * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0;
+        t = t + h;
+        i = i + 1;
+    }
+    return y;
+}
+
+// Logistic growth dy/dt = r*y*(1 - y/K).
+pub fun solve_logistic(y0: Float64, r: Float64, k: Float64, h: Float64, n: Int64): Float64 {
+    var y = y0;
+    var i = 0 as Int64;
+    while (i < n) {
+        val f1 = r * y * (1.0 - y / k);
+        val f2 = r * (y + 0.5 * h * f1) * (1.0 - (y + 0.5 * h * f1) / k);
+        val f3 = r * (y + 0.5 * h * f2) * (1.0 - (y + 0.5 * h * f2) / k);
+        val f4 = r * (y + h * f3) * (1.0 - (y + h * f3) / k);
+        y = y + h * (f1 + 2.0 * f2 + 2.0 * f3 + f4) / 6.0;
+        i = i + 1;
+    }
+    return y;
+}
+
+// Harmonic oscillator: returns final position after n steps (velocity tracked internally).
+pub fun solve_harmonic(x0: Float64, v0: Float64, omega: Float64, h: Float64, n: Int64): Float64 {
+    var x = x0;
+    var v = v0;
+    var i = 0 as Int64;
+    while (i < n) {
+        val k1x = v;
+        val k1v = 0.0 - omega * omega * x;
+        val k2x = v + 0.5 * h * k1v;
+        val k2v = 0.0 - omega * omega * (x + 0.5 * h * k1x);
+        val k3x = v + 0.5 * h * k2v;
+        val k3v = 0.0 - omega * omega * (x + 0.5 * h * k2x);
+        val k4x = v + h * k3v;
+        val k4v = 0.0 - omega * omega * (x + h * k3x);
+        x = x + h * (k1x + 2.0 * k2x + 2.0 * k3x + k4x) / 6.0;
+        v = v + h * (k1v + 2.0 * k2v + 2.0 * k3v + k4v) / 6.0;
+        i = i + 1;
+    }
+    return x;
+}
+
+pub fun residual_abs(y_num: Float64, y_ref: Float64): Float64 {
+    var d = y_num - y_ref;
+    if (d < 0.0) { d = 0.0 - d; }
+    return d;
+}

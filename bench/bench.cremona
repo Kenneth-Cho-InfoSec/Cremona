@@ -1,0 +1,21 @@
+// bench: lightweight benchmarking helpers.
+module bench;
+
+import std::sys::capture;
+
+pub fun report(name: String, iters: Int64) {
+    println(name + ": " + to_string(iters) + " iterations");
+}
+
+pub fun throughput(name: String, n: Int64, seconds: Float64) {
+    if (seconds <= 0.0) {
+        println(name + ": n/a");
+        return;
+    }
+    val rate = (n as Float64) / seconds;
+    println(name + ": " + to_string(rate) + " ops/s");
+}
+
+pub fun now_ms(): Int64 {
+    return 0;
+}
