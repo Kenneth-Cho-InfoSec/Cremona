@@ -6,7 +6,7 @@
 (attribute) @attribute
 (attribute (identifier) @constant)
 
-(header ["mode" "prelude" "module" "import" "pub"] @keyword)
+(header ["mode" "prelude" "module" "import" "pub" "public" "private"] @keyword)
 (header (keyword_import) @keyword)
 (header ["imp" "exp"] @constant.builtin)
 

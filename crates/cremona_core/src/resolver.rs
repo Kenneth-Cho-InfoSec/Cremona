@@ -924,6 +924,8 @@ pub fn apply_entry_script(
         });
     }
     program.funs.push(crate::ast::FunDecl {
+            is_extern: false,
+            is_variadic: false,
         id: 0,
         name: "main".to_string(),
         name_span: span,
@@ -1045,7 +1047,7 @@ fn scan_stmt(s: &crate::ast::Stmt, saw_try: &mut bool, saw_ret_val: &mut bool) {
 fn scan_expr(e: &crate::ast::Expr, saw_try: &mut bool, saw_ret_val: &mut bool) {
     use crate::ast::ExprKind::*;
     match &e.kind {
-        Int(_) | Float(_) | Bool(_) | Str(_) | Var(_) => {}
+        Int(_) | Float(_) | Bool(_) | Str(_) | FnRef { .. } | Var(_) => {}
         Call { args, .. } => {
             for a in args {
                 scan_expr(a, saw_try, saw_ret_val);
@@ -1317,7 +1319,7 @@ fn renumber_expr(e: &mut crate::ast::Expr, next: &mut crate::ast::NodeId) {
     use crate::ast::ExprKind::*;
     e.id = bump(next);
     match &mut e.kind {
-        Int(_) | Float(_) | Bool(_) | Str(_) | Var(_) => {}
+        Int(_) | Float(_) | Bool(_) | Str(_) | FnRef { .. } | Var(_) => {}
         Call { args, .. } | VecMacro { elems: args } | Variant { args, .. } => {
             for a in args {
                 renumber_expr(a, next);

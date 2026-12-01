@@ -25,7 +25,7 @@ import std::typed_frame::tf_set_column;
 import std::typed_frame::tf_str_col;
 import std::typed_frame::tf_take_rows;
 
-pub enum Agg {
+public enum Agg {
     Count,
     CountNonMissing(String),
     NMissing(String),
@@ -37,62 +37,62 @@ pub enum Agg {
     Sd(String, MissingPolicy),
 }
 
-pub struct AggSpec {
+public struct AggSpec {
     name: String,
     kind: Int64,
     col: String,
     policy: MissingPolicy,
 }
 
-pub struct GroupIndex {
+public struct GroupIndex {
     ids: Vec<Int64>,
     first_rows: Vec<Int64>,
     n_groups: Int64,
 }
 
-pub struct GroupedFrame {
+public struct GroupedFrame {
     frame: TypedFrame,
     keys: Vec<String>,
     index: GroupIndex,
 }
 
-pub fun agg_count(): Agg {
+public fun agg_count(): Agg {
     return Agg::Count;
 }
 
-pub fun agg_count_non_missing(col: String): Agg {
+public fun agg_count_non_missing(col: String): Agg {
     return Agg::CountNonMissing(col);
 }
 
-pub fun agg_n_missing(col: String): Agg {
+public fun agg_n_missing(col: String): Agg {
     return Agg::NMissing(col);
 }
 
-pub fun agg_sum(col: String): Agg {
+public fun agg_sum(col: String): Agg {
     return Agg::Sum(col, MissingPolicy::Skip);
 }
 
-pub fun agg_mean(col: String): Agg {
+public fun agg_mean(col: String): Agg {
     return Agg::Mean(col, MissingPolicy::Skip);
 }
 
-pub fun agg_min(col: String): Agg {
+public fun agg_min(col: String): Agg {
     return Agg::Min(col, MissingPolicy::Skip);
 }
 
-pub fun agg_max(col: String): Agg {
+public fun agg_max(col: String): Agg {
     return Agg::Max(col, MissingPolicy::Skip);
 }
 
-pub fun agg_var(col: String): Agg {
+public fun agg_var(col: String): Agg {
     return Agg::Var(col, MissingPolicy::Skip);
 }
 
-pub fun agg_sd(col: String): Agg {
+public fun agg_sd(col: String): Agg {
     return Agg::Sd(col, MissingPolicy::Skip);
 }
 
-pub fun agg_spec(name: String, agg: Agg): AggSpec {
+public fun agg_spec(name: String, agg: Agg): AggSpec {
     match (agg) {
         Agg::Count -> AggSpec { name: name, kind: 0 as Int64, col: "", policy: MissingPolicy::Skip },
         Agg::CountNonMissing(c) -> AggSpec { name: name, kind: 1 as Int64, col: c, policy: MissingPolicy::Skip },
@@ -106,35 +106,35 @@ pub fun agg_spec(name: String, agg: Agg): AggSpec {
     }
 }
 
-pub fun agg_spec_name(s: &AggSpec): String {
+public fun agg_spec_name(s: &AggSpec): String {
     s.name.clone()
 }
 
-pub fun group_index_n_groups(g: &GroupIndex): Int64 {
+public fun group_index_n_groups(g: &GroupIndex): Int64 {
     g.n_groups
 }
 
-pub fun group_index_ids(g: &GroupIndex): Vec<Int64> {
+public fun group_index_ids(g: &GroupIndex): Vec<Int64> {
     g.ids.clone()
 }
 
-pub fun group_index_first_rows(g: &GroupIndex): Vec<Int64> {
+public fun group_index_first_rows(g: &GroupIndex): Vec<Int64> {
     g.first_rows.clone()
 }
 
-pub fun grouped_keys(g: &GroupedFrame): Vec<String> {
+public fun grouped_keys(g: &GroupedFrame): Vec<String> {
     g.keys.clone()
 }
 
-pub fun grouped_n_groups(g: &GroupedFrame): Int64 {
+public fun grouped_n_groups(g: &GroupedFrame): Int64 {
     g.index.n_groups
 }
 
-pub fun grouped_group_ids(g: &GroupedFrame): Vec<Int64> {
+public fun grouped_group_ids(g: &GroupedFrame): Vec<Int64> {
     g.index.ids.clone()
 }
 
-pub fun grouped_first_rows(g: &GroupedFrame): Vec<Int64> {
+public fun grouped_first_rows(g: &GroupedFrame): Vec<Int64> {
     g.index.first_rows.clone()
 }
 
@@ -169,7 +169,7 @@ fun require_column(f: &TypedFrame, name: String): Result<Column, String> {
     return Ok(v);
 }
 
-pub fun tf_group_index(f: &TypedFrame, keys: Vec<String>): Result<GroupIndex, String> {
+public fun tf_group_index(f: &TypedFrame, keys: Vec<String>): Result<GroupIndex, String> {
     val seen = StringIndex::new();
     var k = 0 as Int64;
     while (k < keys.len()) {
@@ -242,7 +242,7 @@ fun tf_has_col_checked(f: &TypedFrame, name: String): Bool {
     }
 }
 
-pub fun tf_group_by(f: TypedFrame, keys: Vec<String>): Result<GroupedFrame, String> {
+public fun tf_group_by(f: TypedFrame, keys: Vec<String>): Result<GroupedFrame, String> {
     val idx = tf_group_index(&f, keys.clone())?;
     return Ok(GroupedFrame { frame: f, keys: keys, index: idx });
 }
@@ -682,7 +682,7 @@ fun agg_column(f: &TypedFrame, grows: Vec<Vec<Int64>>, kind: Int64, name: String
     return Err("grouped: unsupported aggregation");
 }
 
-pub fun tf_summarise(g: GroupedFrame, specs: Vec<AggSpec>): Result<TypedFrame, String> {
+public fun tf_summarise(g: GroupedFrame, specs: Vec<AggSpec>): Result<TypedFrame, String> {
     val seen = StringIndex::new();
     var k = 0 as Int64;
     while (k < g.keys.len()) {
@@ -713,6 +713,6 @@ pub fun tf_summarise(g: GroupedFrame, specs: Vec<AggSpec>): Result<TypedFrame, S
     return Ok(out);
 }
 
-pub fun tf_group_count(g: GroupedFrame): Result<TypedFrame, String> {
+public fun tf_group_count(g: GroupedFrame): Result<TypedFrame, String> {
     return tf_summarise(g, vec![agg_spec("count", agg_count())]);
 }

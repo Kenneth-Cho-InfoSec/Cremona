@@ -1,9 +1,9 @@
 module lib;
 
-pub fun help(): Int32 {
+public fun help(): Int32 {
     1
 }
 
-pub fun main() {
+public fun main() {
     println(2)
 }

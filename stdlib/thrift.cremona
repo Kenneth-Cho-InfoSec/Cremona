@@ -14,20 +14,20 @@ import std::bytes::bytes_slice;
 import std::bytes::bytes_u8;
 import std::bytes::bytes_varint;
 
-pub struct ThriftReader {
+public struct ThriftReader {
     data: String,
     pos: Int64,
     last_id: Int64,
     last_ok: Bool,
 }
 
-pub struct ThriftField {
+public struct ThriftField {
     id: Int64,
     kind: Int64,
     next: Int64,
 }
 
-pub struct ThriftList {
+public struct ThriftList {
     kind: Int64,
     count: Int64,
 }
@@ -40,31 +40,31 @@ struct StrState { ok: Bool, value: String, next: Int64 }
 struct ListState { ok: Bool, kind: Int64, count: Int64, next: Int64 }
 struct SkipState { ok: Bool, next: Int64 }
 
-pub fun thrift_reader(data: String): ThriftReader {
+public fun thrift_reader(data: String): ThriftReader {
     return ThriftReader { data: data, pos: 0 as Int64, last_id: 0 as Int64, last_ok: true };
 }
 
-pub fun thrift_reader_at(data: String, pos: Int64): ThriftReader {
+public fun thrift_reader_at(data: String, pos: Int64): ThriftReader {
     return ThriftReader { data: data, pos: pos, last_id: 0 as Int64, last_ok: true };
 }
 
-pub fun thrift_pos(r: &mut ThriftReader): Int64 {
+public fun thrift_pos(r: &mut ThriftReader): Int64 {
     return r.pos;
 }
 
-pub fun thrift_last_ok(r: &mut ThriftReader): Bool {
+public fun thrift_last_ok(r: &mut ThriftReader): Bool {
     return r.last_ok;
 }
 
-pub fun thrift_reset_last(r: &mut ThriftReader) {
+public fun thrift_reset_last(r: &mut ThriftReader) {
     (*r).last_id = 0 as Int64;
 }
 
-pub fun thrift_field_id(f: &ThriftField): Int64 { return f.id; }
-pub fun thrift_field_kind(f: &ThriftField): Int64 { return f.kind; }
-pub fun thrift_field_next(f: &ThriftField): Int64 { return f.next; }
-pub fun thrift_list_kind(l: &ThriftList): Int64 { return l.kind; }
-pub fun thrift_list_count(l: &ThriftList): Int64 { return l.count; }
+public fun thrift_field_id(f: &ThriftField): Int64 { return f.id; }
+public fun thrift_field_kind(f: &ThriftField): Int64 { return f.kind; }
+public fun thrift_field_next(f: &ThriftField): Int64 { return f.next; }
+public fun thrift_list_kind(l: &ThriftList): Int64 { return l.kind; }
+public fun thrift_list_count(l: &ThriftList): Int64 { return l.count; }
 
 fun unzigzag(n: Int64): Int64 {
     if (n % (2 as Int64) == (0 as Int64)) {
@@ -331,7 +331,7 @@ fun skip_at(data: &String, pos: Int64, kind: Int64, depth: Int64): SkipState {
     return SkipState { ok: false, next: pos };
 }
 
-pub fun thrift_read_field(r: &mut ThriftReader): Option<ThriftField> {
+public fun thrift_read_field(r: &mut ThriftReader): Option<ThriftField> {
     val st = read_field_at(&(*r).data, (*r).pos, (*r).last_id);
     if (!st.ok) {
         (*r).last_ok = false;
@@ -343,7 +343,7 @@ pub fun thrift_read_field(r: &mut ThriftReader): Option<ThriftField> {
     return Some(ThriftField { id: st.id, kind: st.kind, next: st.next });
 }
 
-pub fun thrift_next_field(r: &mut ThriftReader): ThriftField {
+public fun thrift_next_field(r: &mut ThriftReader): ThriftField {
     val st = read_field_at(&(*r).data, (*r).pos, (*r).last_id);
     if (!st.ok) {
         (*r).last_ok = false;
@@ -355,11 +355,11 @@ pub fun thrift_next_field(r: &mut ThriftReader): ThriftField {
     return ThriftField { id: st.id, kind: st.kind, next: st.next };
 }
 
-pub fun thrift_read_bool(r: &mut ThriftReader, value: Bool): Option<Bool> {
+public fun thrift_read_bool(r: &mut ThriftReader, value: Bool): Option<Bool> {
     return Some(value);
 }
 
-pub fun thrift_read_i32(r: &mut ThriftReader): Option<Int64> {
+public fun thrift_read_i32(r: &mut ThriftReader): Option<Int64> {
     val st = read_i32_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
@@ -368,11 +368,11 @@ pub fun thrift_read_i32(r: &mut ThriftReader): Option<Int64> {
     return Some(st.value);
 }
 
-pub fun thrift_read_i64(r: &mut ThriftReader): Option<Int64> {
+public fun thrift_read_i64(r: &mut ThriftReader): Option<Int64> {
     return thrift_read_i32(r);
 }
 
-pub fun thrift_read_double(r: &mut ThriftReader): Option<Float64> {
+public fun thrift_read_double(r: &mut ThriftReader): Option<Float64> {
     val st = read_double_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
@@ -381,7 +381,7 @@ pub fun thrift_read_double(r: &mut ThriftReader): Option<Float64> {
     return Some(st.value);
 }
 
-pub fun thrift_read_binary(r: &mut ThriftReader): Option<String> {
+public fun thrift_read_binary(r: &mut ThriftReader): Option<String> {
     val st = read_binary_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
@@ -390,7 +390,7 @@ pub fun thrift_read_binary(r: &mut ThriftReader): Option<String> {
     return Some(st.value);
 }
 
-pub fun thrift_read_list_header(r: &mut ThriftReader): Option<ThriftList> {
+public fun thrift_read_list_header(r: &mut ThriftReader): Option<ThriftList> {
     val st = read_list_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
@@ -399,7 +399,7 @@ pub fun thrift_read_list_header(r: &mut ThriftReader): Option<ThriftList> {
     return Some(ThriftList { kind: st.kind, count: st.count });
 }
 
-pub fun thrift_skip(r: &mut ThriftReader, kind: Int64): Bool {
+public fun thrift_skip(r: &mut ThriftReader, kind: Int64): Bool {
     val st = skip_at(&(*r).data, (*r).pos, kind, 0 as Int64);
     if (!st.ok) {
         return false;
@@ -408,13 +408,13 @@ pub fun thrift_skip(r: &mut ThriftReader, kind: Int64): Bool {
     return true;
 }
 
-pub struct ThriftWriter {
+public struct ThriftWriter {
     data: Vec<Int64>,
     last_id: Int64,
     stack: Vec<Int64>,
 }
 
-pub fun thrift_writer(): ThriftWriter {
+public fun thrift_writer(): ThriftWriter {
     val d: Vec<Int64> = vec![];
     val st: Vec<Int64> = vec![];
     return ThriftWriter { data: d, last_id: 0 as Int64, stack: st };
@@ -452,7 +452,7 @@ fun tw_field_data(out: &mut Vec<Int64>, last: Int64, id: Int64, kind: Int64): In
     return id;
 }
 
-pub fun thrift_write_bool(w: &mut ThriftWriter, field: Int64, value: Bool) {
+public fun thrift_write_bool(w: &mut ThriftWriter, field: Int64, value: Bool) {
     var out = (*w).data.clone();
     var last = (*w).last_id;
     val kind = if (value) { 1 as Int64 } else { 2 as Int64 };
@@ -461,7 +461,7 @@ pub fun thrift_write_bool(w: &mut ThriftWriter, field: Int64, value: Bool) {
     (*w).last_id = last;
 }
 
-pub fun thrift_write_i32(w: &mut ThriftWriter, field: Int64, value: Int64) {
+public fun thrift_write_i32(w: &mut ThriftWriter, field: Int64, value: Int64) {
     var out = (*w).data.clone();
     var last = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 5 as Int64);
@@ -470,7 +470,7 @@ pub fun thrift_write_i32(w: &mut ThriftWriter, field: Int64, value: Int64) {
     (*w).last_id = last;
 }
 
-pub fun thrift_write_i64(w: &mut ThriftWriter, field: Int64, value: Int64) {
+public fun thrift_write_i64(w: &mut ThriftWriter, field: Int64, value: Int64) {
     var out = (*w).data.clone();
     var last = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 6 as Int64);
@@ -479,7 +479,7 @@ pub fun thrift_write_i64(w: &mut ThriftWriter, field: Int64, value: Int64) {
     (*w).last_id = last;
 }
 
-pub fun thrift_write_binary(w: &mut ThriftWriter, field: Int64, value: String) {
+public fun thrift_write_binary(w: &mut ThriftWriter, field: Int64, value: String) {
     var out = (*w).data.clone();
     var last = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 8 as Int64);
@@ -493,7 +493,7 @@ pub fun thrift_write_binary(w: &mut ThriftWriter, field: Int64, value: String) {
     (*w).last_id = last;
 }
 
-pub fun thrift_write_list_header(w: &mut ThriftWriter, field: Int64, count: Int64, kind: Int64) {
+public fun thrift_write_list_header(w: &mut ThriftWriter, field: Int64, count: Int64, kind: Int64) {
     var out = (*w).data.clone();
     var last = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 9 as Int64);
@@ -507,7 +507,7 @@ pub fun thrift_write_list_header(w: &mut ThriftWriter, field: Int64, count: Int6
     (*w).last_id = last;
 }
 
-pub fun thrift_write_struct_field(w: &mut ThriftWriter, field: Int64) {
+public fun thrift_write_struct_field(w: &mut ThriftWriter, field: Int64) {
     var out = (*w).data.clone();
     var last = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 12 as Int64);
@@ -516,28 +516,28 @@ pub fun thrift_write_struct_field(w: &mut ThriftWriter, field: Int64) {
     (*w).last_id = 0 as Int64;
 }
 
-pub fun thrift_write_struct_element(w: &mut ThriftWriter) {
+public fun thrift_write_struct_element(w: &mut ThriftWriter) {
     (*w).stack.push((*w).last_id);
     (*w).last_id = 0 as Int64;
 }
 
-pub fun thrift_write_struct_end(w: &mut ThriftWriter) {
+public fun thrift_write_struct_end(w: &mut ThriftWriter) {
     (*w).data.push(0 as Int64);
     val prev = (*w).stack.pop();
     (*w).last_id = match (prev) { Some(v) -> v, None -> 0 as Int64 };
 }
 
-pub fun thrift_write_finish(w: ThriftWriter): Result<String, String> {
+public fun thrift_write_finish(w: ThriftWriter): Result<String, String> {
     return bytes_finish(w.data);
 }
 
-pub fun thrift_write_i32_value(w: &mut ThriftWriter, value: Int64) {
+public fun thrift_write_i32_value(w: &mut ThriftWriter, value: Int64) {
     var out = (*w).data.clone();
     tw_zigzag(&mut out, value);
     (*w).data = out;
 }
 
-pub fun thrift_write_binary_value(w: &mut ThriftWriter, value: String) {
+public fun thrift_write_binary_value(w: &mut ThriftWriter, value: String) {
     var out = (*w).data.clone();
     tw_varint(&mut out, value.len());
     var i = 0 as Int64;
@@ -548,6 +548,6 @@ pub fun thrift_write_binary_value(w: &mut ThriftWriter, value: String) {
     (*w).data = out;
 }
 
-pub fun thrift_writer_clone(w: &mut ThriftWriter): ThriftWriter {
+public fun thrift_writer_clone(w: &mut ThriftWriter): ThriftWriter {
     return ThriftWriter { data: (*w).data.clone(), last_id: (*w).last_id, stack: (*w).stack.clone() };
 }

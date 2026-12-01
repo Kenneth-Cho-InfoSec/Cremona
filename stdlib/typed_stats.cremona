@@ -76,7 +76,7 @@ fun count_true(v: Vec<Bool>): Int64 {
     return n;
 }
 
-pub fun tf_n_missing(f: &TypedFrame, col: String): Option<Int64> {
+public fun tf_n_missing(f: &TypedFrame, col: String): Option<Int64> {
     val c = tf_col(f, col.clone());
     val have = match (c) { Some(v) -> true, None -> false, };
     if (!have) {
@@ -88,7 +88,7 @@ pub fun tf_n_missing(f: &TypedFrame, col: String): Option<Int64> {
     return Some(count_true(mask));
 }
 
-pub fun tf_mean(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_mean(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -97,7 +97,7 @@ pub fun tf_mean(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Floa
     return mean(c, policy);
 }
 
-pub fun tf_sum(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_sum(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -106,7 +106,7 @@ pub fun tf_sum(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float
     return sum_v(c, policy);
 }
 
-pub fun tf_var(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_var(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -115,7 +115,7 @@ pub fun tf_var(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float
     return var_v(c, policy);
 }
 
-pub fun tf_sd(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_sd(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -124,7 +124,7 @@ pub fun tf_sd(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float6
     return sd(c, policy);
 }
 
-pub fun tf_quantile(f: &TypedFrame, col: String, policy: MissingPolicy, q: Float64): Option<Float64> {
+public fun tf_quantile(f: &TypedFrame, col: String, policy: MissingPolicy, q: Float64): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -133,7 +133,7 @@ pub fun tf_quantile(f: &TypedFrame, col: String, policy: MissingPolicy, q: Float
     return quantile(c, policy, q);
 }
 
-pub fun tf_cov(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_cov(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64> {
     val hx = has_float_col(f, x.clone());
     if (!hx) {
         return None;
@@ -147,7 +147,7 @@ pub fun tf_cov(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Opt
     return cov(cx, cy, policy);
 }
 
-pub fun tf_min(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_min(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -156,7 +156,7 @@ pub fun tf_min(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float
     return min_v(c, policy);
 }
 
-pub fun tf_max(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_max(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -165,7 +165,7 @@ pub fun tf_max(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float
     return max_v(c, policy);
 }
 
-pub fun tf_median(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_median(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
     val have = has_float_col(f, col.clone());
     if (!have) {
         return None;
@@ -174,7 +174,7 @@ pub fun tf_median(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Fl
     return median(c, policy);
 }
 
-pub fun tf_cor(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64> {
+public fun tf_cor(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64> {
     val hx = has_float_col(f, x.clone());
     if (!hx) {
         return None;
@@ -188,11 +188,11 @@ pub fun tf_cor(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Opt
     return cor(cx, cy, policy);
 }
 
-pub fun tf_describe(f: &TypedFrame, cols: Vec<String>): Result<TypedFrame, String> {
+public fun tf_describe(f: &TypedFrame, cols: Vec<String>): Result<TypedFrame, String> {
     return tf_describe_policy(f, cols, MissingPolicy::Skip);
 }
 
-pub fun tf_describe_policy(f: &TypedFrame, cols: Vec<String>, policy: MissingPolicy): Result<TypedFrame, String> {
+public fun tf_describe_policy(f: &TypedFrame, cols: Vec<String>, policy: MissingPolicy): Result<TypedFrame, String> {
     var names: Vec<Missing<String>> = vec![];
     var counts: Vec<Missing<Int64>> = vec![];
     var missing: Vec<Missing<Int64>> = vec![];

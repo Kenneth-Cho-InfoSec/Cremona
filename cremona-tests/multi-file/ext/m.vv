@@ -1,5 +1,5 @@
 module m;
 
-pub fun twice(n: Int64): Int64 {
+public fun twice(n: Int64): Int64 {
     n * (2 as Int64)
 }

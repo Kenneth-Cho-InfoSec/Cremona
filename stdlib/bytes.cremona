@@ -3,23 +3,23 @@
 // malformed input; callers decide whether a missing value is fatal.
 module std.bytes;
 
-pub struct Varint {
+public struct Varint {
     value: Int64,
     next: Int64,
 }
 
-pub fun bytes_len(s: &String): Int64 {
+public fun bytes_len(s: &String): Int64 {
     return (*s).len();
 }
 
-pub fun bytes_u8(s: &String, at: Int64): Option<Int64> {
+public fun bytes_u8(s: &String, at: Int64): Option<Int64> {
     if (at < (0 as Int64) || at >= (*s).len()) {
         return None;
     }
     return Some((*s).byte_at(at));
 }
 
-pub fun bytes_u16_le(s: &String, at: Int64): Option<Int64> {
+public fun bytes_u16_le(s: &String, at: Int64): Option<Int64> {
     if (at < (0 as Int64) || at + (2 as Int64) > (*s).len()) {
         return None;
     }
@@ -28,7 +28,7 @@ pub fun bytes_u16_le(s: &String, at: Int64): Option<Int64> {
     return Some(a + b * (256 as Int64));
 }
 
-pub fun bytes_u32_le(s: &String, at: Int64): Option<Int64> {
+public fun bytes_u32_le(s: &String, at: Int64): Option<Int64> {
     if (at < (0 as Int64) || at + (4 as Int64) > (*s).len()) {
         return None;
     }
@@ -41,7 +41,7 @@ pub fun bytes_u32_le(s: &String, at: Int64): Option<Int64> {
     return Some(v);
 }
 
-pub fun bytes_i32_le(s: &String, at: Int64): Option<Int64> {
+public fun bytes_i32_le(s: &String, at: Int64): Option<Int64> {
     val u = bytes_u32_le(s, at);
     val ok = match (u) { Some(v) -> true, None -> false, };
     if (!ok) {
@@ -54,7 +54,7 @@ pub fun bytes_i32_le(s: &String, at: Int64): Option<Int64> {
     return Some(v);
 }
 
-pub fun bytes_u64_le(s: &String, at: Int64): Option<Int64> {
+public fun bytes_u64_le(s: &String, at: Int64): Option<Int64> {
     if (at < (0 as Int64) || at + (8 as Int64) > (*s).len()) {
         return None;
     }
@@ -71,7 +71,7 @@ pub fun bytes_u64_le(s: &String, at: Int64): Option<Int64> {
     return Some(v);
 }
 
-pub fun bytes_i64_le(s: &String, at: Int64): Option<Int64> {
+public fun bytes_i64_le(s: &String, at: Int64): Option<Int64> {
     if (at < (0 as Int64) || at + (8 as Int64) > (*s).len()) {
         return None;
     }
@@ -84,7 +84,7 @@ pub fun bytes_i64_le(s: &String, at: Int64): Option<Int64> {
     return Some(v);
 }
 
-pub fun bytes_varint(s: &String, at: Int64): Option<Varint> {
+public fun bytes_varint(s: &String, at: Int64): Option<Varint> {
     if (at < (0 as Int64) || at >= (*s).len()) {
         return None;
     }
@@ -111,14 +111,14 @@ pub fun bytes_varint(s: &String, at: Int64): Option<Varint> {
     return None;
 }
 
-pub fun bytes_zigzag(n: Int64): Int64 {
+public fun bytes_zigzag(n: Int64): Int64 {
     if (n >= (0 as Int64)) {
         return n * (2 as Int64);
     }
     return (0 as Int64) - (n * (2 as Int64)) - (1 as Int64);
 }
 
-pub fun bytes_bit(s: &String, bit: Int64): Option<Bool> {
+public fun bytes_bit(s: &String, bit: Int64): Option<Bool> {
     if (bit < (0 as Int64)) {
         return None;
     }
@@ -131,7 +131,7 @@ pub fun bytes_bit(s: &String, bit: Int64): Option<Bool> {
     return Some(q % (2 as Int64) == (1 as Int64));
 }
 
-pub fun bytes_bitpacked(s: &String, bit_offset: Int64, width: Int64): Option<Int64> {
+public fun bytes_bitpacked(s: &String, bit_offset: Int64, width: Int64): Option<Int64> {
     if (bit_offset < (0 as Int64) || width < (0 as Int64) || width > (63 as Int64)) {
         return None;
     }
@@ -155,14 +155,14 @@ pub fun bytes_bitpacked(s: &String, bit_offset: Int64, width: Int64): Option<Int
     return Some(v);
 }
 
-pub fun bytes_slice(s: &String, start: Int64, end: Int64): Option<String> {
+public fun bytes_slice(s: &String, start: Int64, end: Int64): Option<String> {
     if (start < (0 as Int64) || end < start || end > (*s).len()) {
         return None;
     }
     return Some((*s).slice(start, end));
 }
 
-pub fun bytes_from_string(s: &String): Vec<Int64> {
+public fun bytes_from_string(s: &String): Vec<Int64> {
     var out: Vec<Int64> = vec![];
     var i = 0 as Int64;
     while (i < (*s).len()) {
@@ -172,7 +172,7 @@ pub fun bytes_from_string(s: &String): Vec<Int64> {
     return out;
 }
 
-pub fun bytes_pow2(n: Int64): Int64 {
+public fun bytes_pow2(n: Int64): Int64 {
     return pow2(n);
 }
 
@@ -186,11 +186,11 @@ fun pow2(n: Int64): Int64 {
     return v;
 }
 
-pub fun bytes_put_u8(out: &mut Vec<Int64>, v: Int64) {
+public fun bytes_put_u8(out: &mut Vec<Int64>, v: Int64) {
     (*out).push(v % (256 as Int64));
 }
 
-pub fun bytes_put_u32_le(out: &mut Vec<Int64>, v: Int64) {
+public fun bytes_put_u32_le(out: &mut Vec<Int64>, v: Int64) {
     var x = v;
     var i = 0 as Int64;
     while (i < (4 as Int64)) {
@@ -201,7 +201,7 @@ pub fun bytes_put_u32_le(out: &mut Vec<Int64>, v: Int64) {
     }
 }
 
-pub fun bytes_put_i64_le(out: &mut Vec<Int64>, v: Int64) {
+public fun bytes_put_i64_le(out: &mut Vec<Int64>, v: Int64) {
     var x = v;
     var i = 0 as Int64;
     while (i < (8 as Int64)) {
@@ -212,7 +212,7 @@ pub fun bytes_put_i64_le(out: &mut Vec<Int64>, v: Int64) {
     }
 }
 
-pub fun bytes_put_varint(out: &mut Vec<Int64>, v: Int64) {
+public fun bytes_put_varint(out: &mut Vec<Int64>, v: Int64) {
     var x = v;
     if (x < (0 as Int64)) {
         x = 0 as Int64;
@@ -229,7 +229,7 @@ pub fun bytes_put_varint(out: &mut Vec<Int64>, v: Int64) {
     }
 }
 
-pub fun bytes_put_zigzag(out: &mut Vec<Int64>, v: Int64) {
+public fun bytes_put_zigzag(out: &mut Vec<Int64>, v: Int64) {
     bytes_put_varint(out, bytes_zigzag(v));
 }
 
@@ -250,7 +250,7 @@ fun bytes_f64_pow2(n: Int64): Float64 {
     return v;
 }
 
-pub fun bytes_put_f64_le(out: &mut Vec<Int64>, v: Float64): Result<Bool, String> {
+public fun bytes_put_f64_le(out: &mut Vec<Int64>, v: Float64): Result<Bool, String> {
     val neg = v < 0.0;
     var x = if (neg) { 0.0 - v } else { v };
     if (x != x) {
@@ -293,6 +293,6 @@ pub fun bytes_put_f64_le(out: &mut Vec<Int64>, v: Float64): Result<Bool, String>
     return Ok(true);
 }
 
-pub fun bytes_finish(out: Vec<Int64>): Result<String, String> {
+public fun bytes_finish(out: Vec<Int64>): Result<String, String> {
     return bytes_to_string(out);
 }

@@ -4,31 +4,31 @@ import std::math::abs;
 import std::math::max;
 import std::math::sqrt;
 
-pub fun zeros(n: Int64): Vec<Float64> {
+public fun zeros(n: Int64): Vec<Float64> {
     val v = Vec<Float64>::with_capacity(n);
     v.resize(n, 0.0);
     v
 }
 
-pub fun filled(n: Int64, x: Float64): Vec<Float64> {
+public fun filled(n: Int64, x: Float64): Vec<Float64> {
     val v = Vec<Float64>::with_capacity(n);
     v.resize(n, x);
     v
 }
 
-pub fun clone(v: &Vec<Float64>): Vec<Float64> {
+public fun clone(v: &Vec<Float64>): Vec<Float64> {
     (*v).clone()
 }
 
-pub fun copy_from(dst: &mut Vec<Float64>, src: &Vec<Float64>) {
+public fun copy_from(dst: &mut Vec<Float64>, src: &Vec<Float64>) {
     (*dst).copy_from(*src);
 }
 
-pub fun fill(dst: &mut Vec<Float64>, x: Float64) {
+public fun fill(dst: &mut Vec<Float64>, x: Float64) {
     (*dst).fill(x);
 }
 
-pub fun scale(a: Float64, x: &Vec<Float64>): Vec<Float64> {
+public fun scale(a: Float64, x: &Vec<Float64>): Vec<Float64> {
     val n = (*x).len();
     var out = zeros(n);
     var i = 0 as Int64
@@ -39,7 +39,7 @@ pub fun scale(a: Float64, x: &Vec<Float64>): Vec<Float64> {
     out
 }
 
-pub fun scale_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>) {
+public fun scale_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>) {
     val n = (*x).len();
     var i = 0 as Int64
     while (i < n) {
@@ -48,7 +48,7 @@ pub fun scale_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>) {
     }
 }
 
-pub fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Float64> {
+public fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Float64> {
     val n = (*x).len();
     var out = zeros(n);
     var i = 0 as Int64
@@ -59,7 +59,7 @@ pub fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Fl
     out
 }
 
-pub fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>) {
+public fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>) {
     val n = (*x).len();
     var i = 0 as Int64
     while (i < n) {
@@ -68,7 +68,7 @@ pub fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float
     }
 }
 
-pub fun axpy3(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>): Vec<Float64> {
+public fun axpy3(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>): Vec<Float64> {
     val n = (*x).len();
     var out = zeros(n);
     var i = 0 as Int64
@@ -79,7 +79,7 @@ pub fun axpy3(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Flo
     out
 }
 
-pub fun axpy3_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>) {
+public fun axpy3_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>) {
     val n = (*x).len();
     var i = 0 as Int64
     while (i < n) {
@@ -88,7 +88,7 @@ pub fun axpy3_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Floa
     }
 }
 
-pub fun axpy4(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>, d: Float64, w: &Vec<Float64>): Vec<Float64> {
+public fun axpy4(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>, d: Float64, w: &Vec<Float64>): Vec<Float64> {
     val n = (*x).len();
     var out = zeros(n);
     var i = 0 as Int64
@@ -99,7 +99,7 @@ pub fun axpy4(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Flo
     out
 }
 
-pub fun axpy4_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>, d: Float64, w: &Vec<Float64>) {
+public fun axpy4_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>, d: Float64, w: &Vec<Float64>) {
     val n = (*x).len();
     var i = 0 as Int64
     while (i < n) {
@@ -108,7 +108,7 @@ pub fun axpy4_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Floa
     }
 }
 
-pub fun dot(x: &Vec<Float64>, y: &Vec<Float64>): Float64 {
+public fun dot(x: &Vec<Float64>, y: &Vec<Float64>): Float64 {
     var acc = 0.0
     var i = 0 as Int64
     val n = (*x).len();
@@ -119,11 +119,11 @@ pub fun dot(x: &Vec<Float64>, y: &Vec<Float64>): Float64 {
     acc
 }
 
-pub fun norm2(x: &Vec<Float64>): Float64 {
+public fun norm2(x: &Vec<Float64>): Float64 {
     sqrt(dot(x, x))
 }
 
-pub fun rms(x: &Vec<Float64>): Float64 {
+public fun rms(x: &Vec<Float64>): Float64 {
     val n = (*x).len();
     if (n == 0) {
         return 0.0;
@@ -137,7 +137,7 @@ pub fun rms(x: &Vec<Float64>): Float64 {
     sqrt(acc / (n as Float64))
 }
 
-pub fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64 {
+public fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64 {
     val na = (*a).len();
     val nb = (*b).len();
     if (na + nb == 0) {
@@ -157,7 +157,7 @@ pub fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64 {
     sqrt(acc / ((na + nb) as Float64))
 }
 
-pub fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>, alpha: Float64, rho: Float64): Vec<Float64> {
+public fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>, alpha: Float64, rho: Float64): Vec<Float64> {
     val n = (*x).len();
     var out = zeros(n);
     var i = 0 as Int64
@@ -168,7 +168,7 @@ pub fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>, 
     out
 }
 
-pub fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64>, u0b: &Vec<Float64>, u1b: &Vec<Float64>, alpha: Float64, rho: Float64): Vec<Float64> {
+public fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64>, u0b: &Vec<Float64>, u1b: &Vec<Float64>, alpha: Float64, rho: Float64): Vec<Float64> {
     val na = (*u0a).len();
     val nb = (*u0b).len();
     val n = (*x).len();
@@ -186,7 +186,7 @@ pub fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64
     out
 }
 
-pub fun add(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
+public fun add(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
     val n = (*x).len();
     var out = zeros(n);
     var i = 0 as Int64
@@ -197,7 +197,7 @@ pub fun add(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
     out
 }
 
-pub fun sub(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
+public fun sub(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
     val n = (*x).len();
     var out = zeros(n);
     var i = 0 as Int64
@@ -208,7 +208,7 @@ pub fun sub(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
     out
 }
 
-pub fun sum(x: &Vec<Float64>): Float64 {
+public fun sum(x: &Vec<Float64>): Float64 {
     var acc = 0.0
     var i = 0 as Int64
     val n = (*x).len();
@@ -219,7 +219,7 @@ pub fun sum(x: &Vec<Float64>): Float64 {
     acc
 }
 
-pub fun mean(x: &Vec<Float64>): Float64 {
+public fun mean(x: &Vec<Float64>): Float64 {
     val n = (*x).len();
     if (n == 0) {
         return 0.0 / 0.0;
@@ -233,7 +233,7 @@ pub fun mean(x: &Vec<Float64>): Float64 {
     acc / (n as Float64)
 }
 
-pub fun min_vec(x: &Vec<Float64>): Float64 {
+public fun min_vec(x: &Vec<Float64>): Float64 {
     val n = (*x).len();
     if (n == 0) {
         return 0.0 / 0.0;
@@ -249,7 +249,7 @@ pub fun min_vec(x: &Vec<Float64>): Float64 {
     m
 }
 
-pub fun max_vec(x: &Vec<Float64>): Float64 {
+public fun max_vec(x: &Vec<Float64>): Float64 {
     val n = (*x).len();
     if (n == 0) {
         return 0.0 / 0.0;
@@ -265,7 +265,7 @@ pub fun max_vec(x: &Vec<Float64>): Float64 {
     m
 }
 
-pub fun sum_sq(x: &Vec<Float64>, c: Float64): Float64 {
+public fun sum_sq(x: &Vec<Float64>, c: Float64): Float64 {
     var acc = 0.0
     var i = 0 as Int64
     val n = (*x).len();
@@ -276,7 +276,7 @@ pub fun sum_sq(x: &Vec<Float64>, c: Float64): Float64 {
     acc
 }
 
-pub fun sd(x: &Vec<Float64>): Float64 {
+public fun sd(x: &Vec<Float64>): Float64 {
     val n = (*x).len();
     if (n < 2) {
         return 0.0;

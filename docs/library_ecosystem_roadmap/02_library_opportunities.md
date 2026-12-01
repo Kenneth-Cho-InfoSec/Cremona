@@ -44,31 +44,31 @@ itself. This is not a port-only problem.
 ### 2.2 Proposed API
 
 ```cremona
-pub fun abs(x: Float64): Float64
-pub fun min(a: Float64, b: Float64): Float64
-pub fun max(a: Float64, b: Float64): Float64
-pub fun floor(x: Float64): Float64
-pub fun ceil(x: Float64): Float64
-pub fun trunc(x: Float64): Float64
-pub fun round(x: Float64): Float64
-pub fun eps(x: Float64): Float64
-pub fun sinh(x: Float64): Float64
-pub fun cosh(x: Float64): Float64
-pub fun tanh(x: Float64): Float64
-pub fun acosh(x: Float64): Float64
-pub fun asinh(x: Float64): Float64
-pub fun atanh(x: Float64): Float64
-pub fun clamp(x: Float64, lo: Float64, hi: Float64): Float64
-pub fun pow_int(x: Float64, n: Int64): Float64
+public fun abs(x: Float64): Float64
+public fun min(a: Float64, b: Float64): Float64
+public fun max(a: Float64, b: Float64): Float64
+public fun floor(x: Float64): Float64
+public fun ceil(x: Float64): Float64
+public fun trunc(x: Float64): Float64
+public fun round(x: Float64): Float64
+public fun eps(x: Float64): Float64
+public fun sinh(x: Float64): Float64
+public fun cosh(x: Float64): Float64
+public fun tanh(x: Float64): Float64
+public fun acosh(x: Float64): Float64
+public fun asinh(x: Float64): Float64
+public fun atanh(x: Float64): Float64
+public fun clamp(x: Float64, lo: Float64, hi: Float64): Float64
+public fun pow_int(x: Float64, n: Int64): Float64
 ```
 
 P1 additions:
 
 ```cremona
-pub fun sincos(x: Float64): (Float64, Float64)
-pub fun hypot(x: Float64, y: Float64): Float64
-pub fun ldexp(x: Float64, n: Int64): Float64
-pub fun evalpoly(x: Float64, coeffs: &Vec<Float64>): Float64
+public fun sincos(x: Float64): (Float64, Float64)
+public fun hypot(x: Float64, y: Float64): Float64
+public fun ldexp(x: Float64, n: Int64): Float64
+public fun evalpoly(x: Float64, coeffs: &Vec<Float64>): Float64
 ```
 
 `sincos` returns a tuple, so its tuple form is available only after ARR-02.
@@ -261,11 +261,11 @@ and `rtol` are constants or parameters.
 ### 6.2 Proposed API
 
 ```cremona
-pub fun rms(x: &Vec<Float64>): Float64
-pub fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64
-pub fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>,
+public fun rms(x: &Vec<Float64>): Float64
+public fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64
+public fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>,
                         alpha: Float64, rho: Float64): Vec<Float64>
-pub fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64>,
+public fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64>,
                          u0b: &Vec<Float64>, u1b: &Vec<Float64>,
                          alpha: Float64, rho: Float64): Vec<Float64>
 ```
@@ -291,11 +291,11 @@ Port 09 defines `C09` and four functions that are formula-identical to
 `std.complex`:
 
 ```cremona
-pub struct Complex { re: Float64, im: Float64 }
-pub fun cadd(a: &Complex, b: &Complex): Complex
-pub fun csub(a: &Complex, b: &Complex): Complex
-pub fun cmul(a: &Complex, b: &Complex): Complex
-pub fun cdiv(a: &Complex, b: &Complex): Complex
+public struct Complex { re: Float64, im: Float64 }
+public fun cadd(a: &Complex, b: &Complex): Complex
+public fun csub(a: &Complex, b: &Complex): Complex
+public fun cmul(a: &Complex, b: &Complex): Complex
+public fun cdiv(a: &Complex, b: &Complex): Complex
 ```
 
 This is an existing-unused capability, not a missing library. The port should
@@ -392,7 +392,7 @@ and the matrix dimensions.
 `std.linalg` v1:
 
 ```cremona
-pub fun solve2x2_complex(a: &CMat2, b: &CVec2): CVec2
+public fun solve2x2_complex(a: &CMat2, b: &CVec2): CVec2
 ```
 
 `CMat2` and `CVec2` are narrow structs for this wrapper, not general matrix

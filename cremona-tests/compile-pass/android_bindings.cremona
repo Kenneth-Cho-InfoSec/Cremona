@@ -1,0 +1,25 @@
+import std::android::android_log;
+import std::android::android_activity;
+import std::android::android_window;
+import std::android::android_assets;
+import std::android::window_width;
+import std::android::window_height;
+import std::android::egl_get_display;
+import std::android::gl_clear_color;
+import std::android::audio_create_builder;
+import std::android::sensor_manager;
+
+fun main() {
+    android_log("Cremona", "bindings");
+    val a = android_activity();
+    val w = android_window();
+    val m = android_assets();
+    val ww = window_width(w);
+    val hh = window_height(w);
+    val d = egl_get_display(0);
+    gl_clear_color(0.0, 0.0, 0.0, 1.0);
+    val b = audio_create_builder();
+    val s = sensor_manager();
+    val ignored = a + w + m + ww + hh + d + b + s;
+    println(ignored);
+}

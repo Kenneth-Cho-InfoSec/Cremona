@@ -497,7 +497,7 @@ fun arrow_load(path: String): Result<String, String> {
     return read_file_limit(path, arrow_max_file());
 }
 
-pub fun read_arrow_schema(path: String): Result<Vec<String>, String> {
+public fun read_arrow_schema(path: String): Result<Vec<String>, String> {
     val file = arrow_load(path)?;
     val footer = arrow_footer(&file)?;
     val fields = arrow_fields(&footer)?;
@@ -510,7 +510,7 @@ pub fun read_arrow_schema(path: String): Result<Vec<String>, String> {
     return Ok(out);
 }
 
-pub fun read_arrow(path: String): Result<TypedFrame, String> {
+public fun read_arrow(path: String): Result<TypedFrame, String> {
     val file = arrow_load(path)?;
     val footer = arrow_footer(&file)?;
     val fields = arrow_fields(&footer)?;
@@ -1045,7 +1045,7 @@ fun arrow_append_vec(out: &mut Vec<Int64>, v: Vec<Int64>) {
     }
 }
 
-pub fun write_arrow(f: &TypedFrame, path: String): Result<Int64, String> {
+public fun write_arrow(f: &TypedFrame, path: String): Result<Int64, String> {
     val names = tf_names(f);
     val nrows = tf_nrows(f);
     fail_if(names.len() > arrow_max_cols(), "arrow: too many columns")?;

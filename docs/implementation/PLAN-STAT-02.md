@@ -23,17 +23,17 @@ factors with treatment contrasts.
 
 ### Exact changes (`stdlib/model.cremona`, append; no signature changes)
 
-1. `pub fun factor_levels(col: Vec<String>) -> Vec<String>`: first-appearance
+1. `public fun factor_levels(col: Vec<String>) -> Vec<String>`: first-appearance
    order (matches the codebase's group-order precedent), skipping
    `is_na`-like cells — add `import std::csv::is_na;` (`model.cremona`
    currently imports frame/math/dist only).
-2. `pub fun dummy_expand(col: Vec<String>, levels: Vec<String>) -> Vec<Vec<Float64>>`:
+2. `public fun dummy_expand(col: Vec<String>, levels: Vec<String>) -> Vec<Vec<Float64>>`:
    one 0/1 column per level (reference level INCLUDED here; dropping
    happens at design assembly so the function stays total and testable).
    Unparseable-as-float is irrelevant — every cell maps by equality;
    NA-like cells produce all-zero rows (caller drops them via na.omit —
    see B).
-3. `pub fun treatment_names(base: String, levels: Vec<String>) -> Vec<String>`:
+3. `public fun treatment_names(base: String, levels: Vec<String>) -> Vec<String>`:
    `base + level` for levels[1..] (reference = first-appearance level,
    documented; R defaults to alphabetical/first-factor — ours is
    first-appearance by the group-order law, note the difference in the
@@ -95,9 +95,9 @@ Gap: no `weights=` anywhere; heteroscedastic data has no honest path.
    TODO): `fun ols_solve(x: &Mat, y: &Vec<Float64>) -> Result<(Vec<Float64>,
    Mat), String>` returning `(beta, XtX_inv)` — check Cremona tuples first
    (grammar has `tupleLit`; verify value-tuples exist in this tree during
-   implementation — if not, return a small `pub struct OlsSolve { beta,
+   implementation — if not, return a small `public struct OlsSolve { beta,
    xtx_inv }` instead; do NOT add language features for this).
-2. `pub fun wlm(mf: &ModelFrame, w: Vec<Float64>): Result<LmFit, String>`:
+2. `public fun wlm(mf: &ModelFrame, w: Vec<Float64>): Result<LmFit, String>`:
    - Length check `w.len() == mf.y.len()`, else `Err`; negative weights →
      `Err` (R silently... no, R errors downstream; we fail loudly, documented).
    - Scale rows by `sqrt(w)`: `mf.x.mat_scale_rows(...)` (exists, used in

@@ -643,7 +643,7 @@ mkdir -p /tmp/opencode/std_shadow/std
 cat > /tmp/opencode/std_shadow/std/math.cremona <<'EOF'
 module std.math;
 
-pub fun foo(): Int64 {
+public fun foo(): Int64 {
     return 999
 }
 EOF
@@ -1557,7 +1557,7 @@ These are the tests actually executed during this preliminary assessment. Everyt
 | MOD-05 | `read_file("/etc/hostname")` under `cremona run --hermetic` | Read succeeded, printed `archlinux`, exit 0 | Confirmed |
 | MOD-05 | `write_file("/tmp/opencode/hermetic_write.txt", "written")` under `--hermetic` | Wrote 7 bytes, file present, exit 0 | Confirmed |
 | MOD-06 | `sys_run("id")` under `--hermetic` | `error[E0401]`, rejected | Confirmed |
-| MOD-01 | Local `std/math.cremona` with `pub fun foo`, imported as `std::math::foo` | Printed `999` in normal and `--hermetic` runs | Confirmed |
+| MOD-01 | Local `std/math.cremona` with `public fun foo`, imported as `std::math::foo` | Printed `999` in normal and `--hermetic` runs | Confirmed |
 | CG-01 | `println("??/")` | Generated C failed to compile: missing terminating `"` | Confirmed |
 | CG-02 | `val s = "a\0b"; println(s.len()); println(s)` | Printed length 2 and corrupted bytes | Confirmed |
 | ARCH-01 | Source search for FFI, networking, build scripts, registry | None found in the current tree | Code-confirmed |

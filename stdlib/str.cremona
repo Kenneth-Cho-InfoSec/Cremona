@@ -16,7 +16,7 @@ fun str_match_at(h: String, at: Int64, n: String): Bool {
     return true;
 }
 
-pub fun str_contains(h: String, n: String): Bool {
+public fun str_contains(h: String, n: String): Bool {
     val hl = h.len();
     val nl = n.len();
     if (nl == (0 as Int64)) {
@@ -35,14 +35,14 @@ pub fun str_contains(h: String, n: String): Bool {
     return false;
 }
 
-pub fun str_starts_with(h: String, pre: String): Bool {
+public fun str_starts_with(h: String, pre: String): Bool {
     if (pre.len() > h.len()) {
         return false;
     }
     return str_match_at(h, 0 as Int64, pre);
 }
 
-pub fun str_ends_with(h: String, suf: String): Bool {
+public fun str_ends_with(h: String, suf: String): Bool {
     val hl = h.len();
     val sl = suf.len();
     if (sl > hl) {
@@ -51,7 +51,7 @@ pub fun str_ends_with(h: String, suf: String): Bool {
     return str_match_at(h, hl - sl, suf);
 }
 
-pub fun str_replace(h: String, from: String, to: String): String {
+public fun str_replace(h: String, from: String, to: String): String {
     val fl = from.len();
     val hl = h.len();
     if (fl == (0 as Int64)) {
@@ -79,6 +79,6 @@ pub fun str_replace(h: String, from: String, to: String): String {
     return out;
 }
 
-pub fun str_substring(s: String, start: Int64, stop: Int64): String {
+public fun str_substring(s: String, start: Int64, stop: Int64): String {
     return s.slice(start, stop);
 }

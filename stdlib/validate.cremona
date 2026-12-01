@@ -7,17 +7,17 @@ import std::frame::DynamicFrame;
 import std::frame::frame_col;
 import std::csv::is_na;
 
-pub struct Check { col: String, kind: String, lo: Float64, hi: Float64, nomissing: Bool, unique: Bool }
+public struct Check { col: String, kind: String, lo: Float64, hi: Float64, nomissing: Bool, unique: Bool }
 
-pub fun check_new(col: String, kind: String): Check {
+public fun check_new(col: String, kind: String): Check {
     return Check { col: col, kind: kind, lo: 0.0 / 0.0, hi: 0.0 / 0.0, nomissing: false, unique: false };
 }
 
-pub fun check_range(col: String, lo: Float64, hi: Float64): Check {
+public fun check_range(col: String, lo: Float64, hi: Float64): Check {
     return Check { col: col, kind: "float", lo: lo, hi: hi, nomissing: true, unique: false };
 }
 
-pub struct ValidReport { ok: Bool, errors: Vec<String> }
+public struct ValidReport { ok: Bool, errors: Vec<String> }
 
 fun is_int_str(s: String): Bool {
     return match (s.parse_int()) { Some(_) -> true, None -> false, };
@@ -31,7 +31,7 @@ fun is_bool_str(s: String): Bool {
     return s == "true" || s == "false";
 }
 
-pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>): ValidReport {
+public fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>): ValidReport {
     var errs: Vec<String> = vec![];
     var si = 0 as Int64;
     while (si < specs.len()) {
@@ -110,7 +110,7 @@ pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>)
     return ValidReport { ok: errs.len() == (0 as Int64), errors: errs };
 }
 
-pub fun report_string(r: &ValidReport): String {
+public fun report_string(r: &ValidReport): String {
     if (r.ok) {
         return "valid";
     }

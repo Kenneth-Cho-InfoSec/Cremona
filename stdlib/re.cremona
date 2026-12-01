@@ -72,7 +72,7 @@ fun nk_empty(): Int64 {
     return 8 as Int64;
 }
 
-pub struct ReProg {
+public struct ReProg {
     op: Vec<Int64>,
     x: Vec<Int64>,
     y: Vec<Int64>,
@@ -758,7 +758,7 @@ fun re_try(pat: String): ReOut {
     return match (re_compile(pat)) { Some(v) -> ReOut { ok: true, prog: v }, None -> ReOut { ok: false, prog: empty_prog() }, };
 }
 
-pub fun re_detect(pat: String, s: String): Bool {
+public fun re_detect(pat: String, s: String): Bool {
     val c = re_try(pat);
     if (!c.ok) {
         return false;
@@ -777,7 +777,7 @@ pub fun re_detect(pat: String, s: String): Bool {
     return false;
 }
 
-pub fun re_extract(pat: String, s: String): Option<String> {
+public fun re_extract(pat: String, s: String): Option<String> {
     val c = re_try(pat);
     if (!c.ok) {
         return None;

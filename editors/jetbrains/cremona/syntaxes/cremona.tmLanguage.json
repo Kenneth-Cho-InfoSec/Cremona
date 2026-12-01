@@ -172,7 +172,7 @@
       ]
     },
     "modifiers": {
-      "match": "\\b(pub|unsafe|extern)\\b",
+      "match": "\\b(pub|public|private|unsafe|extern)\\b",
       "name": "storage.modifier.cremona"
     },
     "types": {

@@ -13,7 +13,7 @@ fun no_strs(): Vec<String> {
     return vec![""];
 }
 
-pub fun parse_int_col(col: Vec<String>): Vec<Missing<Int64>> {
+public fun parse_int_col(col: Vec<String>): Vec<Missing<Int64>> {
     var out: Vec<Missing<Int64>> = vec![];
     var i = 0 as Int64;
     while (i < col.len()) {
@@ -34,7 +34,7 @@ pub fun parse_int_col(col: Vec<String>): Vec<Missing<Int64>> {
     return out;
 }
 
-pub fun parse_float_col(col: Vec<String>): Vec<Missing<Float64>> {
+public fun parse_float_col(col: Vec<String>): Vec<Missing<Float64>> {
     var out: Vec<Missing<Float64>> = vec![];
     var i = 0 as Int64;
     while (i < col.len()) {
@@ -55,7 +55,7 @@ pub fun parse_float_col(col: Vec<String>): Vec<Missing<Float64>> {
     return out;
 }
 
-pub fun parse_bool_col(col: Vec<String>): Vec<Missing<Bool>> {
+public fun parse_bool_col(col: Vec<String>): Vec<Missing<Bool>> {
     var out: Vec<Missing<Bool>> = vec![];
     var i = 0 as Int64;
     while (i < col.len()) {
@@ -78,7 +78,7 @@ pub fun parse_bool_col(col: Vec<String>): Vec<Missing<Bool>> {
     return out;
 }
 
-pub fun parse_str_col(col: Vec<String>): Vec<Missing<String>> {
+public fun parse_str_col(col: Vec<String>): Vec<Missing<String>> {
     var out: Vec<Missing<String>> = vec![];
     var i = 0 as Int64;
     while (i < col.len()) {
@@ -93,7 +93,7 @@ pub fun parse_str_col(col: Vec<String>): Vec<Missing<String>> {
     return out;
 }
 
-pub fun parse_factor_col(col: Vec<String>): Factor {
+public fun parse_factor_col(col: Vec<String>): Factor {
     var out: Vec<String> = vec![];
     var i = 0 as Int64;
     while (i < col.len()) {
@@ -108,7 +108,7 @@ pub fun parse_factor_col(col: Vec<String>): Factor {
     return factor_from_strings(out);
 }
 
-pub fun check_int_col(col: Vec<String>): Option<String> {
+public fun check_int_col(col: Vec<String>): Option<String> {
     var i = 0 as Int64;
     while (i < col.len()) {
         val cell = col[i].clone();
@@ -123,7 +123,7 @@ pub fun check_int_col(col: Vec<String>): Option<String> {
     return None;
 }
 
-pub fun check_float_col(col: Vec<String>): Option<String> {
+public fun check_float_col(col: Vec<String>): Option<String> {
     var i = 0 as Int64;
     while (i < col.len()) {
         val cell = col[i].clone();
@@ -138,7 +138,7 @@ pub fun check_float_col(col: Vec<String>): Option<String> {
     return None;
 }
 
-pub fun check_bool_col(col: Vec<String>): Option<String> {
+public fun check_bool_col(col: Vec<String>): Option<String> {
     var i = 0 as Int64;
     while (i < col.len()) {
         val cell = col[i].clone();
@@ -152,6 +152,6 @@ pub fun check_bool_col(col: Vec<String>): Option<String> {
     return None;
 }
 
-pub fun check_factor_col(col: Vec<String>): Option<String> {
+public fun check_factor_col(col: Vec<String>): Option<String> {
     return None;
 }

@@ -2,7 +2,7 @@ module std.stats;
 
 import std::math::sqrt;
 
-pub enum MissingPolicy { Skip, Propagate }
+public enum MissingPolicy { Skip, Propagate }
 
 fun skip_of(p: MissingPolicy): Bool {
     match (p) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, }
@@ -33,7 +33,7 @@ fun scan(col: Vec<Missing<Float64>>, skip_na: Bool): Acc {
     Acc { sum: sum, n: n, bad: bad }
 }
 
-pub fun n_missing(col: Vec<Missing<Float64>>): Int64 {
+public fun n_missing(col: Vec<Missing<Float64>>): Int64 {
     var n = 0 as Int64
     for (m in col) {
         val isna = match (m) { Missing::Present(x) -> false, Missing -> true, };
@@ -44,7 +44,7 @@ pub fun n_missing(col: Vec<Missing<Float64>>): Int64 {
     n
 }
 
-pub fun mean(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun mean(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     val a = scan(col, skip_of(policy));
     if (a.bad) {
         return None;
@@ -55,7 +55,7 @@ pub fun mean(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64>
     return Some(a.sum / (a.n as Float64));
 }
 
-pub fun sum_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun sum_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     val a = scan(col, skip_of(policy));
     if (a.bad) {
         return None;
@@ -102,7 +102,7 @@ fun all_present(col: Vec<Missing<Float64>>): Bool {
     n_missing(col) == (0 as Int64)
 }
 
-pub fun median(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun median(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     val skip = skip_of(policy);
     if (!skip && !all_present(col.clone())) {
         return None;
@@ -121,7 +121,7 @@ pub fun median(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float6
     return Some(s[lo]);
 }
 
-pub fun min_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun min_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     if (!skip_of(policy) && !all_present(col.clone())) {
         return None;
     }
@@ -140,7 +140,7 @@ pub fun min_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
     return Some(best);
 }
 
-pub fun max_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun max_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     if (!skip_of(policy) && !all_present(col.clone())) {
         return None;
     }
@@ -159,7 +159,7 @@ pub fun max_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
     return Some(best);
 }
 
-pub fun var_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun var_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     val m = mean(col.clone(), policy);
     val have = match (m) { Some(x) -> true, None -> false, };
     if (!have) {
@@ -187,7 +187,7 @@ pub fun var_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
     return Some(ssd / ((n - (1 as Int64)) as Float64));
 }
 
-pub fun sd(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun sd(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     val v = var_v(col, policy);
     val have = match (v) { Some(x) -> true, None -> false, };
     if (!have) {
@@ -197,7 +197,7 @@ pub fun sd(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     return Some(sqrt(x));
 }
 
-pub fun quantile(col: Vec<Missing<Float64>>, policy: MissingPolicy, q: Float64): Option<Float64> {
+public fun quantile(col: Vec<Missing<Float64>>, policy: MissingPolicy, q: Float64): Option<Float64> {
     if (q < 0.0 || q > 1.0) {
         return None;
     }
@@ -256,7 +256,7 @@ fun pair_sums(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, skip_na: Bool)
     vec![sx, sy, sxx, syy, sxy, n as Float64, badf]
 }
 
-pub fun cov(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun cov(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     val s = pair_sums(x, y, skip_of(policy));
     if (s[6] == 1.0) {
         return None;
@@ -269,7 +269,7 @@ pub fun cov(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, policy: MissingP
     return Some(c);
 }
 
-pub fun cor(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
+public fun cor(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     val s = pair_sums(x, y, skip_of(policy));
     if (s[6] == 1.0) {
         return None;
@@ -287,6 +287,6 @@ pub fun cor(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, policy: MissingP
     return Some((s[4] - s[0] * s[1] / n) / denom);
 }
 
-pub fun na(): Missing<Float64> {
+public fun na(): Missing<Float64> {
     return Missing::Missing;
 }

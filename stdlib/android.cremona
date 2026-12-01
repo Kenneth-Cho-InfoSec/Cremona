@@ -1,0 +1,1256 @@
+// std::android: native Android NDK bindings for Cremona.
+//
+// Handles are represented as Int64 (raw pointers). Functions are thin
+// wrappers over NDK C APIs. This module is intentionally low-level; higher
+// level app, window, input, audio, and rendering helpers can build on it.
+
+module std.android;
+
+unsafe rust {
+#[cfg(target_os = "android")]
+extern "C" {
+    fn __android_log_print(prio: i32, tag: *const u8, fmt: *const u8, ...) -> i32;
+
+    fn AAssetManager_open(mgr: *mut std::ffi::c_void, filename: *const i8, mode: i32) -> *mut std::ffi::c_void;
+    fn AAsset_getLength(asset: *mut std::ffi::c_void) -> i64;
+    fn AAsset_read(asset: *mut std::ffi::c_void, buf: *mut std::ffi::c_void, count: usize) -> i32;
+    fn AAsset_close(asset: *mut std::ffi::c_void);
+
+    fn ANativeWindow_setBuffersGeometry(window: *mut std::ffi::c_void, width: i32, height: i32, format: i32) -> i32;
+    fn ANativeWindow_getWidth(window: *mut std::ffi::c_void) -> i32;
+    fn ANativeWindow_getHeight(window: *mut std::ffi::c_void) -> i32;
+    fn ANativeWindow_getFormat(window: *mut std::ffi::c_void) -> i32;
+    fn ANativeWindow_lock(window: *mut std::ffi::c_void, outBuffer: *mut std::ffi::c_void, inOutDirtyBounds: *mut std::ffi::c_void) -> i32;
+    fn ANativeWindow_unlockAndPost(window: *mut std::ffi::c_void) -> i32;
+
+    fn AInputEvent_getType(event: *const std::ffi::c_void) -> i32;
+    fn AKeyEvent_getKeyCode(event: *const std::ffi::c_void) -> i32;
+    fn AMotionEvent_getX(event: *const std::ffi::c_void, pointer_index: usize) -> f32;
+    fn AMotionEvent_getY(event: *const std::ffi::c_void, pointer_index: usize) -> f32;
+    fn AMotionEvent_getPointerCount(event: *const std::ffi::c_void) -> usize;
+
+    fn ASensorManager_getInstance() -> *mut std::ffi::c_void;
+    fn ASensor_getType(sensor: *const std::ffi::c_void) -> i32;
+
+    fn AAudio_createStreamBuilder(builder: *mut *mut std::ffi::c_void) -> i32;
+    fn AAudioStreamBuilder_setChannelCount(builder: *mut std::ffi::c_void, channelCount: i32);
+    fn AAudioStreamBuilder_setSampleRate(builder: *mut std::ffi::c_void, sampleRate: i32);
+    fn AAudioStreamBuilder_setFormat(builder: *mut std::ffi::c_void, format: i32);
+    fn AAudioStreamBuilder_setDirection(builder: *mut std::ffi::c_void, direction: i32);
+    fn AAudioStreamBuilder_setSharingMode(builder: *mut std::ffi::c_void, mode: i32);
+    fn AAudioStreamBuilder_setPerformanceMode(builder: *mut std::ffi::c_void, mode: i32);
+    fn AAudioStreamBuilder_openStream(builder: *mut std::ffi::c_void, stream: *mut *mut std::ffi::c_void) -> i32;
+    fn AAudioStreamBuilder_delete(builder: *mut std::ffi::c_void);
+    fn AAudioStream_requestStart(stream: *mut std::ffi::c_void) -> i32;
+    fn AAudioStream_requestStop(stream: *mut std::ffi::c_void) -> i32;
+    fn AAudioStream_close(stream: *mut std::ffi::c_void) -> i32;
+    fn AAudioStream_write(stream: *mut std::ffi::c_void, buffer: *const std::ffi::c_void, numFrames: i32, timeoutNanoseconds: i64) -> i32;
+
+    fn ASensorManager_createEventQueue(manager: *mut std::ffi::c_void, looper: *mut std::ffi::c_void, ident: i32, callback: *mut std::ffi::c_void, data: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+    fn ASensorEventQueue_enableSensor(queue: *mut std::ffi::c_void, sensor: *const std::ffi::c_void) -> i32;
+    fn ASensorEventQueue_disableSensor(queue: *mut std::ffi::c_void, sensor: *const std::ffi::c_void) -> i32;
+    fn ASensorEventQueue_getEvents(queue: *mut std::ffi::c_void, events: *mut std::ffi::c_void, count: i32) -> i32;
+
+    fn eglGetDisplay(display_id: *const std::ffi::c_void) -> *mut std::ffi::c_void;
+    fn eglInitialize(dpy: *mut std::ffi::c_void, major: *mut i32, minor: *mut i32) -> i32;
+    fn eglChooseConfig(dpy: *mut std::ffi::c_void, attrib_list: *const i32, configs: *mut *mut std::ffi::c_void, config_size: i32, num_config: *mut i32) -> i32;
+    fn eglCreateWindowSurface(dpy: *mut std::ffi::c_void, config: *mut std::ffi::c_void, win: *mut std::ffi::c_void, attrib_list: *const i32) -> *mut std::ffi::c_void;
+    fn eglCreateContext(dpy: *mut std::ffi::c_void, config: *mut std::ffi::c_void, share_context: *mut std::ffi::c_void, attrib_list: *const i32) -> *mut std::ffi::c_void;
+    fn eglMakeCurrent(dpy: *mut std::ffi::c_void, draw: *mut std::ffi::c_void, read: *mut std::ffi::c_void, ctx: *mut std::ffi::c_void) -> i32;
+    fn eglSwapBuffers(dpy: *mut std::ffi::c_void, surface: *mut std::ffi::c_void) -> i32;
+    fn eglTerminate(dpy: *mut std::ffi::c_void) -> i32;
+    fn eglGetError() -> i32;
+
+    fn glViewport(x: i32, y: i32, width: i32, height: i32);
+    fn glClearColor(red: f32, green: f32, blue: f32, alpha: f32);
+    fn glClear(mask: u32);
+    fn glEnable(cap: u32);
+    fn glDisable(cap: u32);
+    fn glDrawArrays(mode: u32, first: i32, count: i32);
+
+    fn AInputQueue_getEvent(queue: *mut std::ffi::c_void, outEvent: *mut *mut std::ffi::c_void) -> i32;
+    fn AInputQueue_preDispatchEvent(queue: *mut std::ffi::c_void, event: *mut std::ffi::c_void) -> i32;
+    fn AInputQueue_finishEvent(queue: *mut std::ffi::c_void, event: *mut std::ffi::c_void, handled: i32);
+    fn ASensorManager_getDefaultSensor(manager: *mut std::ffi::c_void, type_: i32) -> *mut std::ffi::c_void;
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_log(tag_ptr: *const u8, tag_len: i64, msg_ptr: *const u8, msg_len: i64) {
+    unsafe {
+        let tag = if tag_ptr.is_null() || tag_len <= 0 {
+            b"Cremona\0".as_ptr()
+        } else {
+            tag_ptr
+        };
+        let fmt = b"%.*s\0".as_ptr();
+        __android_log_print(3, tag, fmt, msg_len as i32, msg_ptr);
+    }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_asset_open(mgr: i64, path_ptr: *const u8, path_len: i64) -> i64 {
+    let c_path = if path_ptr.is_null() || path_len <= 0 {
+        std::ptr::null()
+    } else {
+        // NDK expects a NUL-terminated path; callers should pass one.
+        path_ptr as *const i8
+    };
+    unsafe { AAssetManager_open(mgr as *mut std::ffi::c_void, c_path, 1) as i64 } // 1 == AASSET_MODE_STREAMING
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_asset_length(asset: i64) -> i64 {
+    if asset == 0 { 0 } else { unsafe { AAsset_getLength(asset as *mut std::ffi::c_void) } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_asset_close(asset: i64) {
+    if asset != 0 {
+        unsafe { AAsset_close(asset as *mut std::ffi::c_void) }
+    }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_window_set_buffers_geometry(window: i64, width: i64, height: i64, format: i64) -> i64 {
+    if window == 0 { -1 } else {
+        unsafe { ANativeWindow_setBuffersGeometry(window as *mut std::ffi::c_void, width as i32, height as i32, format as i32) as i64 }
+    }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_window_width(window: i64) -> i64 {
+    if window == 0 { 0 } else { unsafe { ANativeWindow_getWidth(window as *mut std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_window_height(window: i64) -> i64 {
+    if window == 0 { 0 } else { unsafe { ANativeWindow_getHeight(window as *mut std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_window_format(window: i64) -> i64 {
+    if window == 0 { 0 } else { unsafe { ANativeWindow_getFormat(window as *mut std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_input_type(event: i64) -> i64 {
+    if event == 0 { 0 } else { unsafe { AInputEvent_getType(event as *const std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_key_code(event: i64) -> i64 {
+    if event == 0 { 0 } else { unsafe { AKeyEvent_getKeyCode(event as *const std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_motion_x(event: i64, index: i64) -> f64 {
+    if event == 0 { 0.0 } else { unsafe { AMotionEvent_getX(event as *const std::ffi::c_void, index as usize) as f64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_motion_y(event: i64, index: i64) -> f64 {
+    if event == 0 { 0.0 } else { unsafe { AMotionEvent_getY(event as *const std::ffi::c_void, index as usize) as f64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_motion_pointer_count(event: i64) -> i64 {
+    if event == 0 { 0 } else { unsafe { AMotionEvent_getPointerCount(event as *const std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_manager() -> i64 {
+    unsafe { ASensorManager_getInstance() as i64 }
+}
+
+#[cfg(target_os = "android")]
+extern "C" {
+    fn v_android__main_a0();
+}
+
+#[cfg(target_os = "android")]
+extern "C" fn cremona_android_on_native_window_created(activity: *mut std::ffi::c_void, window: *mut std::ffi::c_void) {
+    unsafe { cremona_android_set_window(window as i64); }
+    let _ = activity;
+}
+
+#[cfg(target_os = "android")]
+extern "C" fn cremona_android_on_native_window_destroyed(activity: *mut std::ffi::c_void, window: *mut std::ffi::c_void) {
+    unsafe { cremona_android_set_window(0); }
+    let _ = (activity, window);
+}
+
+#[cfg(target_os = "android")]
+extern "C" fn cremona_android_on_input_queue_created(activity: *mut std::ffi::c_void, queue: *mut std::ffi::c_void) {
+    unsafe { cremona_android_set_input_queue(queue as i64); }
+    let _ = activity;
+}
+
+#[cfg(target_os = "android")]
+extern "C" fn cremona_android_on_input_queue_destroyed(activity: *mut std::ffi::c_void, queue: *mut std::ffi::c_void) {
+    unsafe { cremona_android_set_input_queue(0); }
+    let _ = (activity, queue);
+}
+
+#[cfg(target_os = "android")]
+extern "C" fn cremona_android_on_start(activity: *mut std::ffi::c_void) {
+    unsafe { v_android__main_a0(); }
+    let _ = activity;
+}
+
+#[repr(C)]
+struct ANativeActivityCallbacks {
+    on_start: Option<extern "C" fn(*mut std::ffi::c_void)>,
+    on_resume: Option<extern "C" fn(*mut std::ffi::c_void)>,
+    on_save_instance_state: Option<extern "C" fn(*mut std::ffi::c_void, *mut usize) -> *mut std::ffi::c_void>,
+    on_pause: Option<extern "C" fn(*mut std::ffi::c_void)>,
+    on_stop: Option<extern "C" fn(*mut std::ffi::c_void)>,
+    on_destroy: Option<extern "C" fn(*mut std::ffi::c_void)>,
+    on_window_focus_changed: Option<extern "C" fn(*mut std::ffi::c_void, i32)>,
+    on_native_window_created: Option<extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void)>,
+    on_native_window_resized: Option<extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void)>,
+    on_native_window_redraw_needed: Option<extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void)>,
+    on_native_window_destroyed: Option<extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void)>,
+    on_input_queue_created: Option<extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void)>,
+    on_input_queue_destroyed: Option<extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void)>,
+    on_content_rect_changed: Option<extern "C" fn(*mut std::ffi::c_void, *const std::ffi::c_void)>,
+    on_configuration_changed: Option<extern "C" fn(*mut std::ffi::c_void)>,
+    on_low_memory: Option<extern "C" fn(*mut std::ffi::c_void)>,
+}
+
+#[repr(C)]
+struct ANativeActivityShim {
+    callbacks: *mut ANativeActivityCallbacks,
+    _vm: *mut std::ffi::c_void,
+    _env: *mut std::ffi::c_void,
+    _clazz: *mut std::ffi::c_void,
+    _internal_data_path: *const std::ffi::c_char,
+    _external_data_path: *const std::ffi::c_char,
+    _sdk_version: i32,
+    _pad: i32,
+    _instance: *mut std::ffi::c_void,
+    asset_manager: *mut std::ffi::c_void,
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_attach(activity: i64) {
+    if activity == 0 { return; }
+    unsafe {
+        cremona_android_set_activity(activity);
+        let activity_ptr = activity as *mut ANativeActivityShim;
+        cremona_android_set_assets((*activity_ptr).asset_manager as i64);
+        let callbacks = (*activity_ptr).callbacks;
+        if !callbacks.is_null() {
+            (*callbacks).on_native_window_created = Some(cremona_android_on_native_window_created);
+            (*callbacks).on_native_window_destroyed = Some(cremona_android_on_native_window_destroyed);
+            (*callbacks).on_input_queue_created = Some(cremona_android_on_input_queue_created);
+            (*callbacks).on_input_queue_destroyed = Some(cremona_android_on_input_queue_destroyed);
+            (*callbacks).on_start = Some(cremona_android_on_start);
+        }
+    }
+}
+
+static mut CREMONA_SENSOR_QUEUE: *mut std::ffi::c_void = 0 as *mut std::ffi::c_void;
+static mut CREMONA_SENSOR_X: f64 = 0.0;
+static mut CREMONA_SENSOR_Y: f64 = 0.0;
+static mut CREMONA_SENSOR_Z: f64 = 0.0;
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_create_builder() -> i64 {
+    let mut builder: *mut std::ffi::c_void = std::ptr::null_mut();
+    let rc = unsafe { AAudio_createStreamBuilder(&mut builder) };
+    if rc != 0 { 0 } else { builder as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_builder_set_channel_count(builder: i64, count: i64) {
+    if builder != 0 { unsafe { AAudioStreamBuilder_setChannelCount(builder as *mut std::ffi::c_void, count as i32) } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_builder_set_sample_rate(builder: i64, rate: i64) {
+    if builder != 0 { unsafe { AAudioStreamBuilder_setSampleRate(builder as *mut std::ffi::c_void, rate as i32) } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_builder_set_format(builder: i64, format: i64) {
+    if builder != 0 { unsafe { AAudioStreamBuilder_setFormat(builder as *mut std::ffi::c_void, format as i32) } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_builder_set_direction(builder: i64, direction: i64) {
+    if builder != 0 { unsafe { AAudioStreamBuilder_setDirection(builder as *mut std::ffi::c_void, direction as i32) } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_builder_delete(builder: i64) {
+    if builder != 0 { unsafe { AAudioStreamBuilder_delete(builder as *mut std::ffi::c_void) } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_open_stream(builder: i64) -> i64 {
+    if builder == 0 { return 0; }
+    let mut stream: *mut std::ffi::c_void = std::ptr::null_mut();
+    let rc = unsafe { AAudioStreamBuilder_openStream(builder as *mut std::ffi::c_void, &mut stream) };
+    if rc != 0 { 0 } else { stream as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_request_start(stream: i64) -> i64 {
+    if stream == 0 { 0 } else { unsafe { AAudioStream_requestStart(stream as *mut std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_request_stop(stream: i64) -> i64 {
+    if stream == 0 { 0 } else { unsafe { AAudioStream_requestStop(stream as *mut std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_close(stream: i64) -> i64 {
+    if stream == 0 { 0 } else { unsafe { AAudioStream_close(stream as *mut std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_audio_write_f32(stream: i64, frames: i64, frequency: f64, sample_rate: i64) -> i64 {
+    if stream == 0 || frames <= 0 { return 0; }
+    let n = frames as usize;
+    let mut buffer = vec![0f32; n];
+    for i in 0..n {
+        buffer[i] = (2.0 * std::f64::consts::PI * frequency * i as f64 / sample_rate as f64).sin() as f32;
+    }
+    unsafe {
+        AAudioStream_write(stream as *mut std::ffi::c_void, buffer.as_ptr() as *const std::ffi::c_void, frames as i32, 1_000_000_000) as i64
+    }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_event_queue(manager: i64, ident: i64) -> i64 {
+    if manager == 0 { return 0; }
+    // Use a null looper; polling must use ASensorEventQueue_getEvents manually.
+    unsafe { ASensorManager_createEventQueue(manager as *mut std::ffi::c_void, std::ptr::null_mut(), ident as i32, std::ptr::null_mut(), std::ptr::null_mut()) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_poll(queue: i64) -> i64 {
+    if queue == 0 { return 0; }
+    // ASensorEvent is 96 bytes in NDK; allocate enough.
+    let mut raw = [0u8; 128];
+    let n = unsafe { ASensorEventQueue_getEvents(queue as *mut std::ffi::c_void, raw.as_mut_ptr() as *mut std::ffi::c_void, 1) };
+    if n <= 0 { return 0; }
+    // ASensorEvent: type is at offset 0? In NDK, ASensorEvent has `int32_t version, sensor, type, reserved0;` then union. x/y/z at offset 16 for accelerometer.
+    unsafe {
+        let x = *(raw.as_ptr().add(16) as *const f32);
+        let y = *(raw.as_ptr().add(20) as *const f32);
+        let z = *(raw.as_ptr().add(24) as *const f32);
+        CREMONA_SENSOR_X = x as f64;
+        CREMONA_SENSOR_Y = y as f64;
+        CREMONA_SENSOR_Z = z as f64;
+    }
+    1
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_x() -> f64 { unsafe { CREMONA_SENSOR_X } }
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_y() -> f64 { unsafe { CREMONA_SENSOR_Y } }
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_z() -> f64 { unsafe { CREMONA_SENSOR_Z } }
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_get_display(display_id: i64) -> i64 {
+    unsafe { eglGetDisplay(display_id as *const std::ffi::c_void) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_initialize(display: i64, major: i64, minor: i64) -> i64 {
+    let mut maj: i32 = 0;
+    let mut min: i32 = 0;
+    let rc = unsafe { eglInitialize(display as *mut std::ffi::c_void, &mut maj, &mut min) };
+    // Store results in globals? For simplicity, return rc only.
+    let _ = (major, minor, maj, min);
+    rc as i64
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_create_window_surface(display: i64, config: i64, window: i64) -> i64 {
+    unsafe { eglCreateWindowSurface(display as *mut std::ffi::c_void, config as *mut std::ffi::c_void, window as *mut std::ffi::c_void, std::ptr::null()) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_create_context(display: i64, config: i64) -> i64 {
+    unsafe { eglCreateContext(display as *mut std::ffi::c_void, config as *mut std::ffi::c_void, std::ptr::null_mut(), std::ptr::null()) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_make_current(display: i64, draw: i64, read: i64, ctx: i64) -> i64 {
+    unsafe { eglMakeCurrent(display as *mut std::ffi::c_void, draw as *mut std::ffi::c_void, read as *mut std::ffi::c_void, ctx as *mut std::ffi::c_void) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_swap_buffers(display: i64, surface: i64) -> i64 {
+    unsafe { eglSwapBuffers(display as *mut std::ffi::c_void, surface as *mut std::ffi::c_void) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_terminate(display: i64) -> i64 {
+    unsafe { eglTerminate(display as *mut std::ffi::c_void) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_egl_get_error() -> i64 {
+    unsafe { eglGetError() as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_gl_viewport(x: i64, y: i64, width: i64, height: i64) {
+    unsafe { glViewport(x as i32, y as i32, width as i32, height as i32) }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_gl_clear_color(r: f64, g: f64, b: f64, a: f64) {
+    unsafe { glClearColor(r as f32, g as f32, b as f32, a as f32) }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_gl_clear(mask: i64) {
+    unsafe { glClear(mask as u32) }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_gl_enable(cap: i64) {
+    unsafe { glEnable(cap as u32) }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_gl_disable(cap: i64) {
+    unsafe { glDisable(cap as u32) }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_gl_draw_arrays(mode: i64, first: i64, count: i64) {
+    unsafe { glDrawArrays(mode as u32, first as i32, count as i32) }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_asset_read_byte(asset: i64, index: i64) -> i64 {
+    if asset == 0 || index < 0 { return -1; }
+    let len = unsafe { AAsset_getLength(asset as *mut std::ffi::c_void) };
+    if index >= len { return -1; }
+    let mut byte: u8 = 0;
+    let n = unsafe {
+        AAsset_read(asset as *mut std::ffi::c_void, &mut byte as *mut u8 as *mut std::ffi::c_void, 1)
+    };
+    if n == 1 { byte as i64 } else { -1 }
+}
+
+
+static mut CREMONA_CURRENT_INPUT_EVENT: *mut std::ffi::c_void = 0 as *mut std::ffi::c_void;
+
+#[cfg(target_os = "android")]
+pub fn cremona_input_wait_event(queue: i64) -> i64 {
+    if queue == 0 { return 0; }
+    let mut event: *mut std::ffi::c_void = std::ptr::null_mut();
+    let rc = unsafe { AInputQueue_getEvent(queue as *mut std::ffi::c_void, &mut event) };
+    if rc < 0 || event.is_null() { return 0; }
+    unsafe { CREMONA_CURRENT_INPUT_EVENT = event; }
+    unsafe { AInputEvent_getType(event as *const std::ffi::c_void) as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_input_pre_dispatch(queue: i64) -> i64 {
+    let event = unsafe { CREMONA_CURRENT_INPUT_EVENT };
+    if queue == 0 || event.is_null() { 0 } else { unsafe { AInputQueue_preDispatchEvent(queue as *mut std::ffi::c_void, event) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_input_finish(queue: i64, handled: i64) -> () {
+    let event = unsafe { CREMONA_CURRENT_INPUT_EVENT };
+    if queue != 0 && !event.is_null() {
+        unsafe { AInputQueue_finishEvent(queue as *mut std::ffi::c_void, event, handled as i32) }
+        unsafe { CREMONA_CURRENT_INPUT_EVENT = std::ptr::null_mut(); }
+    }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_current_input_event() -> i64 { unsafe { CREMONA_CURRENT_INPUT_EVENT as i64 } }
+
+#[cfg(target_os = "android")]
+pub fn cremona_default_sensor(manager: i64, ty: i64) -> i64 {
+    if manager == 0 { 0 } else { unsafe { ASensorManager_getDefaultSensor(manager as *mut std::ffi::c_void, ty as i32) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_enable(queue: i64, sensor: i64) -> i64 {
+    if queue == 0 || sensor == 0 { 0 } else { unsafe { ASensorEventQueue_enableSensor(queue as *mut std::ffi::c_void, sensor as *const std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_sensor_disable(queue: i64, sensor: i64) -> i64 {
+    if queue == 0 || sensor == 0 { 0 } else { unsafe { ASensorEventQueue_disableSensor(queue as *mut std::ffi::c_void, sensor as *const std::ffi::c_void) as i64 } }
+}
+
+static mut CREMONA_ANDROID_ACTIVITY: *mut std::ffi::c_void = 0 as *mut std::ffi::c_void;
+static mut CREMONA_ANDROID_WINDOW: *mut std::ffi::c_void = 0 as *mut std::ffi::c_void;
+static mut CREMONA_ANDROID_ASSETS: *mut std::ffi::c_void = 0 as *mut std::ffi::c_void;
+static mut CREMONA_ANDROID_INPUT_QUEUE: *mut std::ffi::c_void = 0 as *mut std::ffi::c_void;
+static mut CREMONA_ANDROID_CURRENT_EVENT: *const std::ffi::c_void = 0 as *const std::ffi::c_void;
+static mut CREMONA_ANDROID_WINDOW_BITS: *mut std::ffi::c_void = 0 as *mut std::ffi::c_void;
+static mut CREMONA_ANDROID_WINDOW_WIDTH: i32 = 0;
+static mut CREMONA_ANDROID_WINDOW_HEIGHT: i32 = 0;
+static mut CREMONA_ANDROID_WINDOW_STRIDE: i32 = 0;
+static mut CREMONA_ANDROID_WINDOW_FORMAT: i32 = 0;
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_set_activity(ptr: i64) {
+    unsafe { CREMONA_ANDROID_ACTIVITY = ptr as *mut std::ffi::c_void; }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_activity() -> i64 {
+    unsafe { CREMONA_ANDROID_ACTIVITY as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_set_window(ptr: i64) {
+    unsafe { CREMONA_ANDROID_WINDOW = ptr as *mut std::ffi::c_void; }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_window() -> i64 {
+    unsafe { CREMONA_ANDROID_WINDOW as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_set_assets(ptr: i64) {
+    unsafe { CREMONA_ANDROID_ASSETS = ptr as *mut std::ffi::c_void; }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_assets() -> i64 {
+    unsafe { CREMONA_ANDROID_ASSETS as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_set_input_queue(ptr: i64) {
+    unsafe { CREMONA_ANDROID_INPUT_QUEUE = ptr as *mut std::ffi::c_void; }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_input_queue() -> i64 {
+    unsafe { CREMONA_ANDROID_INPUT_QUEUE as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_android_current_event() -> i64 {
+    unsafe { CREMONA_ANDROID_CURRENT_EVENT as i64 }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_window_lock_bits(window: i64) -> i64 {
+    if window == 0 { return 0; }
+    unsafe {
+        // ANativeWindow_Buffer layout: width, height, stride, format, bits, ...
+        let mut buf = [0usize; 6];
+        let rc = ANativeWindow_lock(window as *mut std::ffi::c_void, buf.as_mut_ptr() as *mut std::ffi::c_void, std::ptr::null_mut());
+        if rc != 0 { return 0; }
+        CREMONA_ANDROID_WINDOW_WIDTH = buf[0] as i32;
+        CREMONA_ANDROID_WINDOW_HEIGHT = buf[1] as i32;
+        CREMONA_ANDROID_WINDOW_STRIDE = buf[2] as i32;
+        CREMONA_ANDROID_WINDOW_FORMAT = buf[3] as i32;
+        CREMONA_ANDROID_WINDOW_BITS = buf[4] as *mut std::ffi::c_void;
+        CREMONA_ANDROID_WINDOW_BITS as i64
+    }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_window_unlock(window: i64) -> i64 {
+    if window == 0 { 0 } else { unsafe { ANativeWindow_unlockAndPost(window as *mut std::ffi::c_void) as i64 } }
+}
+
+#[cfg(target_os = "android")]
+pub fn cremona_window_locked_width() -> i64 { unsafe { CREMONA_ANDROID_WINDOW_WIDTH as i64 } }
+#[cfg(target_os = "android")]
+pub fn cremona_window_locked_height() -> i64 { unsafe { CREMONA_ANDROID_WINDOW_HEIGHT as i64 } }
+#[cfg(target_os = "android")]
+pub fn cremona_window_locked_stride() -> i64 { unsafe { CREMONA_ANDROID_WINDOW_STRIDE as i64 } }
+#[cfg(target_os = "android")]
+pub fn cremona_window_locked_format() -> i64 { unsafe { CREMONA_ANDROID_WINDOW_FORMAT as i64 } }
+
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_log(tag_ptr: *const u8, tag_len: i64, msg_ptr: *const u8, msg_len: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_asset_open(mgr: i64, path_ptr: *const u8, path_len: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_asset_length(asset: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_asset_close(asset: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_set_buffers_geometry(window: i64, width: i64, height: i64, format: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_width(window: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_height(window: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_format(window: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_input_type(event: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_key_code(event: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_motion_x(event: i64, index: i64) -> f64 {
+    0.0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_motion_y(event: i64, index: i64) -> f64 {
+    0.0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_motion_pointer_count(event: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_manager() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_attach(activity: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_create_builder() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_builder_set_channel_count(builder: i64, count: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_builder_set_sample_rate(builder: i64, rate: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_builder_set_format(builder: i64, format: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_builder_set_direction(builder: i64, direction: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_builder_delete(builder: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_open_stream(builder: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_request_start(stream: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_request_stop(stream: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_close(stream: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_audio_write_f32(stream: i64, frames: i64, frequency: f64, sample_rate: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_event_queue(manager: i64, ident: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_poll(queue: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_x() -> f64 {
+    0.0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_y() -> f64 {
+    0.0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_z() -> f64 {
+    0.0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_get_display(display_id: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_initialize(display: i64, major: i64, minor: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_create_window_surface(display: i64, config: i64, window: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_create_context(display: i64, config: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_make_current(display: i64, draw: i64, read: i64, ctx: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_swap_buffers(display: i64, surface: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_terminate(display: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_egl_get_error() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_gl_viewport(x: i64, y: i64, width: i64, height: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_gl_clear_color(r: f64, g: f64, b: f64, a: f64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_gl_clear(mask: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_gl_enable(cap: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_gl_disable(cap: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_gl_draw_arrays(mode: i64, first: i64, count: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_asset_read_byte(asset: i64, index: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_input_wait_event(queue: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_input_pre_dispatch(queue: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_input_finish(queue: i64, handled: i64) -> () {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_current_input_event() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_default_sensor(manager: i64, ty: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_enable(queue: i64, sensor: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_sensor_disable(queue: i64, sensor: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_set_activity(ptr: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_activity() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_set_window(ptr: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_window() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_set_assets(ptr: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_assets() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_set_input_queue(ptr: i64) {
+    
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_input_queue() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_android_current_event() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_lock_bits(window: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_unlock(window: i64) -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_locked_width() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_locked_height() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_locked_stride() -> i64 {
+    0
+}
+#[cfg(not(target_os = "android"))]
+pub fn cremona_window_locked_format() -> i64 {
+    0
+}
+}
+
+public fun android_log(tag: String, msg: String) {
+    unsafe rust(tag: &String = &tag, msg: &String = &msg) -> () {
+        cremona_android_log(tag.as_ptr(), tag.len() as i64, msg.as_ptr(), msg.len() as i64);
+    }
+}
+
+public fun asset_open(manager: Int64, path: String): Int64 {
+    return unsafe rust(manager: Int64 = manager, path: &String = &path) -> Int64 {
+        cremona_asset_open(manager, path.as_ptr(), path.len() as i64)
+    };
+}
+
+public fun asset_length(asset: Int64): Int64 {
+    return unsafe rust(asset: Int64 = asset) -> Int64 {
+        cremona_asset_length(asset)
+    };
+}
+
+public fun asset_close(asset: Int64) {
+    unsafe rust(asset: Int64 = asset) -> () {
+        cremona_asset_close(asset);
+    };
+}
+
+public fun window_set_buffers_geometry(window: Int64, width: Int64, height: Int64, format: Int64): Int64 {
+    return unsafe rust(window: Int64 = window, width: Int64 = width, height: Int64 = height, format: Int64 = format) -> Int64 {
+        cremona_window_set_buffers_geometry(window, width, height, format)
+    };
+}
+
+public fun window_width(window: Int64): Int64 {
+    return unsafe rust(window: Int64 = window) -> Int64 {
+        cremona_window_width(window)
+    };
+}
+
+public fun window_height(window: Int64): Int64 {
+    return unsafe rust(window: Int64 = window) -> Int64 {
+        cremona_window_height(window)
+    };
+}
+
+public fun window_format(window: Int64): Int64 {
+    return unsafe rust(window: Int64 = window) -> Int64 {
+        cremona_window_format(window)
+    };
+}
+
+public fun input_type(event: Int64): Int64 {
+    return unsafe rust(event: Int64 = event) -> Int64 {
+        cremona_input_type(event)
+    };
+}
+
+public fun key_code(event: Int64): Int64 {
+    return unsafe rust(event: Int64 = event) -> Int64 {
+        cremona_key_code(event)
+    };
+}
+
+public fun motion_x(event: Int64, index: Int64): Float64 {
+    return unsafe rust(event: Int64 = event, index: Int64 = index) -> Float64 {
+        cremona_motion_x(event, index)
+    };
+}
+
+public fun motion_y(event: Int64, index: Int64): Float64 {
+    return unsafe rust(event: Int64 = event, index: Int64 = index) -> Float64 {
+        cremona_motion_y(event, index)
+    };
+}
+
+public fun motion_pointer_count(event: Int64): Int64 {
+    return unsafe rust(event: Int64 = event) -> Int64 {
+        cremona_motion_pointer_count(event)
+    };
+}
+
+public fun sensor_manager(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_sensor_manager()
+    };
+}
+
+public fun asset_read_byte(asset: Int64, index: Int64): Int64 {
+    return unsafe rust(asset: Int64 = asset, index: Int64 = index) -> Int64 {
+        cremona_asset_read_byte(asset, index)
+    };
+}
+
+public fun android_set_activity(activity: Int64) {
+    unsafe rust(activity: Int64 = activity) -> () {
+        cremona_android_set_activity(activity);
+    };
+}
+
+public fun android_activity(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_android_activity()
+    };
+}
+
+public fun android_set_window(window: Int64) {
+    unsafe rust(window: Int64 = window) -> () {
+        cremona_android_set_window(window);
+    };
+}
+
+public fun android_window(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_android_window()
+    };
+}
+
+public fun android_set_assets(manager: Int64) {
+    unsafe rust(manager: Int64 = manager) -> () {
+        cremona_android_set_assets(manager);
+    };
+}
+
+public fun android_assets(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_android_assets()
+    };
+}
+
+public fun android_set_input_queue(queue: Int64) {
+    unsafe rust(queue: Int64 = queue) -> () {
+        cremona_android_set_input_queue(queue);
+    };
+}
+
+public fun android_input_queue(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_android_input_queue()
+    };
+}
+
+public fun window_lock_bits(window: Int64): Int64 {
+    return unsafe rust(window: Int64 = window) -> Int64 {
+        cremona_window_lock_bits(window)
+    };
+}
+
+public fun window_unlock_and_post(window: Int64): Int64 {
+    return unsafe rust(window: Int64 = window) -> Int64 {
+        cremona_window_unlock(window)
+    };
+}
+
+public fun window_locked_width(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_window_locked_width()
+    };
+}
+
+public fun window_locked_height(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_window_locked_height()
+    };
+}
+
+public fun window_locked_stride(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_window_locked_stride()
+    };
+}
+
+public fun window_locked_format(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_window_locked_format()
+    };
+}
+
+
+public fun input_wait_event(queue: Int64): Int64 {
+    return unsafe rust(queue: Int64 = queue) -> Int64 {
+        cremona_input_wait_event(queue)
+    };
+}
+
+public fun input_pre_dispatch(queue: Int64): Int64 {
+    return unsafe rust(queue: Int64 = queue) -> Int64 {
+        cremona_input_pre_dispatch(queue)
+    };
+}
+
+public fun input_finish(queue: Int64, handled: Int64) {
+    unsafe rust(queue: Int64 = queue, handled: Int64 = handled) -> () {
+        cremona_input_finish(queue, handled);
+    };
+}
+
+public fun current_input_event(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_current_input_event()
+    };
+}
+
+public fun default_sensor(manager: Int64, ty: Int64): Int64 {
+    return unsafe rust(manager: Int64 = manager, ty: Int64 = ty) -> Int64 {
+        cremona_default_sensor(manager, ty)
+    };
+}
+
+public fun sensor_enable(queue: Int64, sensor: Int64): Int64 {
+    return unsafe rust(queue: Int64 = queue, sensor: Int64 = sensor) -> Int64 {
+        cremona_sensor_enable(queue, sensor)
+    };
+}
+
+public fun sensor_disable(queue: Int64, sensor: Int64): Int64 {
+    return unsafe rust(queue: Int64 = queue, sensor: Int64 = sensor) -> Int64 {
+        cremona_sensor_disable(queue, sensor)
+    };
+}
+
+
+public fun egl_get_display(display_id: Int64): Int64 {
+    return unsafe rust(display_id: Int64 = display_id) -> Int64 {
+        cremona_egl_get_display(display_id)
+    };
+}
+
+public fun egl_initialize(display: Int64): Int64 {
+    return unsafe rust(display: Int64 = display) -> Int64 {
+        cremona_egl_initialize(display, 0, 0)
+    };
+}
+
+public fun egl_create_window_surface(display: Int64, config: Int64, window: Int64): Int64 {
+    return unsafe rust(display: Int64 = display, config: Int64 = config, window: Int64 = window) -> Int64 {
+        cremona_egl_create_window_surface(display, config, window)
+    };
+}
+
+public fun egl_create_context(display: Int64, config: Int64): Int64 {
+    return unsafe rust(display: Int64 = display, config: Int64 = config) -> Int64 {
+        cremona_egl_create_context(display, config)
+    };
+}
+
+public fun egl_make_current(display: Int64, draw: Int64, read: Int64, ctx: Int64): Int64 {
+    return unsafe rust(display: Int64 = display, draw: Int64 = draw, read: Int64 = read, ctx: Int64 = ctx) -> Int64 {
+        cremona_egl_make_current(display, draw, read, ctx)
+    };
+}
+
+public fun egl_swap_buffers(display: Int64, surface: Int64): Int64 {
+    return unsafe rust(display: Int64 = display, surface: Int64 = surface) -> Int64 {
+        cremona_egl_swap_buffers(display, surface)
+    };
+}
+
+public fun egl_terminate(display: Int64): Int64 {
+    return unsafe rust(display: Int64 = display) -> Int64 {
+        cremona_egl_terminate(display)
+    };
+}
+
+public fun egl_get_error(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_egl_get_error()
+    };
+}
+
+public fun gl_viewport(x: Int64, y: Int64, width: Int64, height: Int64) {
+    unsafe rust(x: Int64 = x, y: Int64 = y, width: Int64 = width, height: Int64 = height) -> () {
+        cremona_gl_viewport(x, y, width, height);
+    };
+}
+
+public fun gl_clear_color(r: Float64, g: Float64, b: Float64, a: Float64) {
+    unsafe rust(r: Float64 = r, g: Float64 = g, b: Float64 = b, a: Float64 = a) -> () {
+        cremona_gl_clear_color(r, g, b, a);
+    };
+}
+
+public fun gl_clear(mask: Int64) {
+    unsafe rust(mask: Int64 = mask) -> () {
+        cremona_gl_clear(mask);
+    };
+}
+
+public fun gl_enable(cap: Int64) {
+    unsafe rust(cap: Int64 = cap) -> () {
+        cremona_gl_enable(cap);
+    };
+}
+
+public fun gl_disable(cap: Int64) {
+    unsafe rust(cap: Int64 = cap) -> () {
+        cremona_gl_disable(cap);
+    };
+}
+
+public fun gl_draw_arrays(mode: Int64, first: Int64, count: Int64) {
+    unsafe rust(mode: Int64 = mode, first: Int64 = first, count: Int64 = count) -> () {
+        cremona_gl_draw_arrays(mode, first, count);
+    };
+}
+
+
+public fun audio_create_builder(): Int64 {
+    return unsafe rust() -> Int64 {
+        cremona_audio_create_builder()
+    };
+}
+
+public fun audio_builder_set_channel_count(builder: Int64, count: Int64) {
+    unsafe rust(builder: Int64 = builder, count: Int64 = count) -> () {
+        cremona_audio_builder_set_channel_count(builder, count);
+    };
+}
+
+public fun audio_builder_set_sample_rate(builder: Int64, rate: Int64) {
+    unsafe rust(builder: Int64 = builder, rate: Int64 = rate) -> () {
+        cremona_audio_builder_set_sample_rate(builder, rate);
+    };
+}
+
+public fun audio_builder_set_format(builder: Int64, format: Int64) {
+    unsafe rust(builder: Int64 = builder, format: Int64 = format) -> () {
+        cremona_audio_builder_set_format(builder, format);
+    };
+}
+
+public fun audio_builder_set_direction(builder: Int64, direction: Int64) {
+    unsafe rust(builder: Int64 = builder, direction: Int64 = direction) -> () {
+        cremona_audio_builder_set_direction(builder, direction);
+    };
+}
+
+public fun audio_builder_delete(builder: Int64) {
+    unsafe rust(builder: Int64 = builder) -> () {
+        cremona_audio_builder_delete(builder);
+    };
+}
+
+public fun audio_open_stream(builder: Int64): Int64 {
+    return unsafe rust(builder: Int64 = builder) -> Int64 {
+        cremona_audio_open_stream(builder)
+    };
+}
+
+public fun audio_request_start(stream: Int64): Int64 {
+    return unsafe rust(stream: Int64 = stream) -> Int64 {
+        cremona_audio_request_start(stream)
+    };
+}
+
+public fun audio_request_stop(stream: Int64): Int64 {
+    return unsafe rust(stream: Int64 = stream) -> Int64 {
+        cremona_audio_request_stop(stream)
+    };
+}
+
+public fun audio_close(stream: Int64): Int64 {
+    return unsafe rust(stream: Int64 = stream) -> Int64 {
+        cremona_audio_close(stream)
+    };
+}
+
+public fun audio_write_tone(stream: Int64, frames: Int64, frequency: Float64, sample_rate: Int64): Int64 {
+    return unsafe rust(stream: Int64 = stream, frames: Int64 = frames, frequency: Float64 = frequency, sample_rate: Int64 = sample_rate) -> Int64 {
+        cremona_audio_write_f32(stream, frames, frequency, sample_rate)
+    };
+}
+
+public fun sensor_event_queue(manager: Int64, ident: Int64): Int64 {
+    return unsafe rust(manager: Int64 = manager, ident: Int64 = ident) -> Int64 {
+        cremona_sensor_event_queue(manager, ident)
+    };
+}
+
+public fun sensor_poll(queue: Int64): Int64 {
+    return unsafe rust(queue: Int64 = queue) -> Int64 {
+        cremona_sensor_poll(queue)
+    };
+}
+
+public fun sensor_x(): Float64 {
+    return unsafe rust() -> Float64 {
+        cremona_sensor_x()
+    };
+}
+
+public fun sensor_y(): Float64 {
+    return unsafe rust() -> Float64 {
+        cremona_sensor_y()
+    };
+}
+
+public fun sensor_z(): Float64 {
+    return unsafe rust() -> Float64 {
+        cremona_sensor_z()
+    };
+}
+
+
+public fun android_attach(activity: Int64) {
+    unsafe rust(activity: Int64 = activity) -> () {
+        cremona_android_attach(activity);
+    };
+}

@@ -18,9 +18,9 @@ import std::bigint::bigint_isqrt_floor;
 import std::bigint::bigint_to_i64;
 import std::bigint::bigint_to_string;
 
-pub struct Rational { num: BigInt, den: BigInt }
+public struct Rational { num: BigInt, den: BigInt }
 
-pub fun rational_new(num: BigInt, den: BigInt): Option<Rational> {
+public fun rational_new(num: BigInt, den: BigInt): Option<Rational> {
     if (bigint_is_zero(&den)) {
         return None;
     }
@@ -45,13 +45,13 @@ pub fun rational_new(num: BigInt, den: BigInt): Option<Rational> {
     return Some(Rational { num: nr, den: dr });
 }
 
-pub fun rational_from_i64(num: Int64, den: Int64): Option<Rational> {
+public fun rational_from_i64(num: Int64, den: Int64): Option<Rational> {
     return rational_new(bigint_from_i64(num), bigint_from_i64(den));
 }
 
 // Returns the nonnegative rational square root only when numerator and
 // denominator are both exact integer squares.
-pub fun rational_sqrt_exact(x: &Rational): Option<Rational> {
+public fun rational_sqrt_exact(x: &Rational): Option<Rational> {
     if (bigint_sign(&x.num) < 0 || bigint_sign(&x.den) <= 0) {
         return None;
     }
@@ -69,41 +69,41 @@ pub fun rational_sqrt_exact(x: &Rational): Option<Rational> {
     return rational_new(nroot, droot);
 }
 
-pub fun rational_zero(): Rational {
+public fun rational_zero(): Rational {
     return Rational { num: bigint_from_i64(0), den: bigint_from_i64(1) };
 }
 
-pub fun rational_one(): Rational {
+public fun rational_one(): Rational {
     return Rational { num: bigint_from_i64(1), den: bigint_from_i64(1) };
 }
 
-pub fun rational_clone(x: &Rational): Rational {
+public fun rational_clone(x: &Rational): Rational {
     return Rational { num: bigint_clone(&x.num), den: bigint_clone(&x.den) };
 }
 
-pub fun rational_sign(x: &Rational): Int64 {
+public fun rational_sign(x: &Rational): Int64 {
     return bigint_sign(&x.num);
 }
 
-pub fun rational_is_zero(x: &Rational): Bool {
+public fun rational_is_zero(x: &Rational): Bool {
     return bigint_is_zero(&x.num);
 }
 
-pub fun rational_neg(x: &Rational): Rational {
+public fun rational_neg(x: &Rational): Rational {
     return Rational { num: bigint_neg(&x.num), den: bigint_clone(&x.den) };
 }
 
-pub fun rational_cmp(a: &Rational, b: &Rational): Int64 {
+public fun rational_cmp(a: &Rational, b: &Rational): Int64 {
     val left = bigint_mul(&a.num, &b.den);
     val right = bigint_mul(&b.num, &a.den);
     return bigint_cmp(&left, &right);
 }
 
-pub fun rational_eq(a: &Rational, b: &Rational): Bool {
+public fun rational_eq(a: &Rational, b: &Rational): Bool {
     return rational_cmp(a, b) == (0);
 }
 
-pub fun rational_add(a: &Rational, b: &Rational): Rational {
+public fun rational_add(a: &Rational, b: &Rational): Rational {
     val left = bigint_mul(&a.num, &b.den);
     val right = bigint_mul(&b.num, &a.den);
     val n = bigint_add(&left, &right);
@@ -114,12 +114,12 @@ pub fun rational_add(a: &Rational, b: &Rational): Rational {
     return out;
 }
 
-pub fun rational_sub(a: &Rational, b: &Rational): Rational {
+public fun rational_sub(a: &Rational, b: &Rational): Rational {
     val neg_b = rational_neg(b);
     return rational_add(a, &neg_b);
 }
 
-pub fun rational_mul(a: &Rational, b: &Rational): Rational {
+public fun rational_mul(a: &Rational, b: &Rational): Rational {
     val n = bigint_mul(&a.num, &b.num);
     val d = bigint_mul(&a.den, &b.den);
     let Some(out) = rational_new(n, d) else {
@@ -128,7 +128,7 @@ pub fun rational_mul(a: &Rational, b: &Rational): Rational {
     return out;
 }
 
-pub fun rational_div(a: &Rational, b: &Rational): Option<Rational> {
+public fun rational_div(a: &Rational, b: &Rational): Option<Rational> {
     if (bigint_is_zero(&b.num)) {
         return None;
     }
@@ -137,7 +137,7 @@ pub fun rational_div(a: &Rational, b: &Rational): Option<Rational> {
     return rational_new(n, d);
 }
 
-pub fun rational_to_i64(x: &Rational): Option<Int64> {
+public fun rational_to_i64(x: &Rational): Option<Int64> {
     val one = bigint_from_i64(1);
     if (bigint_cmp(&x.den, &one) != (0)) {
         return None;
@@ -145,7 +145,7 @@ pub fun rational_to_i64(x: &Rational): Option<Int64> {
     return bigint_to_i64(&x.num);
 }
 
-pub fun rational_to_string(x: &Rational): String {
+public fun rational_to_string(x: &Rational): String {
     val one = bigint_from_i64(1);
     if (bigint_cmp(&x.den, &one) == (0)) {
         return bigint_to_string(&x.num);

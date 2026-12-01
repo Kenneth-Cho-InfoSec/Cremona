@@ -16,17 +16,17 @@ import std::exact_linalg::exact_matrix_zeros;
 import std::algebraic::QuadraticReal;
 import std::algebraic::quadratic_sqrt;
 
-pub struct Point2Rat { x: Rational, y: Rational }
+public struct Point2Rat { x: Rational, y: Rational }
 
-pub fun point2_rat(x: Rational, y: Rational): Point2Rat {
+public fun point2_rat(x: Rational, y: Rational): Point2Rat {
     return Point2Rat { x: x, y: y };
 }
 
-pub fun point2_clone(p: &Point2Rat): Point2Rat {
+public fun point2_clone(p: &Point2Rat): Point2Rat {
     return Point2Rat { x: rational_clone(&p.x), y: rational_clone(&p.y) };
 }
 
-pub fun distance_squared(a: &Point2Rat, b: &Point2Rat): Rational {
+public fun distance_squared(a: &Point2Rat, b: &Point2Rat): Rational {
     val dx = rational_sub(&a.x, &b.x);
     val dy = rational_sub(&a.y, &b.y);
     val dx2 = rational_mul(&dx, &dx);
@@ -34,12 +34,12 @@ pub fun distance_squared(a: &Point2Rat, b: &Point2Rat): Rational {
     return rational_add(&dx2, &dy2);
 }
 
-pub fun distance_exact(a: &Point2Rat, b: &Point2Rat): Option<QuadraticReal> {
+public fun distance_exact(a: &Point2Rat, b: &Point2Rat): Option<QuadraticReal> {
     return quadratic_sqrt(distance_squared(a, b));
 }
 
 // Tests a common lower bound on squared pair distances.
-pub fun pairwise_squared_at_least(points: &Vec<Point2Rat>, threshold: &Rational): Bool {
+public fun pairwise_squared_at_least(points: &Vec<Point2Rat>, threshold: &Rational): Bool {
     var i: Int64 = 0;
     while (i < (*points).len()) {
         var j = i + 1;
@@ -57,12 +57,12 @@ pub fun pairwise_squared_at_least(points: &Vec<Point2Rat>, threshold: &Rational)
     return true;
 }
 
-pub fun unit_separated(points: &Vec<Point2Rat>): Bool {
+public fun unit_separated(points: &Vec<Point2Rat>): Bool {
     val one = rational_one();
     return pairwise_squared_at_least(points, &one);
 }
 
-pub fun diameter_squared(points: &Vec<Point2Rat>): Rational {
+public fun diameter_squared(points: &Vec<Point2Rat>): Rational {
     var best = rational_zero();
     var i: Int64 = 0;
     while (i < (*points).len()) {
@@ -81,7 +81,7 @@ pub fun diameter_squared(points: &Vec<Point2Rat>): Rational {
     return best;
 }
 
-pub fun distance_matrix(points: &Vec<Point2Rat>): Option<ExactMatrix> {
+public fun distance_matrix(points: &Vec<Point2Rat>): Option<ExactMatrix> {
     let Some(matrix0) = exact_matrix_zeros((*points).len(), (*points).len()) else {
         return None;
     };
@@ -102,7 +102,7 @@ pub fun distance_matrix(points: &Vec<Point2Rat>): Option<ExactMatrix> {
 
 // Verifies a supplied relabeling between two exact squared-distance matrices.
 // Equal complete distance matrices imply congruent finite point configurations.
-pub fun distance_matrices_match(a: &ExactMatrix, b: &ExactMatrix, permutation: &Vec<Int64>): Bool {
+public fun distance_matrices_match(a: &ExactMatrix, b: &ExactMatrix, permutation: &Vec<Int64>): Bool {
     if (a.rows != b.rows || a.cols != b.cols || a.rows != a.cols || (*permutation).len() != a.rows) {
         return false;
     }

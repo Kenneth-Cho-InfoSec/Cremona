@@ -12,7 +12,7 @@ comment "//"
 color brightmagenta "^[[:space:]]*(prelude[[:space:]]*;|mode[[:space:]]+(imp|exp)[[:space:]]*;|module[[:space:]]+[[:alpha:]_][[:alnum:]_.]*[[:space:]]*;)"
 
 ## Keywords, storage classes, reserved words.
-color brightmagenta "\<(fun|val|var|return|break|continue|if|else|unless|until|match|when|for|while|loop|in|let|as|pub|mut|ref|unsafe|extern|trait|impl|type|const|static|dyn|move|defer|use|where|self|Self)\>"
+color brightmagenta "\<(fun|val|var|return|break|continue|if|else|unless|until|match|when|for|while|loop|in|let|as|pub|public|private|mut|ref|unsafe|extern|trait|impl|type|const|static|dyn|move|defer|use|where|self|Self)\>"
 
 ## Builtin types, constructors, and print helpers.
 color cyan "\<(Int32|Int64|Float64|Bool|String|Unit|Option|Result|Vec|Mat|Factor|StringIndex|ArrayD|Array)\>"

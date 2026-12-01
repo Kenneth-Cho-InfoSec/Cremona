@@ -735,7 +735,7 @@ fun load_meta(path: String): Result<PqMeta, String> {
     return parse_file_metadata(&mut r);
 }
 
-pub fun read_parquet_schema(path: String): Result<Vec<String>, String> {
+public fun read_parquet_schema(path: String): Result<Vec<String>, String> {
     val meta = load_meta(path)?;
     var names: Vec<String> = vec![];
     var i = 0 as Int64;
@@ -746,7 +746,7 @@ pub fun read_parquet_schema(path: String): Result<Vec<String>, String> {
     return Ok(names);
 }
 
-pub fun read_parquet(path: String): Result<TypedFrame, String> {
+public fun read_parquet(path: String): Result<TypedFrame, String> {
     val meta = load_meta(path.clone())?;
     val file = read_file_limit(path, parquet_max_file_bytes())?;
     var names: Vec<String> = vec![];
@@ -1110,7 +1110,7 @@ fun pqw_write_metadata(cols: Vec<PqWriteCol>, chunks: Vec<PqChunkOut>, n: Int64)
     return thrift_write_finish(w);
 }
 
-pub fun write_parquet(f: &TypedFrame, path: String): Result<Int64, String> {
+public fun write_parquet(f: &TypedFrame, path: String): Result<Int64, String> {
     val names = tf_names(f);
     val nrows = tf_nrows(f);
     fail_if(names.len() > parquet_max_columns(), "parquet: too many columns")?;

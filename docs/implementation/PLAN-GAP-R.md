@@ -22,12 +22,12 @@ Gap: `stdlib/model.cremona` has `Formula` (`model.cremona:23`), `model_frame`
 ### Exact changes
 
 1. `stdlib/model.cremona`, append after `lm_p` (~`:252`):
-   - `pub fun predict_lm(fit: &LmFit, mf: ModelFrame): Result<Vec<Float64>, String>`
+   - `public fun predict_lm(fit: &LmFit, mf: ModelFrame): Result<Vec<Float64>, String>`
      recomputes `mf.x.mat_vec(fit.coef)` (same kernels `lm` uses,
      `model.cremona:195-208`); `Err` when `mf.x.cols() != fit.coef.len()`.
-   - `pub fun predict_lm_frame(fit: &LmFit, f: &DynamicFrame, fo: Formula): Result<Vec<Float64>, String>`
+   - `public fun predict_lm_frame(fit: &LmFit, f: &DynamicFrame, fo: Formula): Result<Vec<Float64>, String>`
      runs `model_frame` then `predict_lm` (mirrors `lm`'s own flow).
-   - `pub fun predict_glm(fit: &GlmFit, mf: ModelFrame): Result<Vec<Float64>, String>`
+   - `public fun predict_glm(fit: &GlmFit, mf: ModelFrame): Result<Vec<Float64>, String>`
      applies the sigmoid (`sigmoid`, `model.cremona:~250`) to the linear predictor.
    - All three follow the file's check-then-unwrap style (`match` + early
      `return Err`, provably-dead dummy arms), since `return` is rejected in
@@ -167,10 +167,10 @@ are NaN-skipped at use sites. R/readr and F# providers parse typed on load.
 
 1. `stdlib/csv.cremona` (or new `stdlib/schema.cremona`; prefer new file,
    `module std.schema;`, to avoid touching the J2 kernels):
-   - `pub fun parse_float_col(col: Vec<String>) -> Vec<Missing<Float64>>`
+   - `public fun parse_float_col(col: Vec<String>) -> Vec<Missing<Float64>>`
      (`Present`/`Missing` via the existing `String.parse_float` method used
      in `model.cremona`; same for `parse_int_col`, `parse_bool_col`).
-   - `pub fun typed_frame(f: &DynamicFrame, schema: Vec<String>) ->
+   - `public fun typed_frame(f: &DynamicFrame, schema: Vec<String>) ->
      Result<..., String>` mapping column names to `"int"|"float"|"bool"|"string"`.
    - Drive with the existing `infer_schema` output.
 2. Fixtures vs R `readr::read_csv`/`col_types` oracle on a messy CSV

@@ -64,7 +64,7 @@ fun check_typed_column(kind: String, cells: Vec<String>): Option<String> {
     return None;
 }
 
-pub fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String> {
+public fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String> {
     if (t.header.len() != schema.len()) {
         return Err("typed csv: schema length mismatch");
     }
@@ -94,33 +94,33 @@ pub fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Res
     return tf_new(t.header, cols, nrows);
 }
 
-pub fun tf_read_csv(path: String, schema: Vec<String>, strict: Bool, strict_types: Bool): Result<TypedFrame, String> {
+public fun tf_read_csv(path: String, schema: Vec<String>, strict: Bool, strict_types: Bool): Result<TypedFrame, String> {
     val t = read_csv(path, strict)?;
     return tf_from_table(t, schema, strict_types);
 }
 
-pub fun read_csv_typed(path: String, schema: Vec<String>, strict: Bool): Result<TypedFrame, String> {
+public fun read_csv_typed(path: String, schema: Vec<String>, strict: Bool): Result<TypedFrame, String> {
     val t = read_csv(path, strict)?;
     return tf_from_table(t, schema, strict);
 }
 
-pub fun read_csv_typed_infer(path: String, strict: Bool): Result<TypedFrame, String> {
+public fun read_csv_typed_infer(path: String, strict: Bool): Result<TypedFrame, String> {
     val t = read_csv(path, strict)?;
     val schema = infer_schema_ex(&t, true);
     return tf_from_table(t, schema, strict);
 }
 
-pub fun read_csv_typed_lenient(path: String, max_bad: Int64, schema: Vec<String>): Result<TypedFrame, String> {
+public fun read_csv_typed_lenient(path: String, max_bad: Int64, schema: Vec<String>): Result<TypedFrame, String> {
     val t = read_csv_lenient(path, max_bad)?;
     return tf_from_table(t, schema, false);
 }
 
-pub fun read_json_typed(path: String, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String> {
+public fun read_json_typed(path: String, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String> {
     val t = read_json(path)?;
     return tf_from_table(t, schema, strict_types);
 }
 
-pub fun read_json_typed_infer(path: String, strict_types: Bool): Result<TypedFrame, String> {
+public fun read_json_typed_infer(path: String, strict_types: Bool): Result<TypedFrame, String> {
     val t = read_json(path)?;
     val schema = infer_schema_ex(&t, true);
     return tf_from_table(t, schema, strict_types);

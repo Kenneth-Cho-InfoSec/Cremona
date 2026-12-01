@@ -66,7 +66,7 @@ module.exports = grammar({
       seq('module', $.identifier, repeat(seq(choice('::', '.'), $.identifier)), ';'),
       seq(
         'import',
-        optional('pub'),
+        optional(choice('pub', 'public', 'private')),
         repeat(choice(
           $.identifier,
           $.keyword_import,
@@ -111,7 +111,7 @@ module.exports = grammar({
       'self', 'Self',
     ),
 
-    storage_modifier: $ => choice('pub', 'unsafe', 'extern'),
+    storage_modifier: $ => choice('pub', 'public', 'private', 'unsafe', 'extern'),
 
     builtin_type: $ => choice(
       'Int32', 'Int64', 'Float64', 'Bool', 'String', 'Unit',

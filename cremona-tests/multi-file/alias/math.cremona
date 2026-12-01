@@ -1,10 +1,10 @@
 module math;
 
-pub fun double(n: Int32): Int32 {
+public fun double(n: Int32): Int32 {
     n * 2
 }
 
-pub fun mtag(): Int32 {
+public fun mtag(): Int32 {
     tag()
 }
 

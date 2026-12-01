@@ -7,7 +7,7 @@ module std.factor;
 
 import std::frame::DynamicFrame;
 
-pub fun factor_counts(fac: Factor): DynamicFrame {
+public fun factor_counts(fac: Factor): DynamicFrame {
     val lv = fac.levels();
     val cd = fac.codes();
     var counts: Vec<Int64> = vec![];

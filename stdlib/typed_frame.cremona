@@ -15,7 +15,7 @@ import std::schema::parse_float_col;
 import std::schema::parse_int_col;
 import std::schema::parse_str_col;
 
-pub enum Column {
+public enum Column {
     Int(Vec<Missing<Int64>>),
     Float(Vec<Missing<Float64>>),
     Bool(Vec<Missing<Bool>>),
@@ -23,30 +23,30 @@ pub enum Column {
     Factor(Factor),
 }
 
-pub struct TypedFrame {
+public struct TypedFrame {
     names: Vec<String>,
     cols: Vec<Column>,
     nrows: Int64,
 }
 
-pub struct SortKey {
+public struct SortKey {
     col: String,
     asc: Bool,
 }
 
-pub fun sort_key(col: String, asc: Bool): SortKey {
+public fun sort_key(col: String, asc: Bool): SortKey {
     SortKey { col: col, asc: asc }
 }
 
-pub fun sort_key_col(k: &SortKey): String {
+public fun sort_key_col(k: &SortKey): String {
     k.col.clone()
 }
 
-pub fun sort_key_asc(k: &SortKey): Bool {
+public fun sort_key_asc(k: &SortKey): Bool {
     k.asc
 }
 
-pub fun col_len(c: Column): Int64 {
+public fun col_len(c: Column): Int64 {
     match (c) {
         Column::Int(v) -> v.len(),
         Column::Float(v) -> v.len(),
@@ -56,7 +56,7 @@ pub fun col_len(c: Column): Int64 {
     }
 }
 
-pub fun col_kind(c: Column): String {
+public fun col_kind(c: Column): String {
     match (c) {
         Column::Int(v) -> "int",
         Column::Float(v) -> "float",
@@ -66,7 +66,7 @@ pub fun col_kind(c: Column): String {
     }
 }
 
-pub fun tf_new(names: Vec<String>, cols: Vec<Column>, nrows: Int64): Result<TypedFrame, String> {
+public fun tf_new(names: Vec<String>, cols: Vec<Column>, nrows: Int64): Result<TypedFrame, String> {
     if (names.len() != cols.len()) {
         return Err("typed frame: names and columns differ");
     }
@@ -89,19 +89,19 @@ pub fun tf_new(names: Vec<String>, cols: Vec<Column>, nrows: Int64): Result<Type
     return Ok(TypedFrame { names: names, cols: cols, nrows: nrows });
 }
 
-pub fun tf_names(f: &TypedFrame): Vec<String> {
+public fun tf_names(f: &TypedFrame): Vec<String> {
     f.names.clone()
 }
 
-pub fun tf_nrows(f: &TypedFrame): Int64 {
+public fun tf_nrows(f: &TypedFrame): Int64 {
     f.nrows
 }
 
-pub fun tf_ncols(f: &TypedFrame): Int64 {
+public fun tf_ncols(f: &TypedFrame): Int64 {
     f.names.len()
 }
 
-pub fun tf_col_index(f: &TypedFrame, name: String): Option<Int64> {
+public fun tf_col_index(f: &TypedFrame, name: String): Option<Int64> {
     var i = 0 as Int64;
     while (i < f.names.len()) {
         if (f.names[i] == name) {
@@ -112,7 +112,7 @@ pub fun tf_col_index(f: &TypedFrame, name: String): Option<Int64> {
     return None;
 }
 
-pub fun tf_has_col(f: &TypedFrame, name: String): Bool {
+public fun tf_has_col(f: &TypedFrame, name: String): Bool {
     val pos = tf_col_index(f, name);
     match (pos) {
         Some(i) -> true,
@@ -120,14 +120,14 @@ pub fun tf_has_col(f: &TypedFrame, name: String): Bool {
     }
 }
 
-pub fun tf_col_at(f: &TypedFrame, index: Int64): Option<Column> {
+public fun tf_col_at(f: &TypedFrame, index: Int64): Option<Column> {
     if (index < (0 as Int64) || index >= f.cols.len()) {
         return None;
     }
     return Some(f.cols[index]);
 }
 
-pub fun tf_col(f: &TypedFrame, name: String): Option<Column> {
+public fun tf_col(f: &TypedFrame, name: String): Option<Column> {
     var i = 0 as Int64;
     while (i < f.names.len()) {
         if (f.names[i] == name) {
@@ -177,7 +177,7 @@ fun require_col_index(f: &TypedFrame, name: String): Result<Int64, String> {
     return Ok(at);
 }
 
-pub fun tf_require_col(f: &TypedFrame, name: String): Result<Column, String> {
+public fun tf_require_col(f: &TypedFrame, name: String): Result<Column, String> {
     return require_col(f, name);
 }
 
@@ -192,7 +192,7 @@ fun require_col(f: &TypedFrame, name: String): Result<Column, String> {
     return Ok(v);
 }
 
-pub fun tf_kind(f: &TypedFrame, name: String): Option<String> {
+public fun tf_kind(f: &TypedFrame, name: String): Option<String> {
     val c = tf_col(f, name.clone());
     val have = match (c) { Some(v) -> true, None -> false, };
     if (!have) {
@@ -203,7 +203,7 @@ pub fun tf_kind(f: &TypedFrame, name: String): Option<String> {
     return Some(kind);
 }
 
-pub fun tf_kinds(f: &TypedFrame): Vec<String> {
+public fun tf_kinds(f: &TypedFrame): Vec<String> {
     var out: Vec<String> = vec![];
     var i = 0 as Int64;
     while (i < f.cols.len()) {
@@ -213,7 +213,7 @@ pub fun tf_kinds(f: &TypedFrame): Vec<String> {
     return out;
 }
 
-pub fun tf_schema(f: &TypedFrame): Vec<String> {
+public fun tf_schema(f: &TypedFrame): Vec<String> {
     tf_kinds(f)
 }
 
@@ -253,7 +253,7 @@ fun col_is_factor(c: Column): Bool {
     }
 }
 
-pub fun tf_int_col(f: &TypedFrame, name: String): Option<Vec<Missing<Int64>>> {
+public fun tf_int_col(f: &TypedFrame, name: String): Option<Vec<Missing<Int64>>> {
     val probe = tf_col(f, name.clone());
     val have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
@@ -272,7 +272,7 @@ pub fun tf_int_col(f: &TypedFrame, name: String): Option<Vec<Missing<Int64>>> {
     return Some(out);
 }
 
-pub fun tf_float_col(f: &TypedFrame, name: String): Option<Vec<Missing<Float64>>> {
+public fun tf_float_col(f: &TypedFrame, name: String): Option<Vec<Missing<Float64>>> {
     val probe = tf_col(f, name.clone());
     val have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
@@ -303,7 +303,7 @@ pub fun tf_float_col(f: &TypedFrame, name: String): Option<Vec<Missing<Float64>>
     return Some(out);
 }
 
-pub fun tf_bool_col(f: &TypedFrame, name: String): Option<Vec<Missing<Bool>>> {
+public fun tf_bool_col(f: &TypedFrame, name: String): Option<Vec<Missing<Bool>>> {
     val probe = tf_col(f, name.clone());
     val have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
@@ -322,7 +322,7 @@ pub fun tf_bool_col(f: &TypedFrame, name: String): Option<Vec<Missing<Bool>>> {
     return Some(out);
 }
 
-pub fun tf_str_col(f: &TypedFrame, name: String): Option<Vec<Missing<String>>> {
+public fun tf_str_col(f: &TypedFrame, name: String): Option<Vec<Missing<String>>> {
     val probe = tf_col(f, name.clone());
     val have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
@@ -341,7 +341,7 @@ pub fun tf_str_col(f: &TypedFrame, name: String): Option<Vec<Missing<String>>> {
     return Some(out);
 }
 
-pub fun tf_factor_col(f: &TypedFrame, name: String): Option<Factor> {
+public fun tf_factor_col(f: &TypedFrame, name: String): Option<Factor> {
     val probe = tf_col(f, name.clone());
     val have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
@@ -360,7 +360,7 @@ pub fun tf_factor_col(f: &TypedFrame, name: String): Option<Factor> {
     return Some(out);
 }
 
-pub fun col_missing_mask(c: Column): Vec<Bool> {
+public fun col_missing_mask(c: Column): Vec<Bool> {
     var out: Vec<Bool> = vec![];
     match (c) {
         Column::Int(v) -> {
@@ -415,7 +415,7 @@ pub fun col_missing_mask(c: Column): Vec<Bool> {
     return out;
 }
 
-pub fun col_strings(c: Column): Vec<String> {
+public fun col_strings(c: Column): Vec<String> {
     var out: Vec<String> = vec![];
     match (c) {
         Column::Int(v) -> {
@@ -465,7 +465,7 @@ pub fun col_strings(c: Column): Vec<String> {
     return out;
 }
 
-pub fun col_rank_keys(c: Column): Vec<String> {
+public fun col_rank_keys(c: Column): Vec<String> {
     var out: Vec<String> = vec![];
     match (c) {
         Column::Int(v) -> {
@@ -530,7 +530,7 @@ pub fun col_rank_keys(c: Column): Vec<String> {
     return out;
 }
 
-pub fun col_key_tokens(c: Column): Vec<String> {
+public fun col_key_tokens(c: Column): Vec<String> {
     var out: Vec<String> = vec![];
     match (c) {
         Column::Int(v) -> {
@@ -598,7 +598,7 @@ pub fun col_key_tokens(c: Column): Vec<String> {
     return out;
 }
 
-pub fun tf_key_join(tokens: Vec<String>): String {
+public fun tf_key_join(tokens: Vec<String>): String {
     var out = "";
     var i = 0 as Int64;
     while (i < tokens.len()) {
@@ -609,7 +609,7 @@ pub fun tf_key_join(tokens: Vec<String>): String {
     return out;
 }
 
-pub fun tf_row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String, String> {
+public fun tf_row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String, String> {
     var tokens: Vec<String> = vec![];
     var i = 0 as Int64;
     while (i < keys.len()) {
@@ -624,7 +624,7 @@ pub fun tf_row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String
     return Ok(tf_key_join(tokens));
 }
 
-pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
+public fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
     match (c) {
         Column::Int(v) -> {
             var out: Vec<Missing<Int64>> = vec![];
@@ -675,7 +675,7 @@ pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
     }
 }
 
-pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
+public fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
     match (c) {
         Column::Int(v) -> {
             var out: Vec<Missing<Int64>> = vec![];
@@ -746,7 +746,7 @@ pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
     }
 }
 
-pub fun tf_clone(f: &TypedFrame): TypedFrame {
+public fun tf_clone(f: &TypedFrame): TypedFrame {
     var cols: Vec<Column> = vec![];
     var i = 0 as Int64;
     while (i < f.cols.len()) {
@@ -756,7 +756,7 @@ pub fun tf_clone(f: &TypedFrame): TypedFrame {
     TypedFrame { names: f.names.clone(), cols: cols, nrows: f.nrows }
 }
 
-pub fun tf_select(f: &TypedFrame, names: Vec<String>): Result<TypedFrame, String> {
+public fun tf_select(f: &TypedFrame, names: Vec<String>): Result<TypedFrame, String> {
     var onames: Vec<String> = vec![];
     var ocols: Vec<Column> = vec![];
     var i = 0 as Int64;
@@ -769,7 +769,7 @@ pub fun tf_select(f: &TypedFrame, names: Vec<String>): Result<TypedFrame, String
     return tf_new(onames, ocols, f.nrows);
 }
 
-pub fun tf_take_rows(f: &TypedFrame, rows: Vec<Int64>): Result<TypedFrame, String> {
+public fun tf_take_rows(f: &TypedFrame, rows: Vec<Int64>): Result<TypedFrame, String> {
     var i = 0 as Int64;
     while (i < rows.len()) {
         if (rows[i] < (0 as Int64) || rows[i] >= f.nrows) {
@@ -786,7 +786,7 @@ pub fun tf_take_rows(f: &TypedFrame, rows: Vec<Int64>): Result<TypedFrame, Strin
     return tf_new(f.names.clone(), cols, rows.len());
 }
 
-pub fun tf_filter_mask(f: &TypedFrame, mask: Vec<Bool>): TypedFrame {
+public fun tf_filter_mask(f: &TypedFrame, mask: Vec<Bool>): TypedFrame {
     var rows: Vec<Int64> = vec![];
     var r = 0 as Int64;
     while (r < f.nrows) {
@@ -803,7 +803,7 @@ pub fun tf_filter_mask(f: &TypedFrame, mask: Vec<Bool>): TypedFrame {
     }
 }
 
-pub fun tf_drop_na(f: TypedFrame, col: String): TypedFrame {
+public fun tf_drop_na(f: TypedFrame, col: String): TypedFrame {
     if (!tf_has_col(&f, col.clone())) {
         return f;
     }
@@ -818,7 +818,7 @@ pub fun tf_drop_na(f: TypedFrame, col: String): TypedFrame {
     tf_filter_mask(&f, keep)
 }
 
-pub fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFrame, String> {
+public fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFrame, String> {
     var onames: Vec<String> = vec![];
     var ocols: Vec<Column> = vec![];
     val exists = tf_has_col(&f, name.clone());
@@ -847,7 +847,7 @@ pub fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFra
     return tf_new(onames, ocols, f.nrows);
 }
 
-pub fun tf_to_dynamic(f: &TypedFrame): DynamicFrame {
+public fun tf_to_dynamic(f: &TypedFrame): DynamicFrame {
     var cols: Vec<Vec<String>> = vec![];
     var i = 0 as Int64;
     while (i < f.cols.len()) {
@@ -887,7 +887,7 @@ fun parse_schema_col(kind: String, cells: Vec<String>): Result<Column, String> {
     return Err("unknown schema type: " + kind);
 }
 
-pub fun tf_from_dynamic(f: &DynamicFrame, schema: Vec<String>): Result<TypedFrame, String> {
+public fun tf_from_dynamic(f: &DynamicFrame, schema: Vec<String>): Result<TypedFrame, String> {
     val names = frame_names(f);
     if (names.len() != schema.len()) {
         return Err("typed frame: schema length mismatch");
@@ -906,7 +906,7 @@ pub fun tf_from_dynamic(f: &DynamicFrame, schema: Vec<String>): Result<TypedFram
 // ----- First-order column builders (P2-P4) -----
 // The builder is a struct rather than an enum so `&mut` field mutation is
 // safe in Cremona; matching a `&mut` enum is currently not code-generated.
-pub struct ColBuild {
+public struct ColBuild {
     kind: String,
     ints: Vec<Missing<Int64>>,
     floats: Vec<Missing<Float64>>,
@@ -915,7 +915,7 @@ pub struct ColBuild {
     factors: Vec<String>,
 }
 
-pub fun col_builder(c: Column): ColBuild {
+public fun col_builder(c: Column): ColBuild {
     val kind = col_kind(c);
     val ints: Vec<Missing<Int64>> = vec![];
     val floats: Vec<Missing<Float64>> = vec![];
@@ -932,7 +932,7 @@ pub fun col_builder(c: Column): ColBuild {
     }
 }
 
-pub fun col_build_push(b: &mut ColBuild, c: Column, row: Int64) {
+public fun col_build_push(b: &mut ColBuild, c: Column, row: Int64) {
     if (b.kind == "int") {
         match (c) {
             Column::Int(v) -> b.ints.push(v[row]),
@@ -970,7 +970,7 @@ pub fun col_build_push(b: &mut ColBuild, c: Column, row: Int64) {
     }
 }
 
-pub fun col_build_push_missing(b: &mut ColBuild) {
+public fun col_build_push_missing(b: &mut ColBuild) {
     if (b.kind == "int") {
         b.ints.push(Missing);
     } else if (b.kind == "float") {
@@ -984,7 +984,7 @@ pub fun col_build_push_missing(b: &mut ColBuild) {
     }
 }
 
-pub fun col_build_finish(b: ColBuild): Column {
+public fun col_build_finish(b: ColBuild): Column {
     if (b.kind == "int") {
         return Column::Int(b.ints);
     }
@@ -1001,7 +1001,7 @@ pub fun col_build_finish(b: ColBuild): Column {
 }
 
 // ----- Row helpers used by grouping, joins, and windows -----
-pub fun col_is_missing(c: Column, row: Int64): Bool {
+public fun col_is_missing(c: Column, row: Int64): Bool {
     val mask = col_missing_mask(c);
     if (row < (0 as Int64) || row >= mask.len()) {
         return true;
@@ -1009,7 +1009,7 @@ pub fun col_is_missing(c: Column, row: Int64): Bool {
     return mask[row];
 }
 
-pub fun col_to_string(c: Column, row: Int64): String {
+public fun col_to_string(c: Column, row: Int64): String {
     val cells = col_strings(c);
     if (row < (0 as Int64) || row >= cells.len()) {
         return "NA";
@@ -1033,7 +1033,7 @@ fun missing_str_value(): Missing<String> {
     return Missing;
 }
 
-pub fun col_float(c: Column, row: Int64): Missing<Float64> {
+public fun col_float(c: Column, row: Int64): Missing<Float64> {
     match (c) {
         Column::Int(v) -> {
             match (v[row]) {
@@ -1046,21 +1046,21 @@ pub fun col_float(c: Column, row: Int64): Missing<Float64> {
     }
 }
 
-pub fun col_int(c: Column, row: Int64): Missing<Int64> {
+public fun col_int(c: Column, row: Int64): Missing<Int64> {
     match (c) {
         Column::Int(v) -> v[row],
         _ -> missing_int_value(),
     }
 }
 
-pub fun col_bool(c: Column, row: Int64): Missing<Bool> {
+public fun col_bool(c: Column, row: Int64): Missing<Bool> {
     match (c) {
         Column::Bool(v) -> v[row],
         _ -> missing_bool_value(),
     }
 }
 
-pub fun col_str(c: Column, row: Int64): Missing<String> {
+public fun col_str(c: Column, row: Int64): Missing<String> {
     match (c) {
         Column::Str(v) -> v[row],
         _ -> missing_str_value(),
@@ -1071,14 +1071,14 @@ fun no_factor(): Option<Factor> {
     return None;
 }
 
-pub fun col_factor(c: Column): Option<Factor> {
+public fun col_factor(c: Column): Option<Factor> {
     match (c) {
         Column::Factor(v) -> Some(v),
         _ -> no_factor(),
     }
 }
 
-pub fun tf_key_token(c: Column, row: Int64): String {
+public fun tf_key_token(c: Column, row: Int64): String {
     val tokens = col_key_tokens(c);
     if (row < (0 as Int64) || row >= tokens.len()) {
         return "M";
@@ -1317,7 +1317,7 @@ fun sort_rows_by_col(rows: Vec<Int64>, c: Column, asc: Bool): Vec<Int64> {
     }
 }
 
-pub fun tf_order_rows(f: &TypedFrame, rows: Vec<Int64>, keys: Vec<SortKey>): Result<Vec<Int64>, String> {
+public fun tf_order_rows(f: &TypedFrame, rows: Vec<Int64>, keys: Vec<SortKey>): Result<Vec<Int64>, String> {
     var out = rows;
     var k = keys.len() - (1 as Int64);
     while (k >= (0 as Int64)) {
@@ -1329,7 +1329,7 @@ pub fun tf_order_rows(f: &TypedFrame, rows: Vec<Int64>, keys: Vec<SortKey>): Res
     return Ok(out);
 }
 
-pub fun tf_arrange_keys(f: &TypedFrame, keys: Vec<SortKey>): Result<TypedFrame, String> {
+public fun tf_arrange_keys(f: &TypedFrame, keys: Vec<SortKey>): Result<TypedFrame, String> {
     var rows: Vec<Int64> = vec![];
     var i = 0 as Int64;
     while (i < f.nrows) {

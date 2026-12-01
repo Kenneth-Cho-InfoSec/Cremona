@@ -96,7 +96,7 @@ duration arithmetic. Zones explicitly out.
 1. `stdlib/date.cremona` (or new `stdlib/time.cremona` if the file grows
    past review comfort — prefer new file, `module std.time;`, importing
    nothing):
-   - `pub struct Time { nanos: Int64 }` (since midnight), `pub struct
+   - `public struct Time { nanos: Int64 }` (since midnight), `public struct
      Duration { nanos: Int64 }`, mirroring `Date { days }`.
    - `time_from_hms`, `time_to_string`/`time_parse` (same `Option` +
      bounds-check style as `date_parse`), `time_add/duration` ops as
@@ -127,7 +127,7 @@ distributions track) wants it. A new `Ty` variant ripples every Ty match
 ### Exact changes
 
 1. New `stdlib/complex.cremona`, `module std.complex;`:
-   - `pub struct Complex { re: Float64, im: Float64 }` plus named funs
+   - `public struct Complex { re: Float64, im: Float64 }` plus named funs
      (no operator overloading exists — the pipe is the honest chaining
      form): `cnew/cadd/csub/cmul/cdiv/cneg/conj/cabs/carg`,
      `cscale`, `cexp` (Euler), `cpow_int` (binary exponentiation).

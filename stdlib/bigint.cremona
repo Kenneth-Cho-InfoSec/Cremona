@@ -7,8 +7,8 @@ import std::checked::add_i64 as checked_add_i64;
 import std::checked::sub_i64 as checked_sub_i64;
 import std::checked::mul_i64 as checked_mul_i64;
 
-pub struct BigInt { sign: Int64, limbs: Vec<Int64> }
-pub struct BigIntDiv { quotient: BigInt, remainder: BigInt }
+public struct BigInt { sign: Int64, limbs: Vec<Int64> }
+public struct BigIntDiv { quotient: BigInt, remainder: BigInt }
 
 fun bigint_base(): Int64 {
     return 1000000000;
@@ -37,7 +37,7 @@ fun bigint_make(sign: Int64, limbs: Vec<Int64>): BigInt {
     return BigInt { sign: positive, limbs: digits };
 }
 
-pub fun bigint_from_i64(x: Int64): BigInt {
+public fun bigint_from_i64(x: Int64): BigInt {
     if (x == (0)) {
         return bigint_zero();
     }
@@ -56,23 +56,23 @@ pub fun bigint_from_i64(x: Int64): BigInt {
     return bigint_make(sign, digits);
 }
 
-pub fun bigint_clone(x: &BigInt): BigInt {
+public fun bigint_clone(x: &BigInt): BigInt {
     return BigInt { sign: x.sign, limbs: x.limbs.clone() };
 }
 
-pub fun bigint_sign(x: &BigInt): Int64 {
+public fun bigint_sign(x: &BigInt): Int64 {
     return x.sign;
 }
 
-pub fun bigint_is_zero(x: &BigInt): Bool {
+public fun bigint_is_zero(x: &BigInt): Bool {
     return x.sign == (0);
 }
 
-pub fun bigint_neg(x: &BigInt): BigInt {
+public fun bigint_neg(x: &BigInt): BigInt {
     return bigint_make((0) - x.sign, x.limbs.clone());
 }
 
-pub fun bigint_abs(x: &BigInt): BigInt {
+public fun bigint_abs(x: &BigInt): BigInt {
     return bigint_make(1, x.limbs.clone());
 }
 
@@ -96,7 +96,7 @@ fun bigint_abs_cmp(a: &BigInt, b: &BigInt): Int64 {
     return 0;
 }
 
-pub fun bigint_cmp(a: &BigInt, b: &BigInt): Int64 {
+public fun bigint_cmp(a: &BigInt, b: &BigInt): Int64 {
     if (a.sign < b.sign) {
         return (0) - (1);
     }
@@ -155,7 +155,7 @@ fun bigint_sub_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
     return out;
 }
 
-pub fun bigint_add(a: &BigInt, b: &BigInt): BigInt {
+public fun bigint_add(a: &BigInt, b: &BigInt): BigInt {
     if (a.sign == (0)) {
         return bigint_clone(b);
     }
@@ -175,7 +175,7 @@ pub fun bigint_add(a: &BigInt, b: &BigInt): BigInt {
     return bigint_make(b.sign, bigint_sub_abs(b, a));
 }
 
-pub fun bigint_sub(a: &BigInt, b: &BigInt): BigInt {
+public fun bigint_sub(a: &BigInt, b: &BigInt): BigInt {
     val neg_b = bigint_neg(b);
     return bigint_add(a, &neg_b);
 }
@@ -216,7 +216,7 @@ fun bigint_mul_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
     return out;
 }
 
-pub fun bigint_mul(a: &BigInt, b: &BigInt): BigInt {
+public fun bigint_mul(a: &BigInt, b: &BigInt): BigInt {
     if (a.sign == (0) || b.sign == (0)) {
         return bigint_zero();
     }
@@ -272,7 +272,7 @@ fun bigint_shift_base_add(a: &BigInt, digit: Int64): BigInt {
     return bigint_make(1, out);
 }
 
-pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
+public fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
     if (b.sign == (0)) {
         return None;
     }
@@ -320,7 +320,7 @@ pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
     return Some(BigIntDiv { quotient: quotient, remainder: remainder });
 }
 
-pub fun bigint_div_exact(a: &BigInt, b: &BigInt): Option<BigInt> {
+public fun bigint_div_exact(a: &BigInt, b: &BigInt): Option<BigInt> {
     let Some(dm) = bigint_divmod(a, b) else {
         return None;
     };
@@ -332,7 +332,7 @@ pub fun bigint_div_exact(a: &BigInt, b: &BigInt): Option<BigInt> {
 
 // Integer Newton iteration. The initial power-of-base bound is above sqrt(n),
 // and iteration stops once the next integer estimate no longer decreases.
-pub fun bigint_isqrt_floor(n: &BigInt): Option<BigInt> {
+public fun bigint_isqrt_floor(n: &BigInt): Option<BigInt> {
     if (n.sign < 0) {
         return None;
     }
@@ -369,7 +369,7 @@ pub fun bigint_isqrt_floor(n: &BigInt): Option<BigInt> {
     return None;
 }
 
-pub fun bigint_is_square(n: &BigInt): Bool {
+public fun bigint_is_square(n: &BigInt): Bool {
     let Some(root) = bigint_isqrt_floor(n) else {
         return false;
     };
@@ -377,7 +377,7 @@ pub fun bigint_is_square(n: &BigInt): Bool {
     return bigint_cmp(&square, n) == 0;
 }
 
-pub fun bigint_gcd(a: &BigInt, b: &BigInt): BigInt {
+public fun bigint_gcd(a: &BigInt, b: &BigInt): BigInt {
     var x = bigint_abs(a);
     var y = bigint_abs(b);
     while (y.sign != (0)) {
@@ -390,7 +390,7 @@ pub fun bigint_gcd(a: &BigInt, b: &BigInt): BigInt {
     return x;
 }
 
-pub fun bigint_to_i64(x: &BigInt): Option<Int64> {
+public fun bigint_to_i64(x: &BigInt): Option<Int64> {
     var acc: Int64 = 0;
     var i = x.limbs.len();
     while (i > (0)) {
@@ -413,7 +413,7 @@ fun bigint_accumulate_i64(acc: Int64, digit: Int64, negative: Bool): Option<Int6
     return checked_add_i64(mul, digit);
 }
 
-pub fun bigint_to_string(x: &BigInt): String {
+public fun bigint_to_string(x: &BigInt): String {
     if (x.sign == (0)) {
         return "0";
     }
@@ -434,7 +434,7 @@ pub fun bigint_to_string(x: &BigInt): String {
     return out;
 }
 
-pub fun bigint_parse(s: String): Option<BigInt> {
+public fun bigint_parse(s: String): Option<BigInt> {
     val n = s.len();
     if (n == (0)) {
         return None;

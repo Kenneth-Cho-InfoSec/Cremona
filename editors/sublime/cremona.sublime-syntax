@@ -173,7 +173,7 @@ contexts:
       scope: keyword.reserved.cremona
 
   modifiers:
-    - match: \b(pub|unsafe|extern)\b
+    - match: \b(pub|public|private|unsafe|extern)\b
       scope: storage.modifier.cremona
 
   types:

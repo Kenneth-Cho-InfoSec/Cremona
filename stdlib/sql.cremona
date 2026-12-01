@@ -25,7 +25,7 @@ fun has_bang(s: String): Bool {
     return s.split("!").len() > (1 as Int64);
 }
 
-pub fun sql(f: &DynamicFrame, q: String): Result<DynamicFrame, String> {
+public fun sql(f: &DynamicFrame, q: String): Result<DynamicFrame, String> {
     val toks = q.split(" ");
     var words: Vec<String> = vec![];
     var ti = 0 as Int64;

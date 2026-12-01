@@ -34,11 +34,11 @@ fun vec_add(a: Vec<Float64>, b: Vec<Float64>): Vec<Float64> {
     return out;
 }
 
-pub struct Formula { response: String, terms: Vec<String>, interactions: Vec<Interaction> }
+public struct Formula { response: String, terms: Vec<String>, interactions: Vec<Interaction> }
 
-pub struct Interaction { terms: Vec<String> }
+public struct Interaction { terms: Vec<String> }
 
-pub fun formula_new(response: String, terms: Vec<String>): Formula {
+public fun formula_new(response: String, terms: Vec<String>): Formula {
     return Formula { response: response, terms: terms, interactions: no_inter() };
 }
 
@@ -155,7 +155,7 @@ fun mask_terms(parts: Vec<String>, m: Int64): Vec<String> {
     return out;
 }
 
-pub fun formula_parse(s: String): Option<Formula> {
+public fun formula_parse(s: String): Option<Formula> {
     val sides = s.split("~");
     if (sides.len() != (2 as Int64)) {
         return None;
@@ -304,7 +304,7 @@ fun term_inters(t: String): Option<Vec<Interaction>> {
     return Some(e);
 }
 
-pub struct ModelFrame { x: Mat, y: Vec<Float64>, names: Vec<String> }
+public struct ModelFrame { x: Mat, y: Vec<Float64>, names: Vec<String> }
 
 fun no_mat(): Mat {
     return mat_zeros(0 as Int64, 0 as Int64);
@@ -330,7 +330,7 @@ fun has_col(f: &DynamicFrame, name: String): Bool {
     return match (frame_col(f, name)) { Some(_) -> true, None -> false, };
 }
 
-pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
+public fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     if (!has_col(f, fo.response.clone())) {
         return Err("missing column: " + fo.response.clone());
     }
@@ -513,7 +513,7 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     return Ok(ModelFrame { x: m, y: ys, names: names });
 }
 
-pub struct LmFit {
+public struct LmFit {
     coef: Vec<Float64>,
     se: Vec<Float64>,
     fitted: Vec<Float64>,
@@ -557,7 +557,7 @@ fun sum_sq(v: Vec<Float64>, c: Float64): Float64 {
     return s;
 }
 
-pub fun lm(mf: ModelFrame): Result<LmFit, String> {
+public fun lm(mf: ModelFrame): Result<LmFit, String> {
     val xt = mf.x.transpose();
     if (xt.cols() != mf.x.rows()) {
         return Err("X'X failed");
@@ -602,7 +602,7 @@ pub fun lm(mf: ModelFrame): Result<LmFit, String> {
     return Ok(LmFit { coef: beta, se: se, fitted: fitted, resid: resid, r2: r2, sigma: sigma, names: mf.names.clone() });
 }
 
-pub fun lm_p(fit: &LmFit, j: Int64): Float64 {
+public fun lm_p(fit: &LmFit, j: Int64): Float64 {
     if (j < (0 as Int64) || j >= fit.coef.len() || j >= fit.se.len()) {
         return 0.0 / 0.0;
     }
@@ -611,7 +611,7 @@ pub fun lm_p(fit: &LmFit, j: Int64): Float64 {
     return 2.0 * (1.0 - normal_cdf(az, 0.0, 1.0));
 }
 
-pub struct GlmFit {
+public struct GlmFit {
     coef: Vec<Float64>,
     se: Vec<Float64>,
     iters: Int64,
@@ -623,7 +623,7 @@ fun sigmoid(x: Float64): Float64 {
     return 1.0 / (1.0 + exp(0.0 - x));
 }
 
-pub fun glm_binomial(mf: ModelFrame, max_iter: Int64): Result<GlmFit, String> {
+public fun glm_binomial(mf: ModelFrame, max_iter: Int64): Result<GlmFit, String> {
     if (max_iter < (1 as Int64)) {
         return Err("max_iter must be positive");
     }
@@ -742,7 +742,7 @@ pub fun glm_binomial(mf: ModelFrame, max_iter: Int64): Result<GlmFit, String> {
     return Ok(GlmFit { coef: beta, se: se, iters: done, converged: converged, names: mf.names.clone() });
 }
 
-pub fun predict_lm(fit: &LmFit, mf: ModelFrame): Result<Vec<Float64>, String> {
+public fun predict_lm(fit: &LmFit, mf: ModelFrame): Result<Vec<Float64>, String> {
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
@@ -750,7 +750,7 @@ pub fun predict_lm(fit: &LmFit, mf: ModelFrame): Result<Vec<Float64>, String> {
     return Ok(pred);
 }
 
-pub fun predict_lm_frame(fit: &LmFit, f: &DynamicFrame, fo: Formula): Result<Vec<Float64>, String> {
+public fun predict_lm_frame(fit: &LmFit, f: &DynamicFrame, fo: Formula): Result<Vec<Float64>, String> {
     val mfo = model_frame(f, fo);
     val ok = match (mfo) { Ok(_) -> true, Err(_) -> false, };
     if (!ok) {
@@ -760,7 +760,7 @@ pub fun predict_lm_frame(fit: &LmFit, f: &DynamicFrame, fo: Formula): Result<Vec
     return predict_lm(fit, mf);
 }
 
-pub fun predict_glm(fit: &GlmFit, mf: ModelFrame): Result<Vec<Float64>, String> {
+public fun predict_glm(fit: &GlmFit, mf: ModelFrame): Result<Vec<Float64>, String> {
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
@@ -774,7 +774,7 @@ pub fun predict_glm(fit: &GlmFit, mf: ModelFrame): Result<Vec<Float64>, String> 
     return Ok(out);
 }
 
-pub struct AnovaLm {
+public struct AnovaLm {
     ss_reg: Float64,
     ss_res: Float64,
     df_reg: Float64,
@@ -784,7 +784,7 @@ pub struct AnovaLm {
     r2: Float64,
 }
 
-pub fun anova_lm(fit: &LmFit): AnovaLm {
+public fun anova_lm(fit: &LmFit): AnovaLm {
     val n = fit.resid.len();
     val p = fit.coef.len();
     val ss_res = sum_sq(fit.resid.clone(), 0.0);
@@ -800,7 +800,7 @@ pub fun anova_lm(fit: &LmFit): AnovaLm {
     return AnovaLm { ss_reg: ss_reg, ss_res: ss_res, df_reg: df_reg, df_res: df_res, f: f, p: f_p(f, df_reg, df_res), r2: fit.r2 };
 }
 
-pub fun summary_lm(fit: &LmFit): String {
+public fun summary_lm(fit: &LmFit): String {
     var out = "n=" + to_string(fit.resid.len()) + " r2=" + to_string(fit.r2) + " sigma=" + to_string(fit.sigma) + "\n";
     out = out + "term coef se z p\n";
     var j = 0 as Int64;
@@ -840,7 +840,7 @@ fun cor_plain(x: Vec<Float64>, y: Vec<Float64>): Float64 {
     return sxy / sqrt(sxx * syy);
 }
 
-pub fun cooks_distance(mf: &ModelFrame, fit: &LmFit): Result<Vec<Float64>, String> {
+public fun cooks_distance(mf: &ModelFrame, fit: &LmFit): Result<Vec<Float64>, String> {
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
@@ -873,7 +873,7 @@ pub fun cooks_distance(mf: &ModelFrame, fit: &LmFit): Result<Vec<Float64>, Strin
     return Ok(out);
 }
 
-pub fun vif(mf: &ModelFrame): Result<Vec<Float64>, String> {
+public fun vif(mf: &ModelFrame): Result<Vec<Float64>, String> {
     // Constant columns (e.g. the intercept) carry no variance and would
     // singular-fail below; R drops them from VIF output, and so do we.
     val p = mf.x.cols();
@@ -921,7 +921,7 @@ pub fun vif(mf: &ModelFrame): Result<Vec<Float64>, String> {
 }
 
 
-pub fun durbin_watson(fit: &LmFit): Float64 {
+public fun durbin_watson(fit: &LmFit): Float64 {
     val n = fit.resid.len();
     if (n < (2 as Int64)) {
         return 0.0 / 0.0;
@@ -943,9 +943,9 @@ pub fun durbin_watson(fit: &LmFit): Float64 {
     return num / den;
 }
 
-pub struct BpTest { statistic: Float64, df: Float64, p: Float64 }
+public struct BpTest { statistic: Float64, df: Float64, p: Float64 }
 
-pub fun breusch_pagan(mf: &ModelFrame, fit: &LmFit): Result<BpTest, String> {
+public fun breusch_pagan(mf: &ModelFrame, fit: &LmFit): Result<BpTest, String> {
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
@@ -987,7 +987,7 @@ pub fun breusch_pagan(mf: &ModelFrame, fit: &LmFit): Result<BpTest, String> {
     return Ok(BpTest { statistic: stat, df: df, p: chisq_p(stat, df) });
 }
 
-pub fun factor_levels(col: Vec<String>): Vec<String> {
+public fun factor_levels(col: Vec<String>): Vec<String> {
     var out: Vec<String> = vec![];
     var i = 0 as Int64;
     while (i < col.len()) {
@@ -1000,7 +1000,7 @@ pub fun factor_levels(col: Vec<String>): Vec<String> {
     return out;
 }
 
-pub fun dummy_expand(col: Vec<String>, levels: Vec<String>): Vec<Vec<Float64>> {
+public fun dummy_expand(col: Vec<String>, levels: Vec<String>): Vec<Vec<Float64>> {
     var out: Vec<Vec<Float64>> = vec![];
     var li = 0 as Int64;
     while (li < levels.len()) {
@@ -1025,7 +1025,7 @@ pub fun dummy_expand(col: Vec<String>, levels: Vec<String>): Vec<Vec<Float64>> {
     return out;
 }
 
-pub fun treatment_names(base: String, levels: Vec<String>): Vec<String> {
+public fun treatment_names(base: String, levels: Vec<String>): Vec<String> {
     var out: Vec<String> = vec![];
     var i = 1 as Int64;
     while (i < levels.len()) {
@@ -1096,7 +1096,7 @@ fun cross_groups(groups: Vec<Vec<Int64>>): Vec<Vec<Int64>> {
     return out;
 }
 
-pub fun wlm(mf: &ModelFrame, w: Vec<Float64>): Result<LmFit, String> {
+public fun wlm(mf: &ModelFrame, w: Vec<Float64>): Result<LmFit, String> {
     if (w.len() != mf.y.len()) {
         return Err("weights length must match rows");
     }

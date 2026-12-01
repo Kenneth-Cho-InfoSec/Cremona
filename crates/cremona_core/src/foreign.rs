@@ -327,6 +327,7 @@ pub fn compile_rust_staticlib(
     if !archive.is_file() {
         let mut cmd = Command::new(&rustc);
         cmd.arg("--edition=2021")
+            .arg("--crate-name=cremona_inline_rust")
             .arg("--crate-type=staticlib")
             .arg("-C")
             .arg(if profile == "dev" {

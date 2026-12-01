@@ -6,7 +6,7 @@ import std::frame::frame_col;
 import std::csv::is_na;
 import std::math::sqrt;
 
-pub fun standardize(v: Vec<Float64>): Vec<Float64> {
+public fun standardize(v: Vec<Float64>): Vec<Float64> {
     var m = 0.0;
     var i = 0 as Int64;
     while (i < v.len()) {
@@ -35,7 +35,7 @@ pub fun standardize(v: Vec<Float64>): Vec<Float64> {
     return out;
 }
 
-pub fun poly_expand(x: Float64, degree: Int64): Vec<Float64> {
+public fun poly_expand(x: Float64, degree: Int64): Vec<Float64> {
     var out: Vec<Float64> = vec![];
     var p = 1.0;
     var d = 1 as Int64;
@@ -47,7 +47,7 @@ pub fun poly_expand(x: Float64, degree: Int64): Vec<Float64> {
     return out;
 }
 
-pub fun target_encode(col: Vec<String>, y: Vec<Float64>, smooth: Float64): Vec<Float64> {
+public fun target_encode(col: Vec<String>, y: Vec<Float64>, smooth: Float64): Vec<Float64> {
     var gm = 0.0;
     var i = 0 as Int64;
     while (i < y.len()) {
@@ -74,7 +74,7 @@ pub fun target_encode(col: Vec<String>, y: Vec<Float64>, smooth: Float64): Vec<F
     return out;
 }
 
-pub fun fill_mean(v: Vec<Float64>): Vec<Float64> {
+public fun fill_mean(v: Vec<Float64>): Vec<Float64> {
     var s = 0.0;
     var n = 0 as Int64;
     var i = 0 as Int64;
@@ -99,7 +99,7 @@ pub fun fill_mean(v: Vec<Float64>): Vec<Float64> {
     return out;
 }
 
-pub fun missing_indicator(col: Vec<String>): Vec<Float64> {
+public fun missing_indicator(col: Vec<String>): Vec<Float64> {
     var out: Vec<Float64> = vec![];
     var i = 0 as Int64;
     while (i < col.len()) {
@@ -114,7 +114,7 @@ pub fun missing_indicator(col: Vec<String>): Vec<Float64> {
     return out;
 }
 
-pub fun date_parts(y: Int64, m: Int64, d: Int64): Vec<Int64> {
+public fun date_parts(y: Int64, m: Int64, d: Int64): Vec<Int64> {
     // year, month, day, quarter, weekend flag unknown so 0.
     return vec![y, m, d, (m - (1 as Int64)) / (3 as Int64) + (1 as Int64)];
 }

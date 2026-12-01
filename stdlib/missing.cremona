@@ -4,7 +4,7 @@
 // plain `Float64` semantics never change silently.
 module std.missing;
 
-pub fun add_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
+public fun add_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     return match (a) {
         Missing::Present(x) -> match (b) {
             Missing::Present(y) -> Missing::Present(x + y),
@@ -14,7 +14,7 @@ pub fun add_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     };
 }
 
-pub fun sub_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
+public fun sub_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     return match (a) {
         Missing::Present(x) -> match (b) {
             Missing::Present(y) -> Missing::Present(x - y),
@@ -24,7 +24,7 @@ pub fun sub_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     };
 }
 
-pub fun mul_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
+public fun mul_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     return match (a) {
         Missing::Present(x) -> match (b) {
             Missing::Present(y) -> Missing::Present(x * y),
@@ -34,7 +34,7 @@ pub fun mul_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     };
 }
 
-pub fun div_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
+public fun div_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     return match (a) {
         Missing::Present(x) -> match (b) {
             Missing::Present(y) -> if (y == 0.0) { Missing::Missing } else { Missing::Present(x / y) },
@@ -44,7 +44,7 @@ pub fun div_m(a: Missing<Float64>, b: Missing<Float64>): Missing<Float64> {
     };
 }
 
-pub fun neg_m(a: Missing<Float64>): Missing<Float64> {
+public fun neg_m(a: Missing<Float64>): Missing<Float64> {
     return match (a) {
         Missing::Present(x) -> Missing::Present(0.0 - x),
         Missing -> Missing,

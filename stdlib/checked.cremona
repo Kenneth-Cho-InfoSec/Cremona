@@ -13,7 +13,7 @@ fun i32_min(): Int64 {
     return 0 - 2147483647 - 1;
 }
 
-pub fun add_i32(a: Int32, b: Int32): Option<Int32> {
+public fun add_i32(a: Int32, b: Int32): Option<Int32> {
     val p = (a as Int64) + (b as Int64);
     if (p > i32_max() || p < i32_min()) {
         return None;
@@ -21,7 +21,7 @@ pub fun add_i32(a: Int32, b: Int32): Option<Int32> {
     return Some(p as Int32);
 }
 
-pub fun sub_i32(a: Int32, b: Int32): Option<Int32> {
+public fun sub_i32(a: Int32, b: Int32): Option<Int32> {
     val p = (a as Int64) - (b as Int64);
     if (p > i32_max() || p < i32_min()) {
         return None;
@@ -29,7 +29,7 @@ pub fun sub_i32(a: Int32, b: Int32): Option<Int32> {
     return Some(p as Int32);
 }
 
-pub fun mul_i32(a: Int32, b: Int32): Option<Int32> {
+public fun mul_i32(a: Int32, b: Int32): Option<Int32> {
     val p = (a as Int64) * (b as Int64);
     if (p > i32_max() || p < i32_min()) {
         return None;
@@ -45,7 +45,7 @@ fun i64_min(): Int64 {
     return 0 - 9223372036854775807 - 1;
 }
 
-pub fun add_i64(a: Int64, b: Int64): Option<Int64> {
+public fun add_i64(a: Int64, b: Int64): Option<Int64> {
     if (b > 0 && a > i64_max() - b) {
         return None;
     }
@@ -55,7 +55,7 @@ pub fun add_i64(a: Int64, b: Int64): Option<Int64> {
     return Some(a + b);
 }
 
-pub fun sub_i64(a: Int64, b: Int64): Option<Int64> {
+public fun sub_i64(a: Int64, b: Int64): Option<Int64> {
     if (b > 0 && a < i64_min() + b) {
         return None;
     }
@@ -65,7 +65,7 @@ pub fun sub_i64(a: Int64, b: Int64): Option<Int64> {
     return Some(a - b);
 }
 
-pub fun mul_i64(a: Int64, b: Int64): Option<Int64> {
+public fun mul_i64(a: Int64, b: Int64): Option<Int64> {
     if (a == 0 || b == 0) {
         val zero: Int64 = 0;
         return Some(zero);

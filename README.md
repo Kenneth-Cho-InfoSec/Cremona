@@ -319,12 +319,12 @@ println(double(21))           // 42
 // math.cremona
 module math;
 
-pub fun double(n: Int32): Int32 {
+public fun double(n: Int32): Int32 {
     n * 2
 }
 ```
 
-Cross-module access requires `pub` (default-private). Imports use `::`
+Cross-module access requires `public` or `pub` (default-private; `private` is explicit). Imports use `::`
 (dotted imports are rejected); cycles and missing modules are compile errors.
 
 Errors never panic the compiler. They carry file, position, code, and help:
@@ -381,6 +381,21 @@ C11 → system `cc` → native binary. Semantics live in the front end;
 codegen is a thin lowering (an LLVM/Cranelift backend could replace it
 without touching typing or ownership).
 
+## Android native apps
+
+Cremona can build minimal native Android activities through the NDK. The
+workflow is documented in `docs/implementation/ANDROID_ECOSYSTEM.md` and
+automated by `scripts/build-android.sh`.
+
+```sh
+cremona new android myapp
+cd myapp
+../scripts/build-android.sh main.cremona
+adb install -r /tmp/opencode/android-build-main/aligned.apk
+```
+
+The generated project uses `std::android`, which exposes NDK handles and
+helpers for logging, assets, windows, input, sensors, audio, EGL, and OpenGL ES.
 ## Testing
 
 ```sh

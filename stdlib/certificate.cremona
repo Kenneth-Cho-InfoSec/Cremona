@@ -12,10 +12,10 @@ import std::bigint::bigint_sub;
 import std::bigint::bigint_mul;
 import std::bigint::bigint_cmp;
 
-pub struct RootFloorCertificate { radicand: BigInt, root: BigInt }
-pub struct DiskRootCertificate { radius: Int64, roots: Vec<Int64>, point_count: BigInt }
+public struct RootFloorCertificate { radicand: BigInt, root: BigInt }
+public struct DiskRootCertificate { radius: Int64, roots: Vec<Int64>, point_count: BigInt }
 
-pub fun verify_root_floor(certificate: &RootFloorCertificate): Bool {
+public fun verify_root_floor(certificate: &RootFloorCertificate): Bool {
     if (bigint_sign(&certificate.radicand) < 0 || bigint_sign(&certificate.root) < 0) {
         return false;
     }
@@ -39,7 +39,7 @@ fun disk_radicand(radius: Int64, x: Int64): BigInt {
 
 // Verifies the lattice-point count in the closed disk of integral radius R:
 // (2R+1) + 2 * (root_0 + 2*sum(root_x, x=1..R)).
-pub fun verify_disk_root_certificate(certificate: &DiskRootCertificate): Bool {
+public fun verify_disk_root_certificate(certificate: &DiskRootCertificate): Bool {
     if (certificate.radius < 0) {
         return false;
     }

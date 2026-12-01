@@ -212,6 +212,7 @@ fn number_uses(
         }
         fn walk_expr(&mut self, e: &Expr) {
             match &e.kind {
+                ExprKind::FnRef { .. } => {}
                 ExprKind::Var(n) => {
                     self.last_use.insert(n.clone(), self.next);
                 }
@@ -1164,6 +1165,7 @@ impl<'a> Cx<'a> {
     /// dead borrows; documented approximation).
     fn deref_region(&self, e: &Expr) -> Option<(String, Vec<String>)> {
         match &e.kind {
+            ExprKind::FnRef { .. } => None,
             ExprKind::Var(n) => {
                 let mut regions = vec![];
                 for l in &self.loans {
@@ -1239,6 +1241,7 @@ impl<'a> Cx<'a> {
     /// sound direction for loan sharing.
     fn collect_ref_vars(e: &Expr, cx: &Cx, out: &mut Vec<String>) {
         match &e.kind {
+            ExprKind::FnRef { .. } => {}
             ExprKind::Var(n) => {
                 if matches!(cx.ty_of(e.id), Ty::Reference { .. }) && !out.contains(n) {
                     out.push(n.clone());
@@ -1865,6 +1868,7 @@ impl<'a> Cx<'a> {
     fn check_expr(&mut self, e: &Expr, move_ctx: bool) {
         match &e.kind {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Str(_) => {}
+            ExprKind::FnRef { .. } => {}
             ExprKind::Var(name) => self.use_var(
                 name,
                 e.span,

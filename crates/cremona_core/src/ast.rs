@@ -150,6 +150,8 @@ pub struct InlineForeign {
 /// A struct declaration: named fields, tuple form, or unit (`struct Empty;`).
 #[derive(Debug, Clone)]
 pub struct StructDecl {
+    /// `extern struct Foo;` C ABI type.
+    pub is_extern: bool,
     pub id: NodeId,
     pub name: String,
     pub name_span: Span,
@@ -206,6 +208,7 @@ pub struct EnumVariant {
 /// Resolved nominal-type definitions shared by sema/ownership/codegen.
 #[derive(Debug, Clone)]
 pub struct StructDef {
+    pub is_extern: bool,
     pub fields: Vec<(String, Ty)>,
     pub is_tuple: bool,
 }
@@ -218,6 +221,10 @@ pub struct EnumDef {
 
 #[derive(Debug, Clone)]
 pub struct FunDecl {
+    /// `extern fun name(...): T;` declaration without a body.
+    pub is_extern: bool,
+    /// `extern fun` may accept extra C-ABI variadic arguments.
+    pub is_variadic: bool,
     pub id: NodeId,
     pub name: String,
     pub name_span: Span,
@@ -283,6 +290,14 @@ pub enum Ty {
         mutable: bool,
         inner: Box<Ty>,
     },
+    Float32,
+    UInt32,
+    UInt64,
+    CStr,
+    /// C-ABI function pointer.
+    Fn,
+    /// Opaque raw pointer for `extern fun` NDK bindings.
+    Ptr,
     /// Poison from an already-reported error (stops cascade diagnostics;
     /// never user-visible when suppression works, never reaches codegen
     /// since any error aborts compilation). Behaves like `Unit` (Copy)
@@ -292,7 +307,7 @@ pub enum Ty {
 
 impl Ty {
     pub fn is_copy(&self) -> bool {
-        !matches!(self, Ty::Str)
+        !matches!(self, Ty::Str | Ty::Error) | matches!(self, Ty::Ptr)
     }
     pub fn name(&self) -> String {
         match self {
@@ -325,6 +340,12 @@ impl Ty {
                 format!("{}<{}>", base, inner.join(", "))
             }
             // Backstop only: suppression (item 2) keeps this out of output.
+            Ty::Float32 => "Float32".to_string(),
+            Ty::UInt32 => "UInt32".to_string(),
+            Ty::UInt64 => "UInt64".to_string(),
+            Ty::CStr => "CStr".to_string(),
+            Ty::Fn => "Fn".to_string(),
+            Ty::Ptr => "Ptr".to_string(),
             Ty::Error => "<error>".to_string(),
         }
     }
@@ -575,6 +596,8 @@ pub enum ExprKind {
         name_span: Span,
         fields: Vec<(String, Span, Expr)>,
     },
+    /// `fun name` as a C-ABI function pointer value.
+    FnRef { name: String },
     /// `&expr` / `&mut expr` — borrow (place expressions only).
     AddrOf {
         expr: Box<Expr>,

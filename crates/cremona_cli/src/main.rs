@@ -114,7 +114,13 @@ fn run(args: Vec<String>) -> i32 {
                 cmd_test(&args)
             }
         }
-        "new" => cmd_new(args.get(1).map(|s| s.as_str())),
+        "new" => {
+            if args.get(1).map(|s| s.as_str()) == Some("android") {
+                cmd_new_android(args.get(2).map(|s| s.as_str()))
+            } else {
+                cmd_new(args.get(1).map(|s| s.as_str()))
+            }
+        }
         "repl" => cmd_repl(),
         "-e" => cmd_eval(args.get(1).map(|s| s.as_str())),
         _ => {
@@ -165,6 +171,7 @@ fn print_help() {
     println!("    cremona test [dir]            run the Cremona fixture test suite");
     println!("    cremona test --doc            run README fences plus examples");
     println!("    cremona new <name>            scaffold a new single-dir project");
+    println!("    cremona new android <name>    scaffold a native Android project");
     println!("    cremona run --watch <file>    re-run on file change");
     println!("    cremona fmt <file>            normalize whitespace and trailing newline");
     println!("    cremona fix <file>            auto-apply machine-applicable lints");
@@ -218,6 +225,75 @@ fn cmd_check(path: &str) -> i32 {
             1
         }
     }
+}
+
+/// Scaffold a minimal Android native-activity project.
+fn cmd_new_android(name: Option<&str>) -> i32 {
+    let name = match name {
+        Some(n) => n,
+        None => {
+            eprintln!("error: missing <name> (`cremona new android <name>`)");
+            return 2;
+        }
+    };
+    let dir = Path::new(name);
+    if dir.exists() {
+        eprintln!("error: `{}` already exists", name);
+        return 1;
+    }
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        eprintln!("error: cannot create `{}`: {}", name, e);
+        return 1;
+    }
+    let main = dir.join("main.cremona");
+    let template = "import std::android::android_log;
+
+unsafe rust {
+use std::ffi::c_void;
+
+extern \"C\" {
+    fn v_android__main_a0();
+    fn cremona_android_set_activity(ptr: i64);
+    fn cremona_android_set_assets(ptr: i64);
+}
+
+#[no_mangle]
+pub extern \"C\" fn ANativeActivity_onCreate(
+    activity: *mut c_void,
+    saved_state: *mut c_void,
+    saved_state_size: usize,
+) {
+    unsafe {
+        cremona_android_set_activity(activity as i64);
+        let asset_manager = *((activity as *const *mut c_void).add(8));
+        cremona_android_set_assets(asset_manager as i64);
+        v_android__main_a0();
+    }
+    let _ = (saved_state, saved_state_size);
+}
+}
+
+fun android_main() {
+    android_log(\"Cremona\", \"Hello from Cremona Android\");
+}
+
+fun main() {
+    android_log(\"Cremona\", \"host build entry\");
+}
+";
+    if let Err(e) = std::fs::write(&main, template) {
+        eprintln!("error: cannot write `{}`: {}", main.display(), e);
+        return 1;
+    }
+    let manifest = dir.join("AndroidManifest.xml");
+    let manifest_text = "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    package=\"com.example.cremona\" android:versionCode=\"1\" android:versionName=\"0.1\">\n    <uses-sdk android:minSdkVersion=\"21\" android:targetSdkVersion=\"34\" />\n    <application android:label=\"Cremona App\">\n        <activity android:name=\"android.app.NativeActivity\" android:label=\"Cremona App\" android:configChanges=\"orientation|keyboardHidden\">\n            <meta-data android:name=\"android.app.lib_name\" android:value=\"main\" />\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n    </application>\n</manifest>\n";
+    if let Err(e) = std::fs::write(&manifest, manifest_text) {
+        eprintln!("error: cannot write `{}`: {}", manifest.display(), e);
+        return 1;
+    }
+    println!("created {} (entry: {})", name, main.display());
+    println!("build with: scripts/build-android.sh {}", main.display());
+    0
 }
 
 /// Scaffold a minimal single-dir project (`cremona.toml`-less in 0.1.0: the

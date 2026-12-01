@@ -113,7 +113,7 @@ fun wv_sqrt_cr(x: Float64): Float64 {
     return y_prev
 }
 
-pub fun sqrt(x: Float64): Float64 {
+public fun sqrt(x: Float64): Float64 {
     if (x < 0.0) {
         return 0.0 / 0.0;
     }
@@ -144,7 +144,7 @@ fun wv_math_neg_zero(): Float64 {
     return 0.0 * (0.0 - 1.0);
 }
 
-pub fun abs(x: Float64): Float64 {
+public fun abs(x: Float64): Float64 {
     if (x < 0.0) {
         return 0.0 - x;
     }
@@ -154,7 +154,7 @@ pub fun abs(x: Float64): Float64 {
     x
 }
 
-pub fun min(a: Float64, b: Float64): Float64 {
+public fun min(a: Float64, b: Float64): Float64 {
     if (a != a) {
         return a;
     }
@@ -179,7 +179,7 @@ pub fun min(a: Float64, b: Float64): Float64 {
     a
 }
 
-pub fun max(a: Float64, b: Float64): Float64 {
+public fun max(a: Float64, b: Float64): Float64 {
     if (a != a) {
         return a;
     }
@@ -204,14 +204,14 @@ pub fun max(a: Float64, b: Float64): Float64 {
     a
 }
 
-pub fun clamp(x: Float64, lo: Float64, hi: Float64): Float64 {
+public fun clamp(x: Float64, lo: Float64, hi: Float64): Float64 {
     if (lo > hi) {
         return 0.0 / 0.0;
     }
     max(lo, min(x, hi))
 }
 
-pub fun floor(x: Float64): Float64 {
+public fun floor(x: Float64): Float64 {
     if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
@@ -228,7 +228,7 @@ pub fun floor(x: Float64): Float64 {
     f
 }
 
-pub fun ceil(x: Float64): Float64 {
+public fun ceil(x: Float64): Float64 {
     if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
@@ -248,7 +248,7 @@ pub fun ceil(x: Float64): Float64 {
     f
 }
 
-pub fun trunc(x: Float64): Float64 {
+public fun trunc(x: Float64): Float64 {
     if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
@@ -265,7 +265,7 @@ pub fun trunc(x: Float64): Float64 {
     f
 }
 
-pub fun round(x: Float64): Float64 {
+public fun round(x: Float64): Float64 {
     if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
@@ -292,7 +292,7 @@ pub fun round(x: Float64): Float64 {
     out
 }
 
-pub fun eps(x: Float64): Float64 {
+public fun eps(x: Float64): Float64 {
     if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
@@ -303,18 +303,18 @@ pub fun eps(x: Float64): Float64 {
     wv_sqrt_binade(ax) * 2.220446049250313e-16
 }
 
-pub fun sinh(x: Float64): Float64 {
+public fun sinh(x: Float64): Float64 {
     if (x == 0.0) {
         return x;
     }
     (exp(x) - exp(0.0 - x)) / 2.0
 }
 
-pub fun cosh(x: Float64): Float64 {
+public fun cosh(x: Float64): Float64 {
     (exp(x) + exp(0.0 - x)) / 2.0
 }
 
-pub fun tanh(x: Float64): Float64 {
+public fun tanh(x: Float64): Float64 {
     if (x >= 20.0) {
         return 1.0;
     }
@@ -325,7 +325,7 @@ pub fun tanh(x: Float64): Float64 {
     (e - 1.0) / (e + 1.0)
 }
 
-pub fun asinh(x: Float64): Float64 {
+public fun asinh(x: Float64): Float64 {
     if (x == 0.0) {
         return x;
     }
@@ -335,7 +335,7 @@ pub fun asinh(x: Float64): Float64 {
     log(x + sqrt(x * x + 1.0))
 }
 
-pub fun acosh(x: Float64): Float64 {
+public fun acosh(x: Float64): Float64 {
     if (x < 1.0) {
         return 0.0 / 0.0;
     }
@@ -345,7 +345,7 @@ pub fun acosh(x: Float64): Float64 {
     log(x + sqrt(x * x - 1.0))
 }
 
-pub fun atanh(x: Float64): Float64 {
+public fun atanh(x: Float64): Float64 {
     if (x == 0.0) {
         return x;
     }
@@ -358,7 +358,7 @@ pub fun atanh(x: Float64): Float64 {
     0.5 * log((1.0 + x) / (1.0 - x))
 }
 
-pub fun pow_int(x: Float64, n: Int64): Float64 {
+public fun pow_int(x: Float64, n: Int64): Float64 {
     if (n == 0) {
         return 1.0;
     }
@@ -381,7 +381,7 @@ pub fun pow_int(x: Float64, n: Int64): Float64 {
     out
 }
 
-pub fun exp(x: Float64): Float64 {
+public fun exp(x: Float64): Float64 {
     // Non-finite inputs skip range reduction (which would spin on inf).
     if (x != x) {
         return x;
@@ -423,7 +423,7 @@ pub fun exp(x: Float64): Float64 {
     sum * e2k
 }
 
-pub fun log(x: Float64): Float64 {
+public fun log(x: Float64): Float64 {
     if (x == 0.0) {
         return 0.0 - 1.0 / 0.0;
     }
@@ -462,7 +462,7 @@ pub fun log(x: Float64): Float64 {
     sum * 2.0 + (k as Float64) * 0.6931471805599453
 }
 
-pub fun pow(x: Float64, y: Float64): Float64 {
+public fun pow(x: Float64, y: Float64): Float64 {
     if (y == 0.0) {
         return 1.0;
     }

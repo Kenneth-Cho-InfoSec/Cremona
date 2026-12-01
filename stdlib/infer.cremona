@@ -23,7 +23,7 @@ fun nan_i(): Float64 {
 
 // log Gamma for x > 0: Stirling series (four Bernoulli corrections)
 // above 10, exact log recurrence below (no fitted constants).
-pub fun lgamma(x: Float64): Float64 {
+public fun lgamma(x: Float64): Float64 {
     if (x != x || x <= 0.0) {
         return nan_i();
     }
@@ -68,7 +68,7 @@ fun gamma_cf(a: Float64, x: Float64): Float64 {
     return h;
 }
 
-pub fun gamma_p(a: Float64, x: Float64): Float64 {
+public fun gamma_p(a: Float64, x: Float64): Float64 {
     if (a <= 0.0 || x != x || a != a) {
         return nan_i();
     }
@@ -91,7 +91,7 @@ pub fun gamma_p(a: Float64, x: Float64): Float64 {
     return 1.0 - front * gamma_cf(a, x);
 }
 
-pub fun gamma_q(a: Float64, x: Float64): Float64 {
+public fun gamma_q(a: Float64, x: Float64): Float64 {
     return 1.0 - gamma_p(a, x);
 }
 
@@ -140,7 +140,7 @@ fun beta_front(a: Float64, b: Float64, x: Float64): Float64 {
     return exp(a * log(x) + b * log(1.0 - x) - lgamma(a) - lgamma(b) + lgamma(a + b));
 }
 
-pub fun beta_reg(a: Float64, b: Float64, x: Float64): Float64 {
+public fun beta_reg(a: Float64, b: Float64, x: Float64): Float64 {
     if (a <= 0.0 || b <= 0.0 || x != x) {
         return nan_i();
     }
@@ -156,7 +156,7 @@ pub fun beta_reg(a: Float64, b: Float64, x: Float64): Float64 {
     return beta_front(a, b, x) * beta_cf(a, b, x) / a;
 }
 
-pub fun t_cdf(t: Float64, df: Float64): Float64 {
+public fun t_cdf(t: Float64, df: Float64): Float64 {
     if (df <= 0.0 || t != t || df != df) {
         return nan_i();
     }
@@ -171,18 +171,18 @@ pub fun t_cdf(t: Float64, df: Float64): Float64 {
     return 0.5 * ib;
 }
 
-pub fun chisq_cdf(x: Float64, k: Float64): Float64 {
+public fun chisq_cdf(x: Float64, k: Float64): Float64 {
     if (k <= 0.0 || x != x || k != k) {
         return nan_i();
     }
     return gamma_p(k / 2.0, x / 2.0);
 }
 
-pub fun chisq_p(x: Float64, k: Float64): Float64 {
+public fun chisq_p(x: Float64, k: Float64): Float64 {
     return 1.0 - chisq_cdf(x, k);
 }
 
-pub struct TTest { statistic: Float64, df: Float64, p: Float64 }
+public struct TTest { statistic: Float64, df: Float64, p: Float64 }
 
 fun t_p_of(stat: Float64, df: Float64): Float64 {
     val a = if (stat < 0.0) { 0.0 - stat } else { stat };
@@ -214,7 +214,7 @@ fun bad_t(): TTest {
     return TTest { statistic: 0.0 / 0.0, df: 0.0 / 0.0, p: 0.0 / 0.0 };
 }
 
-pub fun t_onesample(x: Vec<Float64>, mu: Float64): TTest {
+public fun t_onesample(x: Vec<Float64>, mu: Float64): TTest {
     val n = x.len();
     if (n < (2 as Int64)) {
         return bad_t();
@@ -229,7 +229,7 @@ pub fun t_onesample(x: Vec<Float64>, mu: Float64): TTest {
     return TTest { statistic: stat, df: df, p: t_p_of(stat, df) };
 }
 
-pub fun t_paired(a: Vec<Float64>, b: Vec<Float64>): TTest {
+public fun t_paired(a: Vec<Float64>, b: Vec<Float64>): TTest {
     if (a.len() != b.len()) {
         return bad_t();
     }
@@ -242,7 +242,7 @@ pub fun t_paired(a: Vec<Float64>, b: Vec<Float64>): TTest {
     return t_onesample(d, 0.0);
 }
 
-pub fun t_student(a: Vec<Float64>, b: Vec<Float64>): TTest {
+public fun t_student(a: Vec<Float64>, b: Vec<Float64>): TTest {
     val n1 = a.len();
     val n2 = b.len();
     if (n1 < (2 as Int64) || n2 < (2 as Int64)) {
@@ -261,7 +261,7 @@ pub fun t_student(a: Vec<Float64>, b: Vec<Float64>): TTest {
     return TTest { statistic: stat, df: df, p: t_p_of(stat, df) };
 }
 
-pub fun t_welch(a: Vec<Float64>, b: Vec<Float64>): TTest {
+public fun t_welch(a: Vec<Float64>, b: Vec<Float64>): TTest {
     val n1 = a.len();
     val n2 = b.len();
     if (n1 < (2 as Int64) || n2 < (2 as Int64)) {
@@ -281,9 +281,9 @@ pub fun t_welch(a: Vec<Float64>, b: Vec<Float64>): TTest {
     return TTest { statistic: stat, df: df, p: t_p_of(stat, df) };
 }
 
-pub struct ChisqTest { statistic: Float64, df: Float64, p: Float64 }
+public struct ChisqTest { statistic: Float64, df: Float64, p: Float64 }
 
-pub fun chisq_gof(obs: Vec<Int64>, exp: Vec<Float64>): ChisqTest {
+public fun chisq_gof(obs: Vec<Int64>, exp: Vec<Float64>): ChisqTest {
     if (obs.len() != exp.len() || obs.len() < (2 as Int64)) {
         return ChisqTest { statistic: 0.0 / 0.0, df: 0.0 / 0.0, p: 0.0 / 0.0 };
     }
@@ -301,9 +301,9 @@ pub fun chisq_gof(obs: Vec<Int64>, exp: Vec<Float64>): ChisqTest {
     return ChisqTest { statistic: s, df: df, p: chisq_p(s, df) };
 }
 
-pub struct CorTest { r: Float64, statistic: Float64, df: Float64, p: Float64 }
+public struct CorTest { r: Float64, statistic: Float64, df: Float64, p: Float64 }
 
-pub fun cor_test(x: Vec<Float64>, y: Vec<Float64>): CorTest {
+public fun cor_test(x: Vec<Float64>, y: Vec<Float64>): CorTest {
     if (x.len() != y.len() || x.len() < (3 as Int64)) {
         return CorTest { r: 0.0 / 0.0, statistic: 0.0 / 0.0, df: 0.0 / 0.0, p: 0.0 / 0.0 };
     }
@@ -340,7 +340,7 @@ pub fun cor_test(x: Vec<Float64>, y: Vec<Float64>): CorTest {
     return CorTest { r: r, statistic: stat, df: df, p: t_p_of(stat, df) };
 }
 
-pub struct MannWhitney { u: Float64, z: Float64, p: Float64 }
+public struct MannWhitney { u: Float64, z: Float64, p: Float64 }
 
 fun bad_mw(): MannWhitney {
     return MannWhitney { u: 0.0 / 0.0, z: 0.0 / 0.0, p: 0.0 / 0.0 };
@@ -348,7 +348,7 @@ fun bad_mw(): MannWhitney {
 
 // Rank-sum with average ranks for ties (M2 order), normal approximation
 // with tie correction and continuity correction (R wilcox.test defaults).
-pub fun mann_whitney(a: Vec<Float64>, b: Vec<Float64>): MannWhitney {
+public fun mann_whitney(a: Vec<Float64>, b: Vec<Float64>): MannWhitney {
     val n1 = a.len();
     val n2 = b.len();
     if (n1 == (0 as Int64) || n2 == (0 as Int64)) {
@@ -421,7 +421,7 @@ pub fun mann_whitney(a: Vec<Float64>, b: Vec<Float64>): MannWhitney {
     return MannWhitney { u: u, z: z, p: 2.0 * (1.0 - normal_cdf(z, 0.0, 1.0)) };
 }
 
-pub fun f_cdf(x: Float64, d1: Float64, d2: Float64): Float64 {
+public fun f_cdf(x: Float64, d1: Float64, d2: Float64): Float64 {
     if (d1 <= 0.0 || d2 <= 0.0 || x != x || d1 != d1 || d2 != d2) {
         return nan_i();
     }
@@ -431,11 +431,11 @@ pub fun f_cdf(x: Float64, d1: Float64, d2: Float64): Float64 {
     return beta_reg(d1 / 2.0, d2 / 2.0, d1 * x / (d1 * x + d2));
 }
 
-pub fun f_p(x: Float64, d1: Float64, d2: Float64): Float64 {
+public fun f_p(x: Float64, d1: Float64, d2: Float64): Float64 {
     return 1.0 - f_cdf(x, d1, d2);
 }
 
-pub struct AnovaOneWay {
+public struct AnovaOneWay {
     ss_between: Float64,
     ss_within: Float64,
     df1: Float64,
@@ -457,7 +457,7 @@ fun anova_mean(v: Vec<Float64>): Float64 {
     return s / (v.len() as Float64);
 }
 
-pub fun anova_oneway(groups: Vec<Vec<Float64>>): Option<AnovaOneWay> {
+public fun anova_oneway(groups: Vec<Vec<Float64>>): Option<AnovaOneWay> {
     var ng = 0 as Int64;
     var n = 0 as Int64;
     var g = 0 as Int64;
@@ -511,7 +511,7 @@ pub fun anova_oneway(groups: Vec<Vec<Float64>>): Option<AnovaOneWay> {
     return Some(AnovaOneWay { ss_between: ssb, ss_within: ssw, df1: df1, df2: df2, f: f, p: f_p(f, df1, df2) });
 }
 
-pub fun fisher_exact(a: Int64, b: Int64, c: Int64, d: Int64): Float64 {
+public fun fisher_exact(a: Int64, b: Int64, c: Int64, d: Int64): Float64 {
     val n1 = a + b;
     val n2 = c + d;
     val k1 = a + c;

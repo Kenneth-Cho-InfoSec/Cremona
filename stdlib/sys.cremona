@@ -6,18 +6,18 @@
 
 module std.sys;
 
-pub fun run(cmd: String): Int64 {
+public fun run(cmd: String): Int64 {
 return sys_run(cmd)
 }
 
-pub fun capture(cmd: String): String {
+public fun capture(cmd: String): String {
 return sys_capture(cmd)
 }
 
-pub fun getenv(name: String): Option<String> {
+public fun getenv(name: String): Option<String> {
 return sys_getenv(name)
 }
 
-pub fun cwd(): String {
+public fun cwd(): String {
 return sys_cwd()
 }

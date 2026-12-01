@@ -198,9 +198,9 @@ fun main() {
 "#;
     assert!(check_codes(dup).contains(&"E0102"));
 
-    // `unsafe fun` and `extern` remain rejected
+    // `unsafe fun` remains rejected; `extern fun ...;` is supported.
     assert!(check_codes("unsafe fun f() {}\nfun main() {}").contains(&"E0800"));
-    assert!(check_codes("extern fun f()\nfun main() {}").contains(&"E0800"));
+    assert!(check_codes("extern fun f();\nfun main() {}").is_empty());
 }
 
 #[test]

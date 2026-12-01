@@ -15,9 +15,9 @@ import std::rational::rational_div;
 import std::rational::rational_is_zero;
 import std::rational::rational_neg;
 
-pub struct ExactMatrix { rows: Int64, cols: Int64, data: Vec<Rational> }
+public struct ExactMatrix { rows: Int64, cols: Int64, data: Vec<Rational> }
 
-pub fun exact_matrix_new(rows: Int64, cols: Int64, data: Vec<Rational>): Option<ExactMatrix> {
+public fun exact_matrix_new(rows: Int64, cols: Int64, data: Vec<Rational>): Option<ExactMatrix> {
     if (rows < 0 || cols < 0) {
         return None;
     }
@@ -30,7 +30,7 @@ pub fun exact_matrix_new(rows: Int64, cols: Int64, data: Vec<Rational>): Option<
     return Some(ExactMatrix { rows: rows, cols: cols, data: data });
 }
 
-pub fun exact_matrix_zeros(rows: Int64, cols: Int64): Option<ExactMatrix> {
+public fun exact_matrix_zeros(rows: Int64, cols: Int64): Option<ExactMatrix> {
     if (rows < 0 || cols < 0) {
         return None;
     }
@@ -47,15 +47,15 @@ pub fun exact_matrix_zeros(rows: Int64, cols: Int64): Option<ExactMatrix> {
     return Some(ExactMatrix { rows: rows, cols: cols, data: data });
 }
 
-pub fun exact_matrix_rows(m: &ExactMatrix): Int64 {
+public fun exact_matrix_rows(m: &ExactMatrix): Int64 {
     return m.rows;
 }
 
-pub fun exact_matrix_cols(m: &ExactMatrix): Int64 {
+public fun exact_matrix_cols(m: &ExactMatrix): Int64 {
     return m.cols;
 }
 
-pub fun exact_matrix_get(m: &ExactMatrix, row: Int64, col: Int64): Option<Rational> {
+public fun exact_matrix_get(m: &ExactMatrix, row: Int64, col: Int64): Option<Rational> {
     if (row < 0 || row >= m.rows || col < 0 || col >= m.cols) {
         return None;
     }
@@ -63,7 +63,7 @@ pub fun exact_matrix_get(m: &ExactMatrix, row: Int64, col: Int64): Option<Ration
     return Some(rational_clone(&item));
 }
 
-pub fun exact_matrix_set(m: &mut ExactMatrix, row: Int64, col: Int64, value: Rational): Bool {
+public fun exact_matrix_set(m: &mut ExactMatrix, row: Int64, col: Int64, value: Rational): Bool {
     if (row < 0 || row >= m.rows || col < 0 || col >= m.cols) {
         return false;
     }
@@ -71,7 +71,7 @@ pub fun exact_matrix_set(m: &mut ExactMatrix, row: Int64, col: Int64, value: Rat
     return true;
 }
 
-pub fun exact_matrix_clone(m: &ExactMatrix): ExactMatrix {
+public fun exact_matrix_clone(m: &ExactMatrix): ExactMatrix {
     var data: Vec<Rational> = vec![];
     data.reserve(m.data.len());
     var i: Int64 = 0;
@@ -83,7 +83,7 @@ pub fun exact_matrix_clone(m: &ExactMatrix): ExactMatrix {
     return ExactMatrix { rows: m.rows, cols: m.cols, data: data };
 }
 
-pub fun exact_matrix_transpose(m: &ExactMatrix): ExactMatrix {
+public fun exact_matrix_transpose(m: &ExactMatrix): ExactMatrix {
     var out: Vec<Rational> = vec![];
     out.reserve(m.data.len());
     var row: Int64 = 0;
@@ -99,7 +99,7 @@ pub fun exact_matrix_transpose(m: &ExactMatrix): ExactMatrix {
     return ExactMatrix { rows: m.cols, cols: m.rows, data: out };
 }
 
-pub fun exact_matrix_mul(a: &ExactMatrix, b: &ExactMatrix): Option<ExactMatrix> {
+public fun exact_matrix_mul(a: &ExactMatrix, b: &ExactMatrix): Option<ExactMatrix> {
     if (a.cols != b.rows) {
         return None;
     }
@@ -147,7 +147,7 @@ fun exact_matrix_swap_rows(m: &mut ExactMatrix, a: Int64, b: Int64) {
 
 // Exact determinant by rational Gaussian elimination.
 // Returns None for a nonsquare matrix.
-pub fun exact_determinant(a: &ExactMatrix): Option<Rational> {
+public fun exact_determinant(a: &ExactMatrix): Option<Rational> {
     if (a.rows != a.cols) {
         return None;
     }
@@ -204,7 +204,7 @@ pub fun exact_determinant(a: &ExactMatrix): Option<Rational> {
 
 // Returns None for a nonsquare, dimension mismatch, or singular matrix.
 // Otherwise returns the unique exact solution of A*x=b.
-pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
+public fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
     if (a.rows != a.cols || (*b).len() != a.rows) {
         return None;
     }

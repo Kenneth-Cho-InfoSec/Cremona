@@ -775,6 +775,10 @@ impl<'a> Lexer<'a> {
         if three == Some((b'&', b'm', b'u')) {
             // handled below with lookahead for "mut"
         }
+        if three == Some((b'.', b'.', b'.')) {
+            self.push(Tok::DotDotDot, s, s + 3);
+            return s + 3;
+        }
         if three == Some((b'.', b'.', b'=')) {
             self.push(Tok::DotDotEq, s, s + 3);
             return s + 3;

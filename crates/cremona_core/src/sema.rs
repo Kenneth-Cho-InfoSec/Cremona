@@ -181,6 +181,7 @@ pub fn check_with_files(
         types: HashMap::new(),
         sigs: HashMap::new(),
         fun_names: HashMap::new(),
+        variadic_funs: std::collections::HashSet::new(),
         fun_overloads: HashMap::new(),
         locals: vec![],
         loop_stack: vec![],
@@ -208,6 +209,7 @@ pub fn check_with_files(
     cx.structs.insert(
         "ShapeError".to_string(),
         StructDef {
+            is_extern: false,
             fields: vec![
                 ("expected".to_string(), Ty::Int64),
                 ("found".to_string(), Ty::Int64),
@@ -256,6 +258,9 @@ pub fn check_with_files(
                 .push(f.id);
         } else {
             cx.fun_names.insert((q.clone(), arity), f.id);
+        }
+        if f.is_variadic {
+            cx.variadic_funs.insert(f.id);
         }
         cx.sigs.insert(
             f.id,
@@ -344,6 +349,7 @@ struct Cx {
     types: HashMap<NodeId, Ty>,
     sigs: HashMap<NodeId, (Vec<Ty>, Ty)>,
     fun_names: HashMap<(String, usize), NodeId>,
+    variadic_funs: std::collections::HashSet<NodeId>,
     /// Static overload sets: every FunDecl id sharing (qualified name,
     /// arity), in declaration order. Single-candidate names resolve exactly
     /// as before; multi-candidate names score arg types at the call.
@@ -414,6 +420,7 @@ struct CallArgs<'a> {
     rt: Ty,
     pdims: Vec<Dim>,
     ret_dim: Dim,
+    is_variadic: bool,
 }
 
 /// Whether a statement tree contains a `return` at any depth. Cremona has no
@@ -508,7 +515,7 @@ fn expr_tree_has_return(e: &Expr) -> bool {
         | ExprKind::Float(_)
         | ExprKind::Bool(_)
         | ExprKind::Str(_)
-        | ExprKind::Var(_) => false,
+        | ExprKind::FnRef { .. } | ExprKind::Var(_) => false,
         ExprKind::Call { args, .. } | ExprKind::Variant { args, .. } => {
             args.iter().any(expr_tree_has_return)
         }
@@ -871,7 +878,7 @@ impl Cx {
     /// names with different arities coexist.
     fn resolve_fun(&self, name: &str, arity: usize) -> Option<NodeId> {
         let own = crate::resolver::qname(&self.cur_module, name);
-        if let Some(id) = self.fun_names.get(&(own, arity)) {
+        if let Some(id) = self.fun_names.get(&(own.clone(), arity)) {
             return Some(*id);
         }
         if let Some((tm, tn)) = self
@@ -879,7 +886,20 @@ impl Cx {
             .get(&(self.cur_module.clone(), name.to_string()))
         {
             let tq = crate::resolver::qname(tm, tn);
-            return self.fun_names.get(&(tq, arity)).copied();
+            if let Some(id) = self.fun_names.get(&(tq.clone(), arity)).copied() {
+                return Some(id);
+            }
+            for (key, id) in &self.fun_names {
+                if key.0 == tq && key.1 <= arity && self.variadic_funs.contains(id) {
+                    return Some(*id);
+                }
+            }
+            return None;
+        }
+        for (key, id) in &self.fun_names {
+            if key.0 == own && key.1 <= arity && self.variadic_funs.contains(id) {
+                return Some(*id);
+            }
         }
         None
     }
@@ -900,15 +920,23 @@ impl Cx {
             if let Some(ids) = self.fun_overloads.get(&(tq.clone(), arity)) {
                 return ids.clone();
             }
-            if let Some(id) = self.fun_names.get(&(tq, arity)) {
+            if let Some(id) = self.fun_names.get(&(tq.clone(), arity)) {
                 return vec![*id];
             }
             return vec![];
         }
-        self.fun_names
-            .get(&(own, arity))
-            .map(|id| vec![*id])
-            .unwrap_or_default()
+        if let Some(id) = self.fun_names.get(&(own.clone(), arity)) {
+            return vec![*id];
+        }
+        // Variadic extern functions match any call with at least fixed params.
+        let mut out = vec![];
+        for (key, id) in &self.fun_names {
+            if key.0 == own && key.1 <= arity && self.variadic_funs.contains(id) {
+                out.push(*id);
+            }
+        }
+        out.sort();
+        out
     }
 
     /// Any-arity existence (builtin/ctor shadowing checks).
@@ -1100,10 +1128,12 @@ impl Cx {
             }
             let def = match &d.kind {
                 StructKind::Named(fs) => StructDef {
+                    is_extern: d.is_extern,
                     fields: fs.iter().map(|f| (f.name.clone(), f.ty.clone())).collect(),
                     is_tuple: false,
                 },
                 StructKind::Tuple(ts) => StructDef {
+                    is_extern: d.is_extern,
                     fields: ts
                         .iter()
                         .enumerate()
@@ -1112,6 +1142,7 @@ impl Cx {
                     is_tuple: true,
                 },
                 StructKind::Unit => StructDef {
+                    is_extern: d.is_extern,
                     fields: vec![],
                     is_tuple: false,
                 },
@@ -1257,9 +1288,15 @@ impl Cx {
             Ty::Int32 => "i32".to_string(),
             Ty::Int64 => "i64".to_string(),
             Ty::Float64 => "f64".to_string(),
+            Ty::Float32 => "f32".to_string(),
+            Ty::UInt32 => "u32".to_string(),
+            Ty::UInt64 => "u64".to_string(),
+            Ty::Fn => "fn".to_string(),
+            Ty::CStr => "cstr".to_string(),
             Ty::Bool => "bool".to_string(),
             Ty::Str => "str".to_string(),
             Ty::Unit => "unit".to_string(),
+            Ty::Ptr => "ptr".to_string(),
             Ty::Named(n) => format!("unresolved:{}", n),
             Ty::Struct(n) | Ty::Enum(n) => n.clone(),
             // No nested references in 0.1.0; total fallback.
@@ -1348,6 +1385,12 @@ impl Cx {
                 }
             }
             Ty::Named(n) => match n.as_str() {
+                "Float32" => Ty::Float32,
+                "UInt32" => Ty::UInt32,
+                "UInt64" => Ty::UInt64,
+                "CStr" => Ty::CStr,
+                "Fn" => Ty::Fn,
+                "Ptr" => Ty::Ptr,
                 // Bare `Mat`/`Rng` annotations (parser only makes Generics
                 // with `<...>`; these arity-0 builtins never take args).
                 "Mat" | "Rng" | "Factor" | "StringIndex" => {
@@ -1653,7 +1696,7 @@ impl Cx {
             | ExprKind::Float(_)
             | ExprKind::Bool(_)
             | ExprKind::Str(_)
-            | ExprKind::Var(_) => false,
+            | ExprKind::FnRef { .. } | ExprKind::Var(_) => false,
             ExprKind::Call { args, .. } => {
                 args.iter().any(|a| self.contains_local_borrow(a, params))
             }
@@ -1844,6 +1887,13 @@ impl Cx {
 
     fn check_fun(&mut self, f: &FunDecl) {
         self.set_mod(&f.module.clone());
+        if f.is_extern {
+            self.fn_ret = f.ret.clone();
+            self.fn_params = f.params.iter().map(|p| p.name.clone()).collect();
+            self.fn_ret_dim = Dim::dimensionless();
+            self.dims.insert(f.id, Dim::dimensionless());
+            return;
+        }
         // main signature validation
         if f.name == "main" {
             if !f.params.is_empty() {
@@ -2615,6 +2665,14 @@ impl Cx {
             ExprKind::Float(_) => Ty::Float64,
             ExprKind::Bool(_) => Ty::Bool,
             ExprKind::Str(_) => Ty::Str,
+            ExprKind::FnRef { name } => {
+                if self.fun_name_exists(name) {
+                    Ty::Fn
+                } else {
+                    self.err("E0401", e.span, format!("unknown function `{}`", name), None);
+                    Ty::Error
+                }
+            }
             ExprKind::Var(name) => {
                 match self.lookup(name) {
                     Some(l) => {
@@ -3840,15 +3898,16 @@ impl Cx {
                 if ty_has_error(&st) {
                     return Ty::Error;
                 }
-                if !can_cast(&st, target) {
+                let target_resolved = self.resolve_ty(target, e.span);
+                if !can_cast(&st, &target_resolved) {
                     self.err(
                         "E0201",
                         e.span,
-                        format!("cannot cast {} to {}", st.name(), target.name()),
-                        Some("supported: int<->int, int<->Float64 (float->int saturates)".into()),
+                        format!("cannot cast {} to {}", st.name(), target_resolved.name()),
+                        Some("supported: int<->int, int<->Float64, int<->Ptr".into()),
                     );
                 }
-                if st == *target {
+                if st == target_resolved {
                     // Span covers exactly the ` as T` suffix so `fix`
                     // deletes it verbatim (render points at the needless part).
                     self.warn(
@@ -3860,7 +3919,7 @@ impl Cx {
                 // Casts change representation, never dimension.
                 let d = self.dim_of(expr.id);
                 self.set_dim(e.id, d);
-                target.clone()
+                target_resolved
             }
             ExprKind::AsUnit { expr, unit } => {
                 // `x as @unit`: numeric only; dimensionless operands adopt
@@ -7463,6 +7522,17 @@ impl Cx {
             self.check_expr(&args[0]);
             return Ty::Str;
         }
+        if name == "cstring" {
+            if args.len() != 1 {
+                self.err("E0201", span, "`cstring` takes exactly 1 argument", None);
+                return Ty::CStr;
+            }
+            let t = self.check_expr(&args[0]);
+            if !matches!(t, Ty::Str | Ty::CStr) && !ty_has_error(&t) {
+                self.err("E0201", span, format!("`cstring` needs String, found {}", t.name()), None);
+            }
+            return Ty::CStr;
+        }
         if name == "to_string" {
             if args.len() != 1 {
                 self.err(
@@ -8177,6 +8247,7 @@ impl Cx {
                 .get(&fid)
                 .cloned()
                 .unwrap_or_else(Dim::dimensionless),
+            is_variadic: self.variadic_funs.contains(&fid),
         };
         self.check_call_resolved(&call)
     }
@@ -8187,7 +8258,12 @@ impl Cx {
     fn check_call_resolved(&mut self, call: &CallArgs) -> Ty {
         let args = call.args;
         let pt = &call.pt;
-        if args.len() != pt.len() {
+        let arity_ok = if call.is_variadic {
+            args.len() >= pt.len()
+        } else {
+            args.len() == pt.len()
+        };
+        if !arity_ok {
             self.err(
                 "E0201",
                 call.span,
@@ -8261,6 +8337,11 @@ impl Cx {
                 );
             }
         }
+        if call.is_variadic {
+            for a in args.iter().skip(pt.len()) {
+                self.check_expr(a);
+            }
+        }
         self.set_dim(call.id, call.ret_dim.clone());
         call.rt.clone()
     }
@@ -8330,6 +8411,7 @@ impl Cx {
                 .get(&winner)
                 .cloned()
                 .unwrap_or_else(Dim::dimensionless),
+            is_variadic: self.variadic_funs.contains(&winner),
         };
         self.check_call_resolved(&call)
     }
@@ -8748,5 +8830,23 @@ fn can_cast(from: &Ty, to: &Ty) -> bool {
             | (Int64, Float64)
             | (Float64, Int32)
             | (Float64, Int64)
+            | (Int32, Float32)
+            | (Int64, Float32)
+            | (Int32, UInt32)
+            | (Int64, UInt32)
+            | (Int32, UInt64)
+            | (Int64, UInt64)
+            | (UInt32, Int32)
+            | (UInt32, Int64)
+            | (UInt64, Int32)
+            | (UInt64, Int64)
+            | (Float64, Float32)
+            | (Float32, Float64)
+            | (Float32, Int32)
+            | (Float32, Int64)
+            | (Int32, Ptr)
+            | (Int64, Ptr)
+            | (Ptr, Int32)
+            | (Ptr, Int64)
     )
 }

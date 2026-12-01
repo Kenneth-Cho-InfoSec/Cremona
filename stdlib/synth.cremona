@@ -4,7 +4,7 @@ module std.synth;
 import std::frame::DynamicFrame;
 import std::schema::parse_float_col;
 
-pub fun synth_frame(names: Vec<String>, kinds: Vec<String>, n: Int64, seed: Int64): DynamicFrame {
+public fun synth_frame(names: Vec<String>, kinds: Vec<String>, n: Int64, seed: Int64): DynamicFrame {
     var rng = rng_seeded(seed);
     var cols: Vec<Vec<String>> = vec![];
     var c = 0 as Int64;

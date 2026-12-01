@@ -1,0 +1,41 @@
+import std::android::android_log;
+import std::android::android_activity;
+import std::android::android_window;
+import std::android::android_assets;
+
+// Minimal native-activity entry point. The actual Android glue lives in the
+// inline Rust block so it can use the NDK ABI directly.
+unsafe rust {
+use std::ffi::c_void;
+
+extern "C" {
+    fn cremona_android_attach(activity: i64);
+}
+
+#[no_mangle]
+public extern "C" fn ANativeActivity_onCreate(
+    activity: *mut c_void,
+    saved_state: *mut c_void,
+    saved_state_size: usize,
+) {
+    unsafe { cremona_android_attach(activity as i64); }
+    let _ = (saved_state, saved_state_size);
+}
+}
+
+fun android_main(activity: Int64, assets: Int64, window: Int64, input: Int64) {
+    android_log("Cremona", "Hello from Cremona android_main");
+    android_set_activity(activity);
+    android_set_assets(assets);
+    android_set_window(window);
+    android_set_input_queue(input);
+    val a = android_activity();
+    val w = android_window();
+    val m = android_assets();
+    val ignored = a + w + m;
+    android_log("Cremona", "handles ready");
+}
+
+fun main() {
+    android_log("Cremona", "host build entry");
+}

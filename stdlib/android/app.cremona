@@ -1,0 +1,94 @@
+// std::android::app: high-level native-activity app framework.
+//
+// This module wraps the raw `std::android` NDK handles in a small app-facing
+// API. Use `attach` from an `ANativeActivity_onCreate` Rust shim; Cremona
+// `android_main` can then call these functions.
+
+module std.android.app;
+
+import std::android::android_attach;
+import std::android::android_activity;
+import std::android::android_window;
+import std::android::android_assets;
+import std::android::android_input_queue;
+import std::android::android_log;
+import std::android::input_wait_event;
+import std::android::input_pre_dispatch;
+import std::android::input_finish;
+import std::android::current_input_event;
+import std::android::input_type;
+import std::android::key_code;
+import std::android::motion_x;
+import std::android::motion_y;
+import std::android::motion_pointer_count;
+
+public fun attach(activity: Int64) {
+    android_attach(activity);
+}
+
+public fun activity(): Int64 {
+    return android_activity();
+}
+
+public fun window(): Int64 {
+    return android_window();
+}
+
+public fun assets(): Int64 {
+    return android_assets();
+}
+
+public fun input_queue(): Int64 {
+    return android_input_queue();
+}
+
+public fun log(tag: String, msg: String) {
+    android_log(tag, msg);
+}
+
+public fun log(msg: String) {
+    android_log("Cremona", msg);
+}
+
+public fun poll_input(): Int64 {
+    val queue = android_input_queue();
+    if (queue == 0) {
+        return 0;
+    }
+    val kind = input_wait_event(queue);
+    return kind;
+}
+
+public fun pre_dispatch_input(): Int64 {
+    val queue = android_input_queue();
+    return input_pre_dispatch(queue);
+}
+
+public fun finish_input(handled: Int64) {
+    val queue = android_input_queue();
+    input_finish(queue, handled);
+}
+
+public fun event(): Int64 {
+    return current_input_event();
+}
+
+public fun event_type(): Int64 {
+    return input_type(current_input_event());
+}
+
+public fun event_key_code(): Int64 {
+    return key_code(current_input_event());
+}
+
+public fun event_motion_x(index: Int64): Float64 {
+    return motion_x(current_input_event(), index);
+}
+
+public fun event_motion_y(index: Int64): Float64 {
+    return motion_y(current_input_event(), index);
+}
+
+public fun event_motion_pointer_count(): Int64 {
+    return motion_pointer_count(current_input_event());
+}

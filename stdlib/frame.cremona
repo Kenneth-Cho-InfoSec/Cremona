@@ -5,9 +5,9 @@ import std::csv::is_na;
 
 // Column-major frame: every column has exactly `nrows` cells.
 // A frame with no columns still knows its row count via `nrows`.
-pub struct DynamicFrame { names: Vec<String>, cols: Vec<Vec<String>>, nrows: Int64 }
+public struct DynamicFrame { names: Vec<String>, cols: Vec<Vec<String>>, nrows: Int64 }
 
-pub fun frame_from_table(t: CsvTable): DynamicFrame {
+public fun frame_from_table(t: CsvTable): DynamicFrame {
     val ncols = t.header.len()
     var cols: Vec<Vec<String>> = vec![]
     var c = 0 as Int64
@@ -25,15 +25,15 @@ pub fun frame_from_table(t: CsvTable): DynamicFrame {
     DynamicFrame { names: t.header, cols: cols, nrows: nrows }
 }
 
-pub fun frame_nrows(f: &DynamicFrame): Int64 {
+public fun frame_nrows(f: &DynamicFrame): Int64 {
     f.nrows
 }
 
-pub fun frame_ncols(f: &DynamicFrame): Int64 {
+public fun frame_ncols(f: &DynamicFrame): Int64 {
     f.names.len()
 }
 
-pub fun frame_names(f: &DynamicFrame): Vec<String> {
+public fun frame_names(f: &DynamicFrame): Vec<String> {
     var out: Vec<String> = vec![]
     var i = 0 as Int64
     while (i < f.names.len()) {
@@ -43,7 +43,7 @@ pub fun frame_names(f: &DynamicFrame): Vec<String> {
     out
 }
 
-pub fun frame_col(f: &DynamicFrame, name: String): Option<Vec<String>> {
+public fun frame_col(f: &DynamicFrame, name: String): Option<Vec<String>> {
     var i = 0 as Int64
     while (i < f.names.len()) {
         if (f.names[i] == name) {
@@ -54,7 +54,7 @@ pub fun frame_col(f: &DynamicFrame, name: String): Option<Vec<String>> {
     return None;
 }
 
-pub fun frame_select(f: &DynamicFrame, names: Vec<String>): DynamicFrame {
+public fun frame_select(f: &DynamicFrame, names: Vec<String>): DynamicFrame {
     var onames: Vec<String> = vec![]
     var ocols: Vec<Vec<String>> = vec![]
     var i = 0 as Int64
@@ -87,7 +87,7 @@ fun kept_indices(mask: Vec<Bool>, nrows: Int64): Vec<Int64> {
     out
 }
 
-pub fun frame_filter_mask(f: &DynamicFrame, mask: Vec<Bool>): DynamicFrame {
+public fun frame_filter_mask(f: &DynamicFrame, mask: Vec<Bool>): DynamicFrame {
     val kept = kept_indices(mask, f.nrows);
     var onames: Vec<String> = vec![]
     var ocols: Vec<Vec<String>> = vec![]
@@ -108,7 +108,7 @@ pub fun frame_filter_mask(f: &DynamicFrame, mask: Vec<Bool>): DynamicFrame {
     DynamicFrame { names: onames, cols: ocols, nrows: n }
 }
 
-pub fun frame_group_count(f: &DynamicFrame, key: String): DynamicFrame {
+public fun frame_group_count(f: &DynamicFrame, key: String): DynamicFrame {
     val keyname = key.clone();
     val no_col: Vec<String> = vec![];
     val keycol = match (frame_col(f, key)) { Some(c) -> c, None -> no_col, };
@@ -143,7 +143,7 @@ pub fun frame_group_count(f: &DynamicFrame, key: String): DynamicFrame {
     DynamicFrame { names: vec![keyname, "count"], cols: vec![keys, scounts], nrows: n }
 }
 
-pub fun frame_group_sum(f: &DynamicFrame, key: String, value: String): DynamicFrame {
+public fun frame_group_sum(f: &DynamicFrame, key: String, value: String): DynamicFrame {
     val keyname = key.clone();
     val no_col: Vec<String> = vec![];
     val keycol = match (frame_col(f, key)) { Some(c) -> c, None -> no_col, };
@@ -189,7 +189,7 @@ pub fun frame_group_sum(f: &DynamicFrame, key: String, value: String): DynamicFr
     DynamicFrame { names: vec![keyname, "sum"], cols: vec![keys, ssums], nrows: n }
 }
 
-pub fun frame_group_mean(f: &DynamicFrame, key: String, value: String): DynamicFrame {
+public fun frame_group_mean(f: &DynamicFrame, key: String, value: String): DynamicFrame {
     val keyname = key.clone();
     val no_col: Vec<String> = vec![];
     val keycol = match (frame_col(f, key)) { Some(c) -> c, None -> no_col, };
@@ -247,7 +247,7 @@ pub fun frame_group_mean(f: &DynamicFrame, key: String, value: String): DynamicF
 // produce the cartesian product (documented, counted in `matched`).
 // Output columns are the left columns plus the right non-key columns.
 
-pub struct JoinAudit {
+public struct JoinAudit {
     matched: Int64,
     left_only: Int64,
     right_only: Int64,
@@ -256,7 +256,7 @@ pub struct JoinAudit {
     out_rows: Int64,
 }
 
-pub struct JoinResult { frame: DynamicFrame, audit: JoinAudit }
+public struct JoinResult { frame: DynamicFrame, audit: JoinAudit }
 
 fun col_index(names: Vec<String>, want: String): Int64 {
     var i = 0 as Int64
@@ -269,7 +269,7 @@ fun col_index(names: Vec<String>, want: String): Int64 {
     return (0 - 1) as Int64
 }
 
-pub fun join_audit_new(matched: Int64, left_only: Int64, right_only: Int64, left_rows: Int64, right_rows: Int64, out_rows: Int64): JoinAudit {
+public fun join_audit_new(matched: Int64, left_only: Int64, right_only: Int64, left_rows: Int64, right_rows: Int64, out_rows: Int64): JoinAudit {
     return JoinAudit {
         matched: matched,
         left_only: left_only,
@@ -280,7 +280,7 @@ pub fun join_audit_new(matched: Int64, left_only: Int64, right_only: Int64, left
     };
 }
 
-pub fun audit_summary(a: &JoinAudit): String {
+public fun audit_summary(a: &JoinAudit): String {
     val s1 = "matched=" + to_string(a.matched) + " left_only=" + to_string(a.left_only);
     val s2 = s1 + " right_only=" + to_string(a.right_only) + " out=" + to_string(a.out_rows);
     s2
@@ -408,11 +408,11 @@ fun join_core(left: &DynamicFrame, lkey: String, right: &DynamicFrame, rkey: Str
     });
 }
 
-pub fun frame_join_inner(left: &DynamicFrame, lkey: String, right: &DynamicFrame, rkey: String): Result<JoinResult, String> {
+public fun frame_join_inner(left: &DynamicFrame, lkey: String, right: &DynamicFrame, rkey: String): Result<JoinResult, String> {
     join_core(left, lkey, right, rkey, false)
 }
 
-pub fun frame_join_left(left: &DynamicFrame, lkey: String, right: &DynamicFrame, rkey: String): Result<JoinResult, String> {
+public fun frame_join_left(left: &DynamicFrame, lkey: String, right: &DynamicFrame, rkey: String): Result<JoinResult, String> {
     join_core(left, lkey, right, rkey, true)
 }
 
@@ -425,7 +425,7 @@ pub fun frame_join_left(left: &DynamicFrame, lkey: String, right: &DynamicFrame,
 // First-order column expressions (flat by design: Cremona has no Box, so
 // expressions nest only through intermediate `frame_mutate` columns,
 // never inside one `ColExpr`).
-pub enum ColExpr {
+public enum ColExpr {
     Col(String),
     Lit(String),
     Count,
@@ -700,7 +700,7 @@ fun eval_colexpr(f: &DynamicFrame, e: ColExpr, n: Int64): Vec<String> {
     };
 }
 
-pub fun frame_mutate(f: DynamicFrame, name: String, e: ColExpr): DynamicFrame {
+public fun frame_mutate(f: DynamicFrame, name: String, e: ColExpr): DynamicFrame {
     val n = f.nrows;
     val newcol = eval_colexpr(&f, e, n);
     var onames: Vec<String> = vec![];
@@ -727,7 +727,7 @@ pub fun frame_mutate(f: DynamicFrame, name: String, e: ColExpr): DynamicFrame {
 
 // `summarise` evaluates exactly like `mutate`, then keeps the first row
 // (aggregates broadcast, so row 0 is the scalar; empty frames stay empty).
-pub fun frame_summarise(f: DynamicFrame, name: String, e: ColExpr): DynamicFrame {
+public fun frame_summarise(f: DynamicFrame, name: String, e: ColExpr): DynamicFrame {
     val n = f.nrows;
     if (n == (0 as Int64)) {
         val ec: Vec<String> = vec![];
@@ -740,7 +740,7 @@ pub fun frame_summarise(f: DynamicFrame, name: String, e: ColExpr): DynamicFrame
 // Arrange rows by one column (M2 `order`). Numeric when every cell parses
 // as Float64, else lexicographic on raw strings (documented). Missing
 // columns return the frame unchanged; `asc` false reverses the order.
-pub fun frame_arrange(f: DynamicFrame, col: String, asc: Bool): DynamicFrame {
+public fun frame_arrange(f: DynamicFrame, col: String, asc: Bool): DynamicFrame {
     val empty: Vec<String> = vec![];
     val key = match (frame_col(&f, col)) { Some(v) -> v, None -> empty, };
     val missing = key.len() == (0 as Int64);
@@ -791,7 +791,7 @@ pub fun frame_arrange(f: DynamicFrame, col: String, asc: Bool): DynamicFrame {
 }
 
 // Wrangling batch: drop/fill NA, describe, cut, crosstab, pivot longer.
-pub fun frame_drop_na(f: DynamicFrame, col: String): DynamicFrame {
+public fun frame_drop_na(f: DynamicFrame, col: String): DynamicFrame {
     val empty: Vec<String> = vec![];
     val key = match (frame_col(&f, col)) { Some(v) -> v, None -> empty, };
     if (key.len() == (0 as Int64)) {
@@ -821,7 +821,7 @@ pub fun frame_drop_na(f: DynamicFrame, col: String): DynamicFrame {
     return DynamicFrame { names: f.names.clone(), cols: ocols, nrows: keep.len() };
 }
 
-pub fun frame_fill_na(f: DynamicFrame, col: String, fill: String): DynamicFrame {
+public fun frame_fill_na(f: DynamicFrame, col: String, fill: String): DynamicFrame {
     var ocols: Vec<Vec<String>> = vec![];
     var c = 0 as Int64;
     while (c < f.names.len()) {
@@ -842,7 +842,7 @@ pub fun frame_fill_na(f: DynamicFrame, col: String, fill: String): DynamicFrame 
     return DynamicFrame { names: f.names.clone(), cols: ocols, nrows: f.nrows };
 }
 
-pub fun frame_describe(f: &DynamicFrame, col: String): String {
+public fun frame_describe(f: &DynamicFrame, col: String): String {
     val empty: Vec<String> = vec![];
     val key = match (frame_col(f, col)) { Some(v) -> v, None -> empty, };
     var n = 0 as Int64;
@@ -870,7 +870,7 @@ pub fun frame_describe(f: &DynamicFrame, col: String): String {
     return "n=" + to_string(n) + " mean=" + to_string(mean) + " min=" + to_string(mn) + " max=" + to_string(mx);
 }
 
-pub fun frame_cut(f: DynamicFrame, src: String, name: String, breaks: Vec<Float64>): DynamicFrame {
+public fun frame_cut(f: DynamicFrame, src: String, name: String, breaks: Vec<Float64>): DynamicFrame {
     val n = f.nrows;
     val empty: Vec<String> = vec![];
     val key = match (frame_col(&f, src)) { Some(v) -> v, None -> empty, };
@@ -907,7 +907,7 @@ pub fun frame_cut(f: DynamicFrame, src: String, name: String, breaks: Vec<Float6
     return DynamicFrame { names: onames, cols: ocols, nrows: n };
 }
 
-pub fun frame_crosstab(f: &DynamicFrame, a: String, b: String): DynamicFrame {
+public fun frame_crosstab(f: &DynamicFrame, a: String, b: String): DynamicFrame {
     val empty: Vec<String> = vec![];
     val ca = match (frame_col(f, a.clone())) { Some(v) -> v, None -> empty.clone(), };
     val cb = match (frame_col(f, b.clone())) { Some(v) -> v, None -> empty, };
@@ -980,7 +980,7 @@ pub fun frame_crosstab(f: &DynamicFrame, a: String, b: String): DynamicFrame {
     return DynamicFrame { names: names, cols: cols, nrows: la.len() };
 }
 
-pub fun frame_pivot_longer(f: DynamicFrame, cols: Vec<String>, name_col: String, value_col: String): DynamicFrame {
+public fun frame_pivot_longer(f: DynamicFrame, cols: Vec<String>, name_col: String, value_col: String): DynamicFrame {
     var keep_idx: Vec<Int64> = vec![];
     var melt_idx: Vec<Int64> = vec![];
     var c = 0 as Int64;
@@ -1040,7 +1040,7 @@ pub fun frame_pivot_longer(f: DynamicFrame, cols: Vec<String>, name_col: String,
     return DynamicFrame { names: onames, cols: ocols, nrows: nr };
 }
 
-pub fun frame_qcut(f: DynamicFrame, src: String, name: String, q: Int64): DynamicFrame {
+public fun frame_qcut(f: DynamicFrame, src: String, name: String, q: Int64): DynamicFrame {
     val empty: Vec<String> = vec![];
     val key = match (frame_col(&f, src.clone())) { Some(v) -> v, None -> empty, };
     var nums: Vec<Float64> = vec![];
@@ -1064,7 +1064,7 @@ pub fun frame_qcut(f: DynamicFrame, src: String, name: String, q: Int64): Dynami
     return frame_cut(f, src.clone(), name.clone(), breaks);
 }
 
-pub fun frame_pivot_wider(f: &DynamicFrame, id: String, key: String, vcol: String): DynamicFrame {
+public fun frame_pivot_wider(f: &DynamicFrame, id: String, key: String, vcol: String): DynamicFrame {
     val empty: Vec<String> = vec![];
     val ci = match (frame_col(f, id.clone())) { Some(v) -> v, None -> empty.clone(), };
     val e2: Vec<String> = vec![];

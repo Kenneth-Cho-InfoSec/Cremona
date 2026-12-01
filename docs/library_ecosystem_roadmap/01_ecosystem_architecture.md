@@ -173,12 +173,12 @@ below is illustrative; the semantics are the requirement.
 
 ```cremona
 impl Vec<T> {
-    pub fun with_capacity(n: Int64): Vec<T>
-    pub fun reserve(v: &mut Vec<T>, n: Int64)
-    pub fun resize(v: &mut Vec<T>, n: Int64, value: T)
-    pub fun fill(v: &mut Vec<T>, value: T)
-    pub fun copy_from(dst: &mut Vec<T>, src: &Vec<T>)
-    pub fun capacity(v: &Vec<T>): Int64
+    public fun with_capacity(n: Int64): Vec<T>
+    public fun reserve(v: &mut Vec<T>, n: Int64)
+    public fun resize(v: &mut Vec<T>, n: Int64, value: T)
+    public fun fill(v: &mut Vec<T>, value: T)
+    public fun copy_from(dst: &mut Vec<T>, src: &Vec<T>)
+    public fun capacity(v: &Vec<T>): Int64
 }
 ```
 
@@ -250,7 +250,7 @@ build a generic small-vector library on top of `Vec<T>`.
 The missing operation is general mutable element access. Add methods on `Mat`:
 
 ```cremona
-pub struct ShapeError { row: Int64, col: Int64, rows: Int64, cols: Int64 }
+public struct ShapeError { row: Int64, col: Int64, rows: Int64, cols: Int64 }
 
 m.get(i: Int64, j: Int64): Option<Float64>
 m.set(i: Int64, j: Int64, value: Float64): Result<Unit, ShapeError>
@@ -268,26 +268,26 @@ until complex matrices are actually needed.
 The first expansion covers the functions that the ports already hand-write:
 
 ```cremona
-pub fun abs(x: Float64): Float64
-pub fun min(a: Float64, b: Float64): Float64
-pub fun max(a: Float64, b: Float64): Float64
-pub fun floor(x: Float64): Float64
-pub fun ceil(x: Float64): Float64
-pub fun trunc(x: Float64): Float64
-pub fun round(x: Float64): Float64
-pub fun eps(x: Float64): Float64
-pub fun sinh(x: Float64): Float64
-pub fun cosh(x: Float64): Float64
-pub fun tanh(x: Float64): Float64
-pub fun acosh(x: Float64): Float64
-pub fun asinh(x: Float64): Float64
-pub fun atanh(x: Float64): Float64
-pub fun sincos(x: Float64): (Float64, Float64)
-pub fun hypot(x: Float64, y: Float64): Float64
-pub fun ldexp(x: Float64, n: Int64): Float64
-pub fun pow_int(x: Float64, n: Int64): Float64
-pub fun clamp(x: Float64, lo: Float64, hi: Float64): Float64
-pub fun evalpoly(x: Float64, coeffs: &Vec<Float64>): Float64
+public fun abs(x: Float64): Float64
+public fun min(a: Float64, b: Float64): Float64
+public fun max(a: Float64, b: Float64): Float64
+public fun floor(x: Float64): Float64
+public fun ceil(x: Float64): Float64
+public fun trunc(x: Float64): Float64
+public fun round(x: Float64): Float64
+public fun eps(x: Float64): Float64
+public fun sinh(x: Float64): Float64
+public fun cosh(x: Float64): Float64
+public fun tanh(x: Float64): Float64
+public fun acosh(x: Float64): Float64
+public fun asinh(x: Float64): Float64
+public fun atanh(x: Float64): Float64
+public fun sincos(x: Float64): (Float64, Float64)
+public fun hypot(x: Float64, y: Float64): Float64
+public fun ldexp(x: Float64, n: Int64): Float64
+public fun pow_int(x: Float64, n: Int64): Float64
+public fun clamp(x: Float64, lo: Float64, hi: Float64): Float64
+public fun evalpoly(x: Float64, coeffs: &Vec<Float64>): Float64
 ```
 
 `sincos` returns a tuple, so it lands after ARR-02. Until tuple returns exist,
@@ -317,43 +317,43 @@ module std.numeric;
 
 import std::math::sqrt;
 
-pub fun zeros(n: Int64): Vec<Float64>
-pub fun filled(n: Int64, x: Float64): Vec<Float64>
-pub fun clone(v: &Vec<Float64>): Vec<Float64>
-pub fun copy_from(dst: &mut Vec<Float64>, src: &Vec<Float64>)
-pub fun fill(dst: &mut Vec<Float64>, x: Float64)
-pub fun scale(a: Float64, x: &Vec<Float64>): Vec<Float64>
-pub fun scale_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>)
-pub fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Float64>
-pub fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>)
-pub fun axpy3(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>,
+public fun zeros(n: Int64): Vec<Float64>
+public fun filled(n: Int64, x: Float64): Vec<Float64>
+public fun clone(v: &Vec<Float64>): Vec<Float64>
+public fun copy_from(dst: &mut Vec<Float64>, src: &Vec<Float64>)
+public fun fill(dst: &mut Vec<Float64>, x: Float64)
+public fun scale(a: Float64, x: &Vec<Float64>): Vec<Float64>
+public fun scale_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>)
+public fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Float64>
+public fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>)
+public fun axpy3(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>,
               c: Float64, z: &Vec<Float64>): Vec<Float64>
-pub fun axpy3_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>,
+public fun axpy3_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>,
                    b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>)
-pub fun axpy4(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>,
+public fun axpy4(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>,
               c: Float64, z: &Vec<Float64>, d: Float64, w: &Vec<Float64>): Vec<Float64>
-pub fun axpy4_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>,
+public fun axpy4_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>,
                    b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>,
                    d: Float64, w: &Vec<Float64>)
-pub fun dot(x: &Vec<Float64>, y: &Vec<Float64>): Float64
-pub fun add(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64>
-pub fun sub(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64>
-pub fun sum(x: &Vec<Float64>): Float64
-pub fun mean(x: &Vec<Float64>): Float64
-pub fun min_vec(x: &Vec<Float64>): Float64
-pub fun max_vec(x: &Vec<Float64>): Float64
-pub fun sum_sq(x: &Vec<Float64>, c: Float64): Float64
-pub fun sd(x: &Vec<Float64>): Float64
-pub fun norm2(x: &Vec<Float64>): Float64
-pub fun rms(x: &Vec<Float64>): Float64
-pub fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64
-pub fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>,
+public fun dot(x: &Vec<Float64>, y: &Vec<Float64>): Float64
+public fun add(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64>
+public fun sub(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64>
+public fun sum(x: &Vec<Float64>): Float64
+public fun mean(x: &Vec<Float64>): Float64
+public fun min_vec(x: &Vec<Float64>): Float64
+public fun max_vec(x: &Vec<Float64>): Float64
+public fun sum_sq(x: &Vec<Float64>, c: Float64): Float64
+public fun sd(x: &Vec<Float64>): Float64
+public fun norm2(x: &Vec<Float64>): Float64
+public fun rms(x: &Vec<Float64>): Float64
+public fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64
+public fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>,
                         alpha: Float64, rho: Float64): Vec<Float64>
-pub fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64>,
+public fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64>,
                          u0b: &Vec<Float64>, u1b: &Vec<Float64>,
                          alpha: Float64, rho: Float64): Vec<Float64>
-pub fun log_mean(x: Float64, y: Float64): Float64
-pub fun inv_log_mean(x: Float64, y: Float64): Float64
+public fun log_mean(x: Float64, y: Float64): Float64
+public fun inv_log_mean(x: Float64, y: Float64): Float64
 ```
 
 That is a large surface. Implementation is staged:
@@ -437,15 +437,15 @@ extrapolation port is attempted. The current Radau3 port needs one 2x2 solve.
 The `ode` package should export protocol primitives, not a solver:
 
 ```cremona
-pub struct OdeStatus {
+public struct OdeStatus {
     nf: Int64,
     nsolve: Int64,
     nnonliniter: Int64,
 }
 
-pub fun increment_nf(s: &mut OdeStatus, n: Int64)
-pub fun rotate_fsal(fsa: &mut Vec<Float64>, fsb: &mut Vec<Float64>)
-pub fun convergence_ratio(ndw: Float64, ndwprev: Float64): Float64
+public fun increment_nf(s: &mut OdeStatus, n: Int64)
+public fun rotate_fsal(fsa: &mut Vec<Float64>, fsb: &mut Vec<Float64>)
+public fun convergence_ratio(ndw: Float64, ndwprev: Float64): Float64
 ```
 
 The package may also re-export the `std.numeric` norm and residual adapters.
@@ -461,8 +461,8 @@ The `stochastic` package gets a narrow v1 from port 10, the only current
 weak-SDE consumer. Wider helpers wait for a second consumer:
 
 ```cremona
-pub struct Wiener { dW: Vec<Float64>, dZ: Vec<Float64>, sqdt: Float64 }
-pub fun three_point_increment(sq3dt: Float64, quantile: Float64, dW_scaled: Float64): Float64
+public struct Wiener { dW: Vec<Float64>, dZ: Vec<Float64>, sqdt: Float64 }
+public fun three_point_increment(sq3dt: Float64, quantile: Float64, dW_scaled: Float64): Float64
 ```
 
 Two-point and diagonal-noise helpers are not part of v1. Add them only from a

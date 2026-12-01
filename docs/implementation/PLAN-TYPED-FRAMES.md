@@ -49,7 +49,7 @@ not rewrite `std::sql`, `std::plot`, `std::validate`, `std::features`, or
 The first typed column model uses one `Column` enum:
 
 ```cremona
-pub enum Column {
+public enum Column {
     Int(Vec<Missing<Int64>>),
     Float(Vec<Missing<Float64>>),
     Bool(Vec<Missing<Bool>>),
@@ -167,7 +167,7 @@ import std::schema::parse_str_col;
 Public types and functions:
 
 ```cremona
-pub enum Column {
+public enum Column {
     Int(Vec<Missing<Int64>>),
     Float(Vec<Missing<Float64>>),
     Bool(Vec<Missing<Bool>>),
@@ -175,13 +175,13 @@ pub enum Column {
     Factor(Factor),
 }
 
-pub struct TypedFrame {
+public struct TypedFrame {
     names: Vec<String>,
     cols: Vec<Column>,
     nrows: Int64,
 }
 
-pub enum ColBuild {
+public enum ColBuild {
     Int(Vec<Missing<Int64>>),
     Float(Vec<Missing<Float64>>),
     Bool(Vec<Missing<Bool>>),
@@ -189,55 +189,55 @@ pub enum ColBuild {
     Factor(Vec<String>),
 }
 
-pub struct SortKey {
+public struct SortKey {
     col: String,
     asc: Bool,
 }
 
-pub fun tf_new(names: Vec<String>, cols: Vec<Column>, nrows: Int64): Result<TypedFrame, String>
-pub fun tf_clone(f: &TypedFrame): TypedFrame
-pub fun tf_names(f: &TypedFrame): Vec<String>
-pub fun tf_nrows(f: &TypedFrame): Int64
-pub fun tf_ncols(f: &TypedFrame): Int64
-pub fun tf_schema(f: &TypedFrame): Vec<String>
-pub fun tf_col_index(f: &TypedFrame, name: String): Option<Int64>
-pub fun tf_col_at(f: &TypedFrame, index: Int64): Option<Column>
-pub fun tf_col(f: &TypedFrame, name: String): Option<Column>
-pub fun tf_has_col(f: &TypedFrame, name: String): Bool
-pub fun tf_kind(f: &TypedFrame, name: String): Option<String>
-pub fun tf_kinds(f: &TypedFrame): Vec<String>
-pub fun tf_int_col(f: &TypedFrame, name: String): Option<Vec<Missing<Int64>>>
-pub fun tf_float_col(f: &TypedFrame, name: String): Option<Vec<Missing<Float64>>>
-pub fun tf_bool_col(f: &TypedFrame, name: String): Option<Vec<Missing<Bool>>>
-pub fun tf_str_col(f: &TypedFrame, name: String): Option<Vec<Missing<String>>>
-pub fun tf_factor_col(f: &TypedFrame, name: String): Option<Factor>
-pub fun tf_select(f: &TypedFrame, names: Vec<String>): Result<TypedFrame, String>
-pub fun tf_filter_mask(f: &TypedFrame, mask: Vec<Bool>): TypedFrame
-pub fun tf_take_rows(f: &TypedFrame, rows: Vec<Int64>): Result<TypedFrame, String>
-pub fun tf_drop_na(f: TypedFrame, col: String): TypedFrame
-pub fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFrame, String>
-pub fun tf_to_dynamic(f: &TypedFrame): DynamicFrame
-pub fun tf_from_dynamic(f: &DynamicFrame, schema: Vec<String>): Result<TypedFrame, String>
+public fun tf_new(names: Vec<String>, cols: Vec<Column>, nrows: Int64): Result<TypedFrame, String>
+public fun tf_clone(f: &TypedFrame): TypedFrame
+public fun tf_names(f: &TypedFrame): Vec<String>
+public fun tf_nrows(f: &TypedFrame): Int64
+public fun tf_ncols(f: &TypedFrame): Int64
+public fun tf_schema(f: &TypedFrame): Vec<String>
+public fun tf_col_index(f: &TypedFrame, name: String): Option<Int64>
+public fun tf_col_at(f: &TypedFrame, index: Int64): Option<Column>
+public fun tf_col(f: &TypedFrame, name: String): Option<Column>
+public fun tf_has_col(f: &TypedFrame, name: String): Bool
+public fun tf_kind(f: &TypedFrame, name: String): Option<String>
+public fun tf_kinds(f: &TypedFrame): Vec<String>
+public fun tf_int_col(f: &TypedFrame, name: String): Option<Vec<Missing<Int64>>>
+public fun tf_float_col(f: &TypedFrame, name: String): Option<Vec<Missing<Float64>>>
+public fun tf_bool_col(f: &TypedFrame, name: String): Option<Vec<Missing<Bool>>>
+public fun tf_str_col(f: &TypedFrame, name: String): Option<Vec<Missing<String>>>
+public fun tf_factor_col(f: &TypedFrame, name: String): Option<Factor>
+public fun tf_select(f: &TypedFrame, names: Vec<String>): Result<TypedFrame, String>
+public fun tf_filter_mask(f: &TypedFrame, mask: Vec<Bool>): TypedFrame
+public fun tf_take_rows(f: &TypedFrame, rows: Vec<Int64>): Result<TypedFrame, String>
+public fun tf_drop_na(f: TypedFrame, col: String): TypedFrame
+public fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFrame, String>
+public fun tf_to_dynamic(f: &TypedFrame): DynamicFrame
+public fun tf_from_dynamic(f: &DynamicFrame, schema: Vec<String>): Result<TypedFrame, String>
 
-pub fun col_len(c: &Column): Int64
-pub fun col_kind(c: &Column): String
-pub fun col_clone(c: &Column): Column
-pub fun col_is_missing(c: &Column, row: Int64): Bool
-pub fun col_to_string(c: &Column, row: Int64): String
-pub fun col_float(c: &Column, row: Int64): Missing<Float64>
-pub fun col_int(c: &Column, row: Int64): Missing<Int64>
-pub fun col_bool(c: &Column, row: Int64): Missing<Bool>
-pub fun col_str(c: &Column, row: Int64): Missing<String>
-pub fun col_factor(c: &Column): Option<Factor>
+public fun col_len(c: &Column): Int64
+public fun col_kind(c: &Column): String
+public fun col_clone(c: &Column): Column
+public fun col_is_missing(c: &Column, row: Int64): Bool
+public fun col_to_string(c: &Column, row: Int64): String
+public fun col_float(c: &Column, row: Int64): Missing<Float64>
+public fun col_int(c: &Column, row: Int64): Missing<Int64>
+public fun col_bool(c: &Column, row: Int64): Missing<Bool>
+public fun col_str(c: &Column, row: Int64): Missing<String>
+public fun col_factor(c: &Column): Option<Factor>
 
-pub fun col_builder(c: &Column): ColBuild
-pub fun col_build_push(b: &mut ColBuild, c: &Column, row: Int64)
-pub fun col_build_push_missing(b: &mut ColBuild)
-pub fun col_build_finish(b: ColBuild): Column
+public fun col_builder(c: &Column): ColBuild
+public fun col_build_push(b: &mut ColBuild, c: &Column, row: Int64)
+public fun col_build_push_missing(b: &mut ColBuild)
+public fun col_build_finish(b: ColBuild): Column
 
-pub fun tf_key_token(c: &Column, row: Int64): String
-pub fun tf_key_join(tokens: Vec<String>): String
-pub fun tf_row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String, String>
+public fun tf_key_token(c: &Column, row: Int64): String
+public fun tf_key_join(tokens: Vec<String>): String
+public fun tf_row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String, String>
 ```
 
 Implementation notes:
@@ -290,12 +290,12 @@ import std::schema::parse_str_col;
 Public functions:
 
 ```cremona
-pub fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String>
-pub fun read_csv_typed(path: String, schema: Vec<String>, strict: Bool): Result<TypedFrame, String>
-pub fun read_csv_typed_infer(path: String, strict: Bool): Result<TypedFrame, String>
-pub fun read_csv_typed_lenient(path: String, max_bad: Int64, schema: Vec<String>): Result<TypedFrame, String>
-pub fun read_json_typed(path: String, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String>
-pub fun read_json_typed_infer(path: String, strict_types: Bool): Result<TypedFrame, String>
+public fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String>
+public fun read_csv_typed(path: String, schema: Vec<String>, strict: Bool): Result<TypedFrame, String>
+public fun read_csv_typed_infer(path: String, strict: Bool): Result<TypedFrame, String>
+public fun read_csv_typed_lenient(path: String, max_bad: Int64, schema: Vec<String>): Result<TypedFrame, String>
+public fun read_json_typed(path: String, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String>
+public fun read_json_typed_infer(path: String, strict_types: Bool): Result<TypedFrame, String>
 ```
 
 Implementation notes:
@@ -341,18 +341,18 @@ import std::stats::var_v;
 Public functions:
 
 ```cremona
-pub fun tf_mean(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_sum(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_median(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_min(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_max(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_var(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_sd(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_quantile(f: &TypedFrame, col: String, policy: MissingPolicy, q: Float64): Option<Float64>
-pub fun tf_cor(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_cov(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64>
-pub fun tf_n_missing(f: &TypedFrame, col: String): Option<Int64>
-pub fun tf_describe(f: &TypedFrame, cols: Vec<String>): Result<TypedFrame, String>
+public fun tf_mean(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
+public fun tf_sum(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
+public fun tf_median(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
+public fun tf_min(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
+public fun tf_max(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
+public fun tf_var(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
+public fun tf_sd(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64>
+public fun tf_quantile(f: &TypedFrame, col: String, policy: MissingPolicy, q: Float64): Option<Float64>
+public fun tf_cor(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64>
+public fun tf_cov(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64>
+public fun tf_n_missing(f: &TypedFrame, col: String): Option<Int64>
+public fun tf_describe(f: &TypedFrame, cols: Vec<String>): Result<TypedFrame, String>
 ```
 
 `tf_describe` returns one row per requested column with columns
@@ -367,12 +367,12 @@ numeric. Non-numeric requests return `Err`.
 Add:
 
 ```cremona
-pub fun parse_str_col(col: Vec<String>): Vec<Missing<String>>
-pub fun parse_factor_col(col: Vec<String>): Factor
-pub fun check_int_col(col: Vec<String>): Option<String>
-pub fun check_float_col(col: Vec<String>): Option<String>
-pub fun check_bool_col(col: Vec<String>): Option<String>
-pub fun check_factor_col(col: Vec<String>): Option<String>
+public fun parse_str_col(col: Vec<String>): Vec<Missing<String>>
+public fun parse_factor_col(col: Vec<String>): Factor
+public fun check_int_col(col: Vec<String>): Option<String>
+public fun check_float_col(col: Vec<String>): Option<String>
+public fun check_bool_col(col: Vec<String>): Option<String>
+public fun check_factor_col(col: Vec<String>): Option<String>
 ```
 
 `parse_str_col` maps NA-like cells to `Missing` and present cells to
@@ -389,7 +389,7 @@ current lenient behavior and signatures.
 Add:
 
 ```cremona
-pub fun infer_schema_ex(t: &CsvTable, detect_bool: Bool): Vec<String>
+public fun infer_schema_ex(t: &CsvTable, detect_bool: Bool): Vec<String>
 ```
 
 `infer_schema` delegates to `infer_schema_ex(t, false)` so existing
@@ -517,7 +517,7 @@ import std::stats::MissingPolicy;
 Public types and functions:
 
 ```cremona
-pub enum Agg {
+public enum Agg {
     Count,
     CountNonMissing(String),
     NMissing(String),
@@ -529,44 +529,44 @@ pub enum Agg {
     Sd(String, MissingPolicy),
 }
 
-pub struct AggSpec {
+public struct AggSpec {
     name: String,
     agg: Agg,
 }
 
-pub struct GroupIndex {
+public struct GroupIndex {
     ids: Vec<Int64>,
     first_rows: Vec<Int64>,
     n_groups: Int64,
 }
 
-pub struct GroupedFrame {
+public struct GroupedFrame {
     frame: TypedFrame,
     keys: Vec<String>,
     index: GroupIndex,
 }
 
-pub fun agg_count(): Agg
-pub fun agg_count_non_missing(col: String): Agg
-pub fun agg_n_missing(col: String): Agg
-pub fun agg_sum(col: String): Agg
-pub fun agg_mean(col: String): Agg
-pub fun agg_min(col: String): Agg
-pub fun agg_max(col: String): Agg
-pub fun agg_var(col: String): Agg
-pub fun agg_sd(col: String): Agg
+public fun agg_count(): Agg
+public fun agg_count_non_missing(col: String): Agg
+public fun agg_n_missing(col: String): Agg
+public fun agg_sum(col: String): Agg
+public fun agg_mean(col: String): Agg
+public fun agg_min(col: String): Agg
+public fun agg_max(col: String): Agg
+public fun agg_var(col: String): Agg
+public fun agg_sd(col: String): Agg
 
-pub fun agg_spec(name: String, agg: Agg): AggSpec
+public fun agg_spec(name: String, agg: Agg): AggSpec
 
-pub fun tf_group_index(f: &TypedFrame, keys: Vec<String>): Result<GroupIndex, String>
-pub fun tf_group_by(f: TypedFrame, keys: Vec<String>): Result<GroupedFrame, String>
-pub fun tf_summarise(g: GroupedFrame, specs: Vec<AggSpec>): Result<TypedFrame, String>
-pub fun tf_group_count(g: GroupedFrame): Result<TypedFrame, String>
+public fun tf_group_index(f: &TypedFrame, keys: Vec<String>): Result<GroupIndex, String>
+public fun tf_group_by(f: TypedFrame, keys: Vec<String>): Result<GroupedFrame, String>
+public fun tf_summarise(g: GroupedFrame, specs: Vec<AggSpec>): Result<TypedFrame, String>
+public fun tf_group_count(g: GroupedFrame): Result<TypedFrame, String>
 
-pub fun grouped_keys(g: &GroupedFrame): Vec<String>
-pub fun grouped_n_groups(g: &GroupedFrame): Int64
-pub fun grouped_group_ids(g: &GroupedFrame): Vec<Int64>
-pub fun grouped_first_rows(g: &GroupedFrame): Vec<Int64>
+public fun grouped_keys(g: &GroupedFrame): Vec<String>
+public fun grouped_n_groups(g: &GroupedFrame): Int64
+public fun grouped_group_ids(g: &GroupedFrame): Vec<Int64>
+public fun grouped_first_rows(g: &GroupedFrame): Vec<Int64>
 ```
 
 `agg_*` constructors default to `MissingPolicy::Skip`. Callers that need
@@ -705,16 +705,16 @@ import std::typed_frame::tf_schema;
 Public types and functions:
 
 ```cremona
-pub struct TypedJoinResult {
+public struct TypedJoinResult {
     frame: TypedFrame,
     audit: JoinAudit,
 }
 
-pub fun tf_join_inner(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
-pub fun tf_join_left(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
-pub fun tf_join_right(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
-pub fun tf_join_full(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
-pub fun tf_join_audit_summary(r: &TypedJoinResult): String
+public fun tf_join_inner(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
+public fun tf_join_left(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
+public fun tf_join_right(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
+public fun tf_join_full(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String>
+public fun tf_join_audit_summary(r: &TypedJoinResult): String
 ```
 
 Internal helpers:
@@ -757,7 +757,7 @@ fun output_names(left: &TypedFrame, right: &TypedFrame, rkeys: Vec<String>): Res
 Add:
 
 ```cremona
-pub fun join_audit_new(matched: Int64, left_only: Int64, right_only: Int64, left_rows: Int64, right_rows: Int64, out_rows: Int64): JoinAudit
+public fun join_audit_new(matched: Int64, left_only: Int64, right_only: Int64, left_rows: Int64, right_rows: Int64, out_rows: Int64): JoinAudit
 ```
 
 `JoinAudit` fields stay private. `audit_summary` remains the public summary
@@ -847,7 +847,7 @@ import std::typed_frame::tf_set_column;
 Public types and functions:
 
 ```cremona
-pub enum WindowExpr {
+public enum WindowExpr {
     Lag(String, Int64),
     Lead(String, Int64),
     RowNum,
@@ -855,13 +855,13 @@ pub enum WindowExpr {
     Rank(String),
 }
 
-pub struct WindowSpec {
+public struct WindowSpec {
     partition: Vec<String>,
     order_by: Vec<SortKey>,
 }
 
-pub fun window_spec(partition: Vec<String>, order_by: Vec<SortKey>): WindowSpec
-pub fun tf_window_mutate(f: TypedFrame, name: String, spec: WindowSpec, expr: WindowExpr): Result<TypedFrame, String>
+public fun window_spec(partition: Vec<String>, order_by: Vec<SortKey>): WindowSpec
+public fun tf_window_mutate(f: TypedFrame, name: String, spec: WindowSpec, expr: WindowExpr): Result<TypedFrame, String>
 ```
 
 Internal helpers:
@@ -957,19 +957,19 @@ Module: `std.bytes`.
 Public functions:
 
 ```cremona
-pub struct Varint { value: Int64, next: Int64 }
-pub fun bytes_u8(s: &String, at: Int64): Option<Int64>
-pub fun bytes_u16_le(s: &String, at: Int64): Option<Int64>
-pub fun bytes_u32_le(s: &String, at: Int64): Option<Int64>
-pub fun bytes_i32_le(s: &String, at: Int64): Option<Int64>
-pub fun bytes_u64_le(s: &String, at: Int64): Option<Int64>
-pub fun bytes_i64_le(s: &String, at: Int64): Option<Int64>
-pub fun bytes_varint(s: &String, at: Int64): Option<Varint>
-pub fun bytes_zigzag(n: Int64): Int64
-pub fun bytes_bit(s: &String, bit: Int64): Option<Bool>
-pub fun bytes_bitpacked(s: &String, bit_offset: Int64, width: Int64): Option<Int64>
-pub fun bytes_slice(s: &String, start: Int64, end: Int64): Option<String>
-pub fun bytes_from_string(s: &String): Vec<Int64>
+public struct Varint { value: Int64, next: Int64 }
+public fun bytes_u8(s: &String, at: Int64): Option<Int64>
+public fun bytes_u16_le(s: &String, at: Int64): Option<Int64>
+public fun bytes_u32_le(s: &String, at: Int64): Option<Int64>
+public fun bytes_i32_le(s: &String, at: Int64): Option<Int64>
+public fun bytes_u64_le(s: &String, at: Int64): Option<Int64>
+public fun bytes_i64_le(s: &String, at: Int64): Option<Int64>
+public fun bytes_varint(s: &String, at: Int64): Option<Varint>
+public fun bytes_zigzag(n: Int64): Int64
+public fun bytes_bit(s: &String, bit: Int64): Option<Bool>
+public fun bytes_bitpacked(s: &String, bit_offset: Int64, width: Int64): Option<Int64>
+public fun bytes_slice(s: &String, start: Int64, end: Int64): Option<String>
+public fun bytes_from_string(s: &String): Vec<Int64>
 ```
 
 All P5A readers return `Option` and never trap. Writer helpers and
@@ -986,18 +986,18 @@ list header, struct stop, and skip. Depth cap: 32. All lengths are checked.
 Public types and functions:
 
 ```cremona
-pub struct ThriftReader { data: String, pos: Int64 }
-pub struct ThriftField { id: Int64, kind: Int64, next: Int64 }
+public struct ThriftReader { data: String, pos: Int64 }
+public struct ThriftField { id: Int64, kind: Int64, next: Int64 }
 
-pub fun thrift_reader(data: String): ThriftReader
-pub fun thrift_read_field(r: &mut ThriftReader): Option<ThriftField>
-pub fun thrift_read_bool(r: &mut ThriftReader, value: Bool): Option<Bool>
-pub fun thrift_read_i32(r: &mut ThriftReader): Option<Int64>
-pub fun thrift_read_i64(r: &mut ThriftReader): Option<Int64>
-pub fun thrift_read_double(r: &mut ThriftReader): Option<Float64>
-pub fun thrift_read_binary(r: &mut ThriftReader): Option<String>
-pub fun thrift_read_list_header(r: &mut ThriftReader): Option<ThriftList>
-pub fun thrift_skip(r: &mut ThriftReader, kind: Int64): Bool
+public fun thrift_reader(data: String): ThriftReader
+public fun thrift_read_field(r: &mut ThriftReader): Option<ThriftField>
+public fun thrift_read_bool(r: &mut ThriftReader, value: Bool): Option<Bool>
+public fun thrift_read_i32(r: &mut ThriftReader): Option<Int64>
+public fun thrift_read_i64(r: &mut ThriftReader): Option<Int64>
+public fun thrift_read_double(r: &mut ThriftReader): Option<Float64>
+public fun thrift_read_binary(r: &mut ThriftReader): Option<String>
+public fun thrift_read_list_header(r: &mut ThriftReader): Option<ThriftList>
+public fun thrift_skip(r: &mut ThriftReader, kind: Int64): Bool
 ```
 
 `ThriftList` is a small struct with element kind and count. `ThriftWriter`
@@ -1008,7 +1008,7 @@ and the `thrift_write_*` helpers are added in P5B.
 Module: `std.snappy`.
 
 ```cremona
-pub fun snappy_decompress(src: String, expected_len: Int64): Result<String, String>
+public fun snappy_decompress(src: String, expected_len: Int64): Result<String, String>
 ```
 
 Raw Snappy block format only. Support literal tags and copy tags. Reject
@@ -1027,15 +1027,15 @@ added in P5B.
 Public functions:
 
 ```cremona
-pub struct FbTable { data: String, pos: Int64 }
-pub fun fb_root(s: &String): Option<FbTable>
-pub fun fb_field(t: &FbTable, field: Int64): Option<Int64>
-pub fun fb_i64(t: &FbTable, field: Int64): Option<Int64>
-pub fun fb_i32(t: &FbTable, field: Int64): Option<Int64>
-pub fun fb_u8(t: &FbTable, field: Int64): Option<Int64>
-pub fun fb_string(t: &FbTable, field: Int64): Option<String>
-pub fun fb_vector_len(t: &FbTable, field: Int64): Option<Int64>
-pub fun fb_vector_offset(t: &FbTable, field: Int64, index: Int64): Option<Int64>
+public struct FbTable { data: String, pos: Int64 }
+public fun fb_root(s: &String): Option<FbTable>
+public fun fb_field(t: &FbTable, field: Int64): Option<Int64>
+public fun fb_i64(t: &FbTable, field: Int64): Option<Int64>
+public fun fb_i32(t: &FbTable, field: Int64): Option<Int64>
+public fun fb_u8(t: &FbTable, field: Int64): Option<Int64>
+public fun fb_string(t: &FbTable, field: Int64): Option<String>
+public fun fb_vector_len(t: &FbTable, field: Int64): Option<Int64>
+public fun fb_vector_offset(t: &FbTable, field: Int64, index: Int64): Option<Int64>
 ```
 
 Reader helpers are checked and non-recursive. Writer helpers are added in
@@ -1046,8 +1046,8 @@ P5B.
 Module: `std.parquet`.
 
 ```cremona
-pub fun read_parquet(path: String): Result<TypedFrame, String>
-pub fun read_parquet_schema(path: String): Result<Vec<String>, String>
+public fun read_parquet(path: String): Result<TypedFrame, String>
+public fun read_parquet_schema(path: String): Result<Vec<String>, String>
 ```
 
 Supported subset:
@@ -1076,8 +1076,8 @@ checked arithmetic.
 Module: `std.arrow`.
 
 ```cremona
-pub fun read_arrow(path: String): Result<TypedFrame, String>
-pub fun read_arrow_schema(path: String): Result<Vec<String>, String>
+public fun read_arrow(path: String): Result<TypedFrame, String>
+public fun read_arrow_schema(path: String): Result<Vec<String>, String>
 ```
 
 Supported subset:
@@ -1365,7 +1365,7 @@ import std::typed_join::tf_join_inner;
 Public types and functions:
 
 ```cremona
-pub enum LazySource {
+public enum LazySource {
     Csv(String, Vec<String>, Bool),
     CsvInfer(String, Bool),
     Parquet(String),
@@ -1373,13 +1373,13 @@ pub enum LazySource {
     Memory(TypedFrame),
 }
 
-pub struct FilterTerm {
+public struct FilterTerm {
     col: String,
     op: String,
     value: String,
 }
 
-pub enum PlanStep {
+public enum PlanStep {
     Select(Vec<String>),
     FilterAll(Vec<FilterTerm>),
     Summarise(Vec<String>, Vec<AggSpec>),
@@ -1388,27 +1388,27 @@ pub enum PlanStep {
     Limit(Int64),
 }
 
-pub struct LazyFrame {
+public struct LazyFrame {
     source: LazySource,
     steps: Vec<PlanStep>,
 }
 
-pub fun lazy_csv(path: String, schema: Vec<String>, strict: Bool): LazyFrame
-pub fun lazy_csv_infer(path: String, strict: Bool): LazyFrame
-pub fun lazy_parquet(path: String): LazyFrame
-pub fun lazy_arrow(path: String): LazyFrame
-pub fun lazy_from_frame(f: TypedFrame): LazyFrame
+public fun lazy_csv(path: String, schema: Vec<String>, strict: Bool): LazyFrame
+public fun lazy_csv_infer(path: String, strict: Bool): LazyFrame
+public fun lazy_parquet(path: String): LazyFrame
+public fun lazy_arrow(path: String): LazyFrame
+public fun lazy_from_frame(f: TypedFrame): LazyFrame
 
-pub fun lazy_select(f: LazyFrame, cols: Vec<String>): LazyFrame
-pub fun lazy_filter_all(f: LazyFrame, terms: Vec<FilterTerm>): LazyFrame
-pub fun lazy_summarise(f: LazyFrame, keys: Vec<String>, specs: Vec<AggSpec>): LazyFrame
-pub fun lazy_join_inner(f: LazyFrame, lkeys: Vec<String>, right: TypedFrame, rkeys: Vec<String>): LazyFrame
-pub fun lazy_arrange(f: LazyFrame, keys: Vec<SortKey>): LazyFrame
-pub fun lazy_limit(f: LazyFrame, n: Int64): LazyFrame
+public fun lazy_select(f: LazyFrame, cols: Vec<String>): LazyFrame
+public fun lazy_filter_all(f: LazyFrame, terms: Vec<FilterTerm>): LazyFrame
+public fun lazy_summarise(f: LazyFrame, keys: Vec<String>, specs: Vec<AggSpec>): LazyFrame
+public fun lazy_join_inner(f: LazyFrame, lkeys: Vec<String>, right: TypedFrame, rkeys: Vec<String>): LazyFrame
+public fun lazy_arrange(f: LazyFrame, keys: Vec<SortKey>): LazyFrame
+public fun lazy_limit(f: LazyFrame, n: Int64): LazyFrame
 
-pub fun lazy_optimize(f: LazyFrame): LazyFrame
-pub fun lazy_collect(f: LazyFrame): Result<TypedFrame, String>
-pub fun lazy_explain(f: &LazyFrame): Vec<String>
+public fun lazy_optimize(f: LazyFrame): LazyFrame
+public fun lazy_collect(f: LazyFrame): Result<TypedFrame, String>
+public fun lazy_explain(f: &LazyFrame): Vec<String>
 ```
 
 ### 7.3 Semantics

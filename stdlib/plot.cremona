@@ -12,22 +12,22 @@ import std::frame::frame_col;
 
 // Theme: colors, optional grid, and font size for one plot. Kept as a
 // value carried by the builder; `plot_theme` swaps it in.
-pub struct PlotTheme {
+public struct PlotTheme {
     accent: String,
     fg: String,
     grid: Bool,
     font_size: Int64,
 }
 
-pub fun plot_theme_default(): PlotTheme {
+public fun plot_theme_default(): PlotTheme {
     PlotTheme { accent: "#524ce9", fg: "black", grid: false, font_size: 10 as Int64 }
 }
 
-pub fun plot_theme_make(accent: String, fg: String, grid: Bool, font_size: Int64): PlotTheme {
+public fun plot_theme_make(accent: String, fg: String, grid: Bool, font_size: Int64): PlotTheme {
     PlotTheme { accent: accent, fg: fg, grid: grid, font_size: font_size }
 }
 
-pub struct PlotBuilder {
+public struct PlotBuilder {
     kind: String,
     xs: Vec<Float64>,
     ys: Vec<Float64>,
@@ -43,7 +43,7 @@ pub struct PlotBuilder {
     grid_cols: Int64,
 }
 
-pub fun plot_points(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
+public fun plot_points(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
     val labels: Vec<String> = vec![];
     val errs: Vec<Float64> = vec![];
     PlotBuilder {
@@ -63,7 +63,7 @@ pub fun plot_points(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
     }
 }
 
-pub fun plot_line(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
+public fun plot_line(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
     val labels: Vec<String> = vec![];
     val errs: Vec<Float64> = vec![];
     PlotBuilder {
@@ -83,7 +83,7 @@ pub fun plot_line(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
     }
 }
 
-pub fun plot_bar(labels: Vec<String>, vals: Vec<Float64>): PlotBuilder {
+public fun plot_bar(labels: Vec<String>, vals: Vec<Float64>): PlotBuilder {
     val xs: Vec<Float64> = vec![];
     val errs: Vec<Float64> = vec![];
     PlotBuilder {
@@ -103,7 +103,7 @@ pub fun plot_bar(labels: Vec<String>, vals: Vec<Float64>): PlotBuilder {
     }
 }
 
-pub fun plot_hist(vals: Vec<Float64>, bins: Int64): PlotBuilder {
+public fun plot_hist(vals: Vec<Float64>, bins: Int64): PlotBuilder {
     val labels: Vec<String> = vec![];
     val errs: Vec<Float64> = vec![];
     PlotBuilder {
@@ -123,7 +123,7 @@ pub fun plot_hist(vals: Vec<Float64>, bins: Int64): PlotBuilder {
     }
 }
 
-pub fun plot_box(vals: Vec<Float64>): PlotBuilder {
+public fun plot_box(vals: Vec<Float64>): PlotBuilder {
     val labels: Vec<String> = vec![];
     val errs: Vec<Float64> = vec![];
     PlotBuilder {
@@ -143,7 +143,7 @@ pub fun plot_box(vals: Vec<Float64>): PlotBuilder {
     }
 }
 
-pub fun plot_violin(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
+public fun plot_violin(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
     val labels: Vec<String> = vec![];
     val ys: Vec<Float64> = vec![];
     val errs: Vec<Float64> = vec![];
@@ -164,7 +164,7 @@ pub fun plot_violin(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
     }
 }
 
-pub fun plot_density(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
+public fun plot_density(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
     val labels: Vec<String> = vec![];
     val ys: Vec<Float64> = vec![];
     val errs: Vec<Float64> = vec![];
@@ -185,7 +185,7 @@ pub fun plot_density(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
     }
 }
 
-pub fun plot_qq(vals: Vec<Float64>): PlotBuilder {
+public fun plot_qq(vals: Vec<Float64>): PlotBuilder {
     val labels: Vec<String> = vec![];
     val ys: Vec<Float64> = vec![];
     val errs: Vec<Float64> = vec![];
@@ -208,7 +208,7 @@ pub fun plot_qq(vals: Vec<Float64>): PlotBuilder {
 
 // Heat cells are stored column-major in `xs`: cell (row i, col j) is
 // `xs[j * rows + i]`, row 0 at the bottom (the y axis points up).
-pub fun plot_heatmap(m: Mat): PlotBuilder {
+public fun plot_heatmap(m: Mat): PlotBuilder {
     val rows = m.rows()
     val cols = m.cols()
     var vals: Vec<Float64> = vec![];
@@ -242,7 +242,7 @@ pub fun plot_heatmap(m: Mat): PlotBuilder {
     }
 }
 
-pub fun plot_errorbar(xs: Vec<Float64>, ys: Vec<Float64>, errs: Vec<Float64>): PlotBuilder {
+public fun plot_errorbar(xs: Vec<Float64>, ys: Vec<Float64>, errs: Vec<Float64>): PlotBuilder {
     val labels: Vec<String> = vec![];
     PlotBuilder {
         kind: "errorbar",
@@ -261,7 +261,7 @@ pub fun plot_errorbar(xs: Vec<Float64>, ys: Vec<Float64>, errs: Vec<Float64>): P
     }
 }
 
-pub fun plot_title(p: PlotBuilder, t: String): PlotBuilder {
+public fun plot_title(p: PlotBuilder, t: String): PlotBuilder {
     PlotBuilder {
         kind: p.kind.clone(),
         xs: p.xs.clone(),
@@ -279,7 +279,7 @@ pub fun plot_title(p: PlotBuilder, t: String): PlotBuilder {
     }
 }
 
-pub fun plot_size(p: PlotBuilder, w: Int64, h: Int64): PlotBuilder {
+public fun plot_size(p: PlotBuilder, w: Int64, h: Int64): PlotBuilder {
     PlotBuilder {
         kind: p.kind.clone(),
         xs: p.xs.clone(),
@@ -297,7 +297,7 @@ pub fun plot_size(p: PlotBuilder, w: Int64, h: Int64): PlotBuilder {
     }
 }
 
-pub fun plot_theme(p: PlotBuilder, t: PlotTheme): PlotBuilder {
+public fun plot_theme(p: PlotBuilder, t: PlotTheme): PlotBuilder {
     PlotBuilder {
         kind: p.kind.clone(),
         xs: p.xs.clone(),
@@ -428,7 +428,7 @@ fun plot_quantile(s: Vec<Float64>, q: Float64): Float64 {
 
 // Silverman's rule of thumb, floored at 1.0 so degenerate samples
 // (all-equal, n = 1) still give a usable kernel.
-pub fun kde_auto_bandwidth(vals: Vec<Float64>): Float64 {
+public fun kde_auto_bandwidth(vals: Vec<Float64>): Float64 {
     val n = vals.len()
     var h = 1.0
     if (n >= (2 as Int64)) {
@@ -446,7 +446,7 @@ pub fun kde_auto_bandwidth(vals: Vec<Float64>): Float64 {
 
 // Gaussian KDE at `x`; non-positive/non-finite bandwidth falls back to
 // the Silverman rule. Empty data gives NaN.
-pub fun kde_density(vals: Vec<Float64>, bandwidth: Float64, x: Float64): Float64 {
+public fun kde_density(vals: Vec<Float64>, bandwidth: Float64, x: Float64): Float64 {
     val n = vals.len()
     if (n == (0 as Int64)) {
         return 0.0 / 0.0;
@@ -467,7 +467,7 @@ pub fun kde_density(vals: Vec<Float64>, bandwidth: Float64, x: Float64): Float64
 
 // Ascending z-scores of the data (ddof = 1). sd = 0 gives inf/NaN, so
 // `plot_qq` validates variance before drawing.
-pub fun qq_standardized(vals: Vec<Float64>): Vec<Float64> {
+public fun qq_standardized(vals: Vec<Float64>): Vec<Float64> {
     var s = vals.clone()
     s.sort()
     val m = fmean(vals.clone())
@@ -482,7 +482,7 @@ pub fun qq_standardized(vals: Vec<Float64>): Vec<Float64> {
 }
 
 // Theoretical normal quantiles at (i + 0.5) / n, i = 0..n-1 (Blom).
-pub fun qq_theoretical(n: Int64): Vec<Float64> {
+public fun qq_theoretical(n: Int64): Vec<Float64> {
     var out: Vec<Float64> = vec![]
     var i = 0 as Int64
     while (i < n) {
@@ -561,7 +561,7 @@ fun hex2(v: Int64): String {
 // White-to-accent-blue ramp on [0, 1]: t = 0 gives #ffffff, t = 1 gives
 // #2828ff; NaN and out-of-range clamp to the low end. +0.5 before the
 // integer cast is a deliberate rounding bias (documented, pinned).
-pub fun heat_color(t: Float64): String {
+public fun heat_color(t: Float64): String {
     var c = t
     if (is_nan_f(c)) {
         c = 0.0;
@@ -1136,7 +1136,7 @@ fun draw_errorbar(p: &PlotBuilder): String {
     s
 }
 
-pub fun plot_svg(p: PlotBuilder): Result<String, String> {
+public fun plot_svg(p: PlotBuilder): Result<String, String> {
     if (p.kind != "points" && p.kind != "line" && p.kind != "bar" && p.kind != "hist" && p.kind != "box" && p.kind != "violin" && p.kind != "density" && p.kind != "qq" && p.kind != "heatmap" && p.kind != "errorbar") {
         return Err("unknown plot kind");
     }
@@ -1244,7 +1244,7 @@ pub fun plot_svg(p: PlotBuilder): Result<String, String> {
     return Ok(s);
 }
 
-pub fun plot_save(p: PlotBuilder, path: String): Result<Int64, String> {
+public fun plot_save(p: PlotBuilder, path: String): Result<Int64, String> {
     val svg = plot_svg(p)?;
     return write_file(path, svg);
 }
@@ -1256,7 +1256,7 @@ pub fun plot_save(p: PlotBuilder, path: String): Result<Int64, String> {
 // Scales are per-panel (each panel autoscales its own data, documented);
 // facets stack vertically with one panel per facet value.
 
-pub struct Plot {
+public struct Plot {
     frame: DynamicFrame,
     kinds: Vec<String>,
     xcols: Vec<String>,
@@ -1268,7 +1268,7 @@ pub struct Plot {
     facet: String,
 }
 
-pub fun plot_new(f: DynamicFrame): Plot {
+public fun plot_new(f: DynamicFrame): Plot {
     val kinds: Vec<String> = vec![];
     val xcols: Vec<String> = vec![];
     val ycols: Vec<String> = vec![];
@@ -1286,29 +1286,29 @@ fun plot_push_layer(p: Plot, kind: String, x: String, y: String): Plot {
     Plot { frame: f, kinds: kinds, xcols: xcols, ycols: ycols, title: p.title.clone(), width: p.width, height: p.height, log_x: p.log_x, facet: p.facet.clone() }
 }
 
-pub fun plot_add_points(p: Plot, x: String, y: String): Plot {
+public fun plot_add_points(p: Plot, x: String, y: String): Plot {
     return plot_push_layer(p, "points", x, y);
 }
 
-pub fun plot_add_line(p: Plot, x: String, y: String): Plot {
+public fun plot_add_line(p: Plot, x: String, y: String): Plot {
     return plot_push_layer(p, "line", x, y);
 }
 
-pub fun plot_add_bar(p: Plot, labels: String, values: String): Plot {
+public fun plot_add_bar(p: Plot, labels: String, values: String): Plot {
     return plot_push_layer(p, "bar", labels, values);
 }
 
-pub fun plot_log_x(p: Plot): Plot {
+public fun plot_log_x(p: Plot): Plot {
     val f = DynamicFrame { names: p.frame.names.clone(), cols: p.frame.cols.clone(), nrows: p.frame.nrows };
     Plot { frame: f, kinds: p.kinds.clone(), xcols: p.xcols.clone(), ycols: p.ycols.clone(), title: p.title.clone(), width: p.width, height: p.height, log_x: true, facet: p.facet.clone() }
 }
 
-pub fun plot_facet(p: Plot, col: String): Plot {
+public fun plot_facet(p: Plot, col: String): Plot {
     val f = DynamicFrame { names: p.frame.names.clone(), cols: p.frame.cols.clone(), nrows: p.frame.nrows };
     Plot { frame: f, kinds: p.kinds.clone(), xcols: p.xcols.clone(), ycols: p.ycols.clone(), title: p.title.clone(), width: p.width, height: p.height, log_x: p.log_x, facet: col }
 }
 
-pub fun plot_heading(p: Plot, t: String): Plot {
+public fun plot_heading(p: Plot, t: String): Plot {
     val f = DynamicFrame { names: p.frame.names.clone(), cols: p.frame.cols.clone(), nrows: p.frame.nrows };
     Plot { frame: f, kinds: p.kinds.clone(), xcols: p.xcols.clone(), ycols: p.ycols.clone(), title: t, width: p.width, height: p.height, log_x: p.log_x, facet: p.facet.clone() }
 }
@@ -1405,7 +1405,7 @@ fun plot_layer_body(kind: String, xnums: Vec<Float64>, ystrs: Vec<String>, vals:
     return out;
 }
 
-pub fun plot_render(p: Plot): Result<String, String> {
+public fun plot_render(p: Plot): Result<String, String> {
     val kinds = p.kinds.clone();
     val xcols = p.xcols.clone();
     val ycols = p.ycols.clone();
@@ -1504,7 +1504,7 @@ pub fun plot_render(p: Plot): Result<String, String> {
     return Ok(st);
 }
 
-pub fun plot_pairs(df: &DynamicFrame, cols: Vec<String>): PlotBuilder {
+public fun plot_pairs(df: &DynamicFrame, cols: Vec<String>): PlotBuilder {
     var xs: Vec<Float64> = vec![];
     var ys: Vec<Float64> = vec![];
     val e_pp: Vec<String> = vec![];
@@ -1531,7 +1531,7 @@ pub fun plot_pairs(df: &DynamicFrame, cols: Vec<String>): PlotBuilder {
     return plot_points(xs, ys);
 }
 
-pub fun plot_ecdf(vals: Vec<Float64>): PlotBuilder {
+public fun plot_ecdf(vals: Vec<Float64>): PlotBuilder {
     var s = vals.clone();
     s.sort();
     var xs: Vec<Float64> = vec![];
@@ -1545,7 +1545,7 @@ pub fun plot_ecdf(vals: Vec<Float64>): PlotBuilder {
     return plot_line(xs, ys);
 }
 
-pub fun plot_correlogram(v: Vec<Float64>, max_lag: Int64): PlotBuilder {
+public fun plot_correlogram(v: Vec<Float64>, max_lag: Int64): PlotBuilder {
     var xs: Vec<Float64> = vec![];
     var ys: Vec<Float64> = vec![];
     var m = 0.0;

@@ -19,7 +19,7 @@ import std::typed_frame::tf_order_rows;
 import std::typed_frame::tf_require_col;
 import std::typed_frame::tf_set_column;
 
-pub enum WindowExpr {
+public enum WindowExpr {
     Lag(String, Int64),
     Lead(String, Int64),
     RowNum,
@@ -27,7 +27,7 @@ pub enum WindowExpr {
     Rank(String),
 }
 
-pub struct WindowSpec {
+public struct WindowSpec {
     partition: Vec<String>,
     order_by: Vec<SortKey>,
 }
@@ -38,7 +38,7 @@ struct WindowPlan {
     k: Int64,
 }
 
-pub fun window_spec(partition: Vec<String>, order_by: Vec<SortKey>): WindowSpec {
+public fun window_spec(partition: Vec<String>, order_by: Vec<SortKey>): WindowSpec {
     return WindowSpec { partition: partition, order_by: order_by };
 }
 
@@ -360,7 +360,7 @@ fun build_parts(f: &TypedFrame, partition: Vec<String>, order_by: Vec<SortKey>):
     return Ok(parts);
 }
 
-pub fun tf_window_mutate(f: TypedFrame, name: String, spec: WindowSpec, expr: WindowExpr): Result<TypedFrame, String> {
+public fun tf_window_mutate(f: TypedFrame, name: String, spec: WindowSpec, expr: WindowExpr): Result<TypedFrame, String> {
     val plan = window_plan(expr);
     val dummy_rows: Vec<Int64> = vec![];
     tf_order_rows(&f, dummy_rows, spec.order_by.clone())?;

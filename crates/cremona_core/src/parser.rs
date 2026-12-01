@@ -377,6 +377,9 @@ impl Parser {
         let is_pub = matches!(self.cur(), Tok::Pub);
         if is_pub {
             self.bump();
+        } else if matches!(self.cur(), Tok::Private) {
+            // `private` is explicit default visibility.
+            self.bump();
         }
         let mut is_unsafe = false;
         if matches!(self.cur(), Tok::Unsafe) {
@@ -431,11 +434,20 @@ impl Parser {
                 self.parse_enum(is_pub).map(Item::Enum)
             }
             Tok::Extern => {
-                self.err(
-                    "E0800",
-                    "`extern` declarations are not yet supported in Cremona 0.1.0",
-                );
-                None
+                if is_unsafe {
+                    // `unsafe extern fun` is accepted; extern calls are raw ABI boundaries.
+                }
+                match self.cur().clone() {
+                    // `extern struct Foo;` declares an opaque C ABI type.
+                    // Need to peek after `extern`.
+                    _ => {
+                        if self.peek_is_struct() {
+                            self.parse_extern_struct(is_pub).map(Item::Struct)
+                        } else {
+                            self.parse_extern_fun(is_pub).map(Item::Fun)
+                        }
+                    }
+                }
             }
             Tok::Trait
             | Tok::Impl
@@ -616,6 +628,70 @@ impl Parser {
         })
     }
 
+    fn parse_extern_fun(&mut self, is_pub: bool) -> Option<FunDecl> {
+        let start = self.cur_span().start;
+        self.bump(); // extern
+        if !matches!(self.cur(), Tok::Fun) {
+            self.err("E0005", "expected `fun` after `extern`");
+            return None;
+        }
+        self.bump(); // fun
+        let (name, name_span) = self.expect_ident("extern function name")?;
+        self.expect(Tok::LParen, "expected `(` after extern function name")?;
+        let mut params = vec![];
+        let mut is_variadic = false;
+        loop {
+            self.skip_nls();
+            if matches!(self.cur(), Tok::RParen) { self.bump(); break; }
+            if matches!(self.cur(), Tok::DotDotDot) {
+                self.bump();
+                self.skip_nls();
+                is_variadic = true;
+                if !matches!(self.cur(), Tok::RParen) {
+                    self.err("E0005", "expected `)` after `...` in extern function");
+                    return None;
+                }
+                self.bump();
+                break;
+            }
+            let (pn, ps) = self.expect_ident("parameter name")?;
+            self.expect(Tok::Colon, "expected `:` after parameter name")?;
+            let ty = self.parse_type()?;
+            params.push(crate::ast::Param { name: pn, span: ps, ty, unit: None });
+            match self.cur() {
+                Tok::Comma => { self.bump(); }
+                Tok::RParen => {}
+                _ => { self.err("E0005", "expected `,` or `)` in parameter list"); return None; }
+            }
+        }
+        let mut ret = crate::ast::Ty::Unit;
+        let mut ret_span = crate::source::Span::empty(self.cur_span().start);
+        if matches!(self.cur(), Tok::Colon) {
+            self.bump();
+            ret_span = self.cur_span();
+            ret = self.parse_type()?;
+        }
+        self.skip_nls();
+        let end = self.cur_span().end;
+        self.expect(Tok::Semi, "expected `;` after extern function declaration")?;
+        Some(crate::ast::FunDecl {
+            is_extern: true,
+            is_variadic: is_variadic,
+            id: self.fresh(),
+            name,
+            name_span,
+            params,
+            ret,
+            ret_span,
+            ret_unit: None,
+            body: crate::ast::Block { id: self.fresh(), stmts: vec![], tail: None, span: crate::source::Span::empty(end) },
+            span: crate::source::Span::new(start, end),
+            module: String::new(),
+            is_pub,
+            cfg: vec![],
+        })
+    }
+
     fn parse_fun(&mut self, is_pub: bool) -> Option<FunDecl> {
         let start = self.cur_span().start;
         self.bump(); // fun
@@ -675,6 +751,8 @@ impl Parser {
         let body = self.parse_block()?;
         let end = body.span.end;
         Some(FunDecl {
+            is_extern: false,
+            is_variadic: false,
             id: self.fresh(),
             name,
             name_span,
@@ -684,6 +762,31 @@ impl Parser {
             ret_unit,
             body,
             span: Span::new(start, end),
+            module: String::new(),
+            is_pub,
+            cfg: vec![],
+        })
+    }
+
+    fn parse_extern_struct(&mut self, is_pub: bool) -> Option<StructDecl> {
+        let start = self.cur_span().start;
+        self.bump(); // extern
+        if !matches!(self.cur(), Tok::Struct) {
+            self.err("E0005", "expected `struct` after `extern`");
+            return None;
+        }
+        self.bump(); // struct
+        let (name, name_span) = self.expect_ident("extern struct name")?;
+        self.skip_nls();
+        let end = self.cur_span().end;
+        self.expect(Tok::Semi, "expected `;` after extern struct")?;
+        Some(StructDecl {
+            is_extern: true,
+            id: self.fresh(),
+            name,
+            name_span,
+            kind: crate::ast::StructKind::Unit,
+            span: crate::source::Span::new(start, end),
             module: String::new(),
             is_pub,
             cfg: vec![],
@@ -712,6 +815,8 @@ impl Parser {
                         break;
                     }
                     if matches!(self.cur(), Tok::Pub) {
+                        self.bump();
+                    } else if matches!(self.cur(), Tok::Private) {
                         self.bump();
                     }
                     let (fn_, fs) = self.expect_ident("field name")?;
@@ -771,6 +876,7 @@ impl Parser {
         };
         let end = self.prev_span().end;
         Some(StructDecl {
+            is_extern: false,
             id: self.fresh(),
             name,
             name_span,
@@ -3276,10 +3382,46 @@ impl Parser {
                     self.bump();
                     templates.push(s);
                 }
-                Tok::Ident(kw) if matches!(kw.as_str(), "in" | "out" | "inout" | "lateout") => {
+                Tok::In => {
+                    let op_start = self.cur_span().start;
+                    self.bump();
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::LParen) {
+                        self.err("E0005", "expected `(` after `in`");
+                        return None;
+                    }
+                    self.bump();
+                    self.skip_nls();
+                    let reg_class = match self.cur().clone() {
+                        Tok::Ident(c) => {
+                            self.bump();
+                            c
+                        }
+                        _ => {
+                            self.err("E0005", "expected register class (e.g. `reg`)");
+                            return None;
+                        }
+                    };
+                    self.skip_nls();
+                    if !matches!(self.cur(), Tok::RParen) {
+                        self.err("E0005", "expected `)` after register class");
+                        return None;
+                    }
+                    self.bump();
+                    self.skip_nls();
+                    let expr = self.parse_expr()?;
+                    let op_end = self.prev_span().end;
+                    operands.push(AsmOperand::Reg {
+                        dir: AsmDir::In,
+                        reg_class,
+                        expr: Some(expr),
+                        place: None,
+                        span: Span::new(op_start, op_end),
+                    });
+                }
+                Tok::Ident(kw) if matches!(kw.as_str(), "out" | "inout" | "lateout") => {
                     let op_start = self.cur_span().start;
                     let dir = match kw.as_str() {
-                        "in" => AsmDir::In,
                         "out" => AsmDir::Out,
                         "inout" => AsmDir::InOut,
                         _ => AsmDir::LateOut,
@@ -3573,6 +3715,15 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
         self.skip_nls();
         let sp = self.cur_span();
         match self.cur().clone() {
+            Tok::Fun => {
+                self.bump();
+                let (name, _) = self.expect_ident("function name after `fun`")?;
+                Some(Expr {
+                    id: self.fresh(),
+                    span: sp,
+                    kind: ExprKind::FnRef { name },
+                })
+            }
             Tok::Unsafe => {
                 let u_start = self.cur_span().start;
                 self.bump();
@@ -4036,6 +4187,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
             | Tok::Struct
             | Tok::Enum
             | Tok::Pub
+            | Tok::Private
             | Tok::Extern
             | Tok::Trait
             | Tok::Impl
@@ -4250,6 +4402,12 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
     /// At bracket depth 0 newlines terminate expressions: a binary operator
     /// starting the next line begins a new statement (`*p` is dereference,
     /// not multiplication). Inside `()`/`[]` newlines are insignificant.
+    fn peek_is_struct(&self) -> bool {
+        let mut p = self.pos + 1;
+        while matches!(self.toks.get(p).map(|t| &t.kind), Some(Tok::Nl)) { p += 1; }
+        matches!(self.toks.get(p).map(|t| &t.kind), Some(Tok::Struct))
+    }
+
     fn peek_next(&self) -> Tok {
         if self.bracket_depth() == 0 {
             return self.cur().clone();
@@ -4409,7 +4567,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                         return;
                     }
                     // If next looks like start of fun (`pub`), sync too.
-                    if matches!(self.cur(), Tok::Pub) {
+                    if matches!(self.cur(), Tok::Pub | Tok::Private) {
                         return;
                     }
                     return;

@@ -254,8 +254,8 @@ The default function returns a fresh value and is easy to read. A suffix
 `_into` writes into a caller-owned destination and is the hot-loop form:
 
 ```cremona
-pub fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Float64>
-pub fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>)
+public fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Float64>
+public fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>)
 ```
 
 The allocating form must not be used in a stage loop where the destination is

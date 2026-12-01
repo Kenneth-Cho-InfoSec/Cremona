@@ -57,7 +57,7 @@ syn match  cremonaRawIdent '\<r#[A-Za-z_][A-Za-z0-9_]*'
 syn keyword cremonaKeyword fun val var return break continue
 syn keyword cremonaConditional if else unless until match when
 syn keyword cremonaRepeat for while loop in
-syn keyword cremonaStorage pub mut ref unsafe extern
+syn keyword cremonaStorage pub public private mut ref unsafe extern
 syn keyword cremonaReserved trait impl type const static dyn move defer use where self Self
 syn keyword cremonaType Int32 Int64 Float64 Bool String Unit Option Result Vec Mat Factor StringIndex ArrayD Array
 syn match  cremonaBuiltin "\<\(println\|print\|vec\)\>"

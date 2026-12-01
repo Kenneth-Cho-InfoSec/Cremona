@@ -474,7 +474,7 @@ not enough for a growing ecosystem.
 
 Add:
 
-- A generated reference of every `pub fun`, `pub struct`, and `pub enum` with
+- A generated reference of every `public fun`, `public struct`, and `public enum` with
   signatures, semantics, allocation behavior, and exact-order notes.
 - A short "numeric cookbook" with vector operations, norms, residuals, and
   matrix access.

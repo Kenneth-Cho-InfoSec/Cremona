@@ -1,12 +1,12 @@
 module shapes;
 
-pub struct Point { x: Int32, y: Int32 }
+public struct Point { x: Int32, y: Int32 }
 
-pub fun origin(): Point {
+public fun origin(): Point {
     Point { x: 3, y: 4 }
 }
 
-pub fun stag(): Int32 {
+public fun stag(): Int32 {
     tag()
 }
 

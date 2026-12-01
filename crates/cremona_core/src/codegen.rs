@@ -49,6 +49,14 @@ static void *valloc_or_abort(size_t n) {
 
 typedef struct { char *s; int64_t len; } VStr;
 
+static char *v_cstring_from_vstr(VStr v) {
+    size_t n = v.s ? (size_t)v.len : 0;
+    char *p = (char *)malloc(n + 1);
+    if (!p) { fprintf(stderr, "alloc error\n"); abort(); }
+    if (n) memcpy(p, v.s, n);
+    p[n] = '\0';
+    return p;
+}
 static VStr vstr_from_c(const char *c) {
     size_t n = strlen(c);
     char *p = (char *)malloc(n + 1);
@@ -795,7 +803,9 @@ pub fn lower_bundle(checked: &Checked) -> Result<crate::foreign::CodegenBundle, 
     // Prototypes for every function (cross-module calls + forward references;
     // C23 rejects implicit declarations). `main` is never called: no proto.
     for f in &checked.program.funs {
-        if f.name == "main" {
+        if f.name == "main" || f.is_extern {
+            // extern prototypes are emitted below in a separate pass
+            if f.is_extern { g.emit_extern_proto(f); }
             continue;
         }
         g.emit_proto(f);
@@ -1088,7 +1098,17 @@ impl<'a> Gen<'a> {
             if self.fun_set.contains(&(tm.clone(), tn.clone(), arity)) {
                 return Some((tm, tn));
             }
+            for f in &self.checked.program.funs {
+                if f.module == tm && f.name == tn && f.is_variadic && f.params.len() <= arity {
+                    return Some((tm, tn));
+                }
+            }
             return None;
+        }
+        for f in &self.checked.program.funs {
+            if f.module == self.cur_module && f.name == name && f.is_variadic && f.params.len() <= arity {
+                return Some((self.cur_module.clone(), name.to_string()));
+            }
         }
         None
     }
@@ -1097,6 +1117,11 @@ impl<'a> Gen<'a> {
     /// arity) set holds one declaration, fully mangled otherwise. Emission
     /// and call sites share this rule, so they always agree.
     fn fun_sym(&self, module: &str, name: &str, params: &[Ty]) -> String {
+        if self.checked.program.funs.iter().any(|f| {
+            f.is_extern && f.module == module && f.name == name && f.params.len() == params.len()
+        }) {
+            return name.to_string();
+        }
         let n = self
             .checked
             .program
@@ -1146,7 +1171,7 @@ impl<'a> Gen<'a> {
             .program
             .funs
             .iter()
-            .filter(|f| f.module == m && f.name == n && f.params.len() == args.len())
+            .filter(|f| f.module == m && f.name == n && (f.params.len() == args.len() || (f.is_variadic && f.params.len() <= args.len())))
             .map(|f| f.params.iter().map(|p| p.ty.clone()).collect())
             .collect();
         if cands.len() != 1 {
@@ -1249,10 +1274,19 @@ impl<'a> Gen<'a> {
             Ty::Int32 => "int32_t".to_string(),
             Ty::Int64 => "int64_t".to_string(),
             Ty::Float64 => "double".to_string(),
+            Ty::Float32 => "float".to_string(),
+            Ty::UInt32 => "uint32_t".to_string(),
+            Ty::UInt64 => "uint64_t".to_string(),
+            Ty::Fn => "void *".to_string(),
+            Ty::CStr => "char *".to_string(),
             Ty::Bool => "int".to_string(),
             Ty::Str => "VStr".to_string(),
             Ty::Unit => "void".to_string(),
-            Ty::Struct(n) | Ty::Enum(n) => ctype_name(n),
+            Ty::Ptr => "void *".to_string(),
+            Ty::Struct(n) => {
+                if self.structs.get(n).map(|d| d.is_extern).unwrap_or(false) { n.clone() } else { ctype_name(n) }
+            }
+            Ty::Enum(n) => ctype_name(n),
             Ty::Reference { inner, .. } => format!("{} *", self.cty(inner)),
             // Sema resolves every nominal type in place; reaching this means a
             // compiler bug, never user input.
@@ -1947,9 +1981,14 @@ impl<'a> Gen<'a> {
     /// One struct layout (`VName{ fields }`).
     fn emit_struct_layout(&mut self, n: &str) -> Result<(), Ice> {
         let def = self.structs.get(n).cloned().unwrap_or(StructDef {
+            is_extern: false,
             fields: vec![],
             is_tuple: false,
         });
+        if def.is_extern {
+            self.out.push_str(&format!("typedef struct {} {};\n", n, n));
+            return Ok(());
+        }
         self.out.push_str("typedef struct {\n");
         if def.fields.is_empty() {
             self.out.push_str("char _empty;\n");
@@ -4818,6 +4857,7 @@ return varrayd_{diname}_zeros(shape);\n\
 
     fn emit_struct_drop(&mut self, n: &str) -> Result<(), Ice> {
         let def = self.structs.get(n).cloned().unwrap_or(StructDef {
+            is_extern: false,
             fields: vec![],
             is_tuple: false,
         });
@@ -4841,6 +4881,7 @@ return varrayd_{diname}_zeros(shape);\n\
 
     fn emit_struct_clone(&mut self, n: &str) -> Result<(), Ice> {
         let def = self.structs.get(n).cloned().unwrap_or(StructDef {
+            is_extern: false,
             fields: vec![],
             is_tuple: false,
         });
@@ -4929,7 +4970,25 @@ return varrayd_{diname}_zeros(shape);\n\
 
     // ----- functions -----
 
+    fn emit_extern_proto(&mut self, f: &FunDecl) {
+        let ret = self.cty(&f.ret).to_string();
+        let fixed = if f.params.is_empty() {
+            String::new()
+        } else {
+            f.params.iter().map(|p| format!("{} {}", self.cty(&p.ty), mangle(&p.name))).collect::<Vec<_>>().join(", ")
+        };
+        let plist = if f.is_variadic {
+            if fixed.is_empty() { "...".to_string() } else { format!("{}, ...", fixed) }
+        } else if fixed.is_empty() {
+            "void".to_string()
+        } else {
+            fixed
+        };
+        self.out.push_str(&format!("extern {} {}({});\n", ret, f.name, plist));
+    }
+
     fn emit_fun(&mut self, f: &FunDecl) -> Result<(), Ice> {
+        if f.is_extern { return Ok(()); }
         self.scopes.clear();
         self.owned.clear();
         self.vartypes.clear();
@@ -5863,6 +5922,13 @@ return varrayd_{diname}_zeros(shape);\n\
     /// must go through `mat_str`; this returns the raw C expression.
     fn emit_expr(&mut self, e: &Expr) -> Result<String, Ice> {
         Ok(match &e.kind {
+            ExprKind::FnRef { name } => {
+                let mut cands = self.checked.program.funs.iter().filter(|f| f.name == *name);
+                let f = cands.next().ok_or_else(|| Ice(format!("unknown function {}", name)))?;
+                let params = f.params.iter().map(|p| p.ty.clone()).collect::<Vec<_>>();
+                let sym = self.fun_sym(&f.module, &f.name, &params);
+                if f.is_extern { format!("&{}", sym) } else { format!("&{}_fn", sym) }
+            }
             ExprKind::Int(v) => match self.ty_of(e.id) {
                 Ty::Int64 => format!("{}LL", v),
                 _ => format!("(int32_t){}", v),
@@ -6026,6 +6092,16 @@ return varrayd_{diname}_zeros(shape);\n\
                     let a = args.first().ok_or_else(|| Ice("type_name arity".into()))?;
                     let t = self.ty_of(a.id);
                     format!("vstr_from_c(\"{}\")", t.name())
+                } else if name == "cstring" {
+                    let a = args.first().ok_or_else(|| Ice("cstring arity".into()))?;
+                    let saved = self.cur_move;
+                    self.cur_move = false;
+                    let inner = self.emit_expr(a)?;
+                    self.cur_move = saved;
+                    match self.ty_of(a.id) {
+                        Ty::CStr => inner,
+                        _ => format!("v_cstring_from_vstr({})", inner),
+                    }
                 } else if name == "to_string" {
                     // J1 total scalar conversions (sema checked the type).
                     let a = args.first().ok_or_else(|| Ice("to_string arity".into()))?;
@@ -7201,7 +7277,8 @@ return varrayd_{diname}_zeros(shape);\n\
                 let inner = self.emit_expr(expr)?;
                 self.cur_move = saved;
                 let st = self.ty_of(expr.id);
-                cast_expr(&st, target, &inner)
+                let to = self.ty_of(e.id);
+                cast_expr(&st, &to, &inner)
             }
             ExprKind::AsUnit { expr, .. } => {
                 // Dimension assertion/conversion: numerics are `Copy`, so
@@ -7716,11 +7793,15 @@ return varrayd_{diname}_zeros(shape);\n\
         self.cur_move = saved;
         let (cmod, cname, cpts) =
             winner.ok_or_else(|| Ice(format!("unknown function {}", name)))?;
-        let call = format!(
-            "{}_fn({})",
-            self.fun_sym(&cmod, &cname, &cpts),
-            parts.join(", ")
-        );
+        let sym = self.fun_sym(&cmod, &cname, &cpts);
+        let is_extern = self.checked.program.funs.iter().any(|f| {
+            f.is_extern && f.module == cmod && f.name == cname && f.params.len() == cpts.len()
+        });
+        let call = if is_extern {
+            format!("{}({})", sym, parts.join(", "))
+        } else {
+            format!("{}_fn({})", sym, parts.join(", "))
+        };
         for t in moved_tmps {
             self.null_slot(&t);
         }
@@ -7965,9 +8046,15 @@ fn tycode(t: &Ty) -> String {
         Ty::Int32 => "i32".to_string(),
         Ty::Int64 => "i64".to_string(),
         Ty::Float64 => "f64".to_string(),
+        Ty::Float32 => "f32".to_string(),
+        Ty::UInt32 => "u32".to_string(),
+        Ty::UInt64 => "u64".to_string(),
+        Ty::Fn => "fn".to_string(),
+        Ty::CStr => "cstr".to_string(),
         Ty::Bool => "b".to_string(),
         Ty::Str => "s".to_string(),
         Ty::Unit => "u".to_string(),
+        Ty::Ptr => "p".to_string(),
         Ty::Named(n) | Ty::Struct(n) | Ty::Enum(n) => format!("t{}", mangle(n)),
         Ty::Generic { base, args } => {
             let mut c = base.to_lowercase();
@@ -8113,9 +8200,15 @@ fn ctype_arg(ty: &Ty) -> String {
         Ty::Int32 => "Int32".to_string(),
         Ty::Int64 => "Int64".to_string(),
         Ty::Float64 => "Float64".to_string(),
+        Ty::Float32 => "Float32".to_string(),
+        Ty::UInt32 => "UInt32".to_string(),
+        Ty::UInt64 => "UInt64".to_string(),
+        Ty::Fn => "Fn".to_string(),
+        Ty::CStr => "CStr".to_string(),
         Ty::Bool => "Bool".to_string(),
         Ty::Str => "String".to_string(),
         Ty::Unit => "Unit".to_string(),
+        Ty::Ptr => "Ptr".to_string(),
         Ty::Named(n) => format!("unresolved_{}", n),
         // Qualified names sanitize like `ctype_name` (C idents).
         Ty::Struct(n) | Ty::Enum(n) => n.replace([':', '.'], "_"),
@@ -8144,6 +8237,22 @@ fn cast_expr(from: &Ty, to: &Ty, inner: &str) -> String {
         (Int32 | Int64, Float64) => format!("((double)({}))", inner),
         (Float64, Int32) => format!("(v_f2i32({}))", inner),
         (Float64, Int64) => format!("(v_f2i64({}))", inner),
+        (Int32 | Int64 | Float64, Float32) => format!("((float)({}))", inner),
+        (Float32, Float64) => format!("((double)({}))", inner),
+        (Float32, Int32) => format!("((int32_t)({}))", inner),
+        (Float32, Int64) => format!("((int64_t)({}))", inner),
+        (Int32 | Int64, UInt32) => format!("((uint32_t)({}))", inner),
+        (Int32 | Int64, UInt64) => format!("((uint64_t)({}))", inner),
+        (UInt32, Int32) => format!("((int32_t)({}))", inner),
+        (UInt32, Int64) => format!("((int64_t)({}))", inner),
+        (UInt64, Int32) => format!("((int32_t)({}))", inner),
+        (UInt64, Int64) => format!("((int64_t)({}))", inner),
+        (Int32 | Int64, Ty::Named(n)) if n == "UInt32" => format!("((uint32_t)({}))", inner),
+        (Int32 | Int64, Ty::Named(n)) if n == "UInt64" => format!("((uint64_t)({}))", inner),
+        (Int32 | Int64, Ptr) => format!("((void *)(uintptr_t)({}))", inner),
+        (Int32 | Int64, Ty::Named(n)) if n == "Ptr" => format!("((void *)(uintptr_t)({}))", inner),
+        (Ptr, Int32) => format!("((int32_t)(uintptr_t)({}))", inner),
+        (Ptr, Int64) => format!("((int64_t)(uintptr_t)({}))", inner),
         _ => format!("({})", inner),
     }
 }

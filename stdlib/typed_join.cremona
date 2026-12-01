@@ -21,7 +21,7 @@ import std::typed_frame::tf_new;
 import std::typed_frame::tf_nrows;
 import std::typed_frame::tf_require_col;
 
-pub struct TypedJoinResult {
+public struct TypedJoinResult {
     frame: TypedFrame,
     audit: JoinAudit,
 }
@@ -311,26 +311,26 @@ fun join_core(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: 
     return Ok(TypedJoinResult { frame: frame, audit: audit });
 }
 
-pub fun tf_join_inner(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+public fun tf_join_inner(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Inner);
 }
 
-pub fun tf_join_left(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+public fun tf_join_left(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Left);
 }
 
-pub fun tf_join_right(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+public fun tf_join_right(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Right);
 }
 
-pub fun tf_join_full(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+public fun tf_join_full(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Full);
 }
 
-pub fun tf_join_frame(r: &TypedJoinResult): TypedFrame {
+public fun tf_join_frame(r: &TypedJoinResult): TypedFrame {
     return tf_clone(&r.frame);
 }
 
-pub fun tf_join_audit_summary(r: &TypedJoinResult): String {
+public fun tf_join_audit_summary(r: &TypedJoinResult): String {
     return audit_summary(&r.audit);
 }

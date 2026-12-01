@@ -11,7 +11,7 @@ import std::model::formula_parse;
 import std::model::model_frame;
 import std::frame::DynamicFrame;
 
-pub fun train_split(n: Int64, frac: Float64, seed: Int64): Vec<Bool> {
+public fun train_split(n: Int64, frac: Float64, seed: Int64): Vec<Bool> {
     var out: Vec<Bool> = vec![];
     var rng = rng_seeded(seed);
     var i = 0 as Int64;
@@ -23,7 +23,7 @@ pub fun train_split(n: Int64, frac: Float64, seed: Int64): Vec<Bool> {
     return out;
 }
 
-pub fun kfold_ids(n: Int64, k: Int64, seed: Int64): Vec<Int64> {
+public fun kfold_ids(n: Int64, k: Int64, seed: Int64): Vec<Int64> {
     var out: Vec<Int64> = vec![];
     var i = 0 as Int64;
     while (i < n) {
@@ -43,7 +43,7 @@ pub fun kfold_ids(n: Int64, k: Int64, seed: Int64): Vec<Int64> {
     return out;
 }
 
-pub fun aic(fit: &LmFit): Float64 {
+public fun aic(fit: &LmFit): Float64 {
     val n = fit.resid.len() as Float64;
     val k = fit.coef.len() as Float64;
     var rss = 0.0;
@@ -58,7 +58,7 @@ pub fun aic(fit: &LmFit): Float64 {
     return n * log(rss / n) + 2.0 * k;
 }
 
-pub fun bic(fit: &LmFit): Float64 {
+public fun bic(fit: &LmFit): Float64 {
     val n = fit.resid.len() as Float64;
     val k = fit.coef.len() as Float64;
     var rss = 0.0;
@@ -73,7 +73,7 @@ pub fun bic(fit: &LmFit): Float64 {
     return n * log(rss / n) + k * log(n);
 }
 
-pub fun aicc(fit: &LmFit): Float64 {
+public fun aicc(fit: &LmFit): Float64 {
     val n = fit.resid.len() as Float64;
     val k = fit.coef.len() as Float64;
     val a = aic(fit);
@@ -83,7 +83,7 @@ pub fun aicc(fit: &LmFit): Float64 {
     return a + 2.0 * k * (k + 1.0) / (n - k - 1.0);
 }
 
-pub fun jackknife_mean(v: Vec<Float64>): Vec<Float64> {
+public fun jackknife_mean(v: Vec<Float64>): Vec<Float64> {
     val n = v.len();
     var out: Vec<Float64> = vec![];
     var i = 0 as Int64;
@@ -112,7 +112,7 @@ fun perm_mean_of(v: Vec<Float64>): Float64 {
     return s / (v.len() as Float64);
 }
 
-pub fun perm_p(x: Vec<Float64>, y: Vec<Float64>, reps: Int64, seed: Int64): Float64 {
+public fun perm_p(x: Vec<Float64>, y: Vec<Float64>, reps: Int64, seed: Int64): Float64 {
     val obs = perm_mean_of(x.clone()) - perm_mean_of(y.clone());
     val aobs = if (obs < 0.0) { 0.0 - obs } else { obs };
     var pooled: Vec<Float64> = vec![];

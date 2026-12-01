@@ -17,10 +17,10 @@ import std::rational::rational_div;
 import std::rational::rational_to_string;
 import std::rational::rational_sqrt_exact;
 
-pub struct QuadraticReal { a: Rational, b: Rational, d: Rational }
+public struct QuadraticReal { a: Rational, b: Rational, d: Rational }
 
 // Represents a + b*sqrt(d); d must be nonnegative. d need not be nonsquare.
-pub fun quadratic_new(a: Rational, b: Rational, d: Rational): Option<QuadraticReal> {
+public fun quadratic_new(a: Rational, b: Rational, d: Rational): Option<QuadraticReal> {
     val zero = rational_zero();
     if (rational_cmp(&d, &zero) < 0) {
         return None;
@@ -37,11 +37,11 @@ pub fun quadratic_new(a: Rational, b: Rational, d: Rational): Option<QuadraticRe
     return Some(QuadraticReal { a: rational_part, b: zero, d: rational_zero() });
 }
 
-pub fun quadratic_from_rational(x: Rational, d: Rational): Option<QuadraticReal> {
+public fun quadratic_from_rational(x: Rational, d: Rational): Option<QuadraticReal> {
     return quadratic_new(x, rational_zero(), d);
 }
 
-pub fun quadratic_sqrt(x: Rational): Option<QuadraticReal> {
+public fun quadratic_sqrt(x: Rational): Option<QuadraticReal> {
     val zero = rational_zero();
     if (rational_cmp(&x, &zero) < 0) {
         return None;
@@ -53,7 +53,7 @@ pub fun quadratic_sqrt(x: Rational): Option<QuadraticReal> {
     return quadratic_new(root, rational_zero(), rational_zero());
 }
 
-pub fun quadratic_clone(x: &QuadraticReal): QuadraticReal {
+public fun quadratic_clone(x: &QuadraticReal): QuadraticReal {
     return QuadraticReal {
         a: rational_clone(&x.a),
         b: rational_clone(&x.b),
@@ -61,7 +61,7 @@ pub fun quadratic_clone(x: &QuadraticReal): QuadraticReal {
     };
 }
 
-pub fun quadratic_sign(x: &QuadraticReal): Option<Int64> {
+public fun quadratic_sign(x: &QuadraticReal): Option<Int64> {
     val zero = rational_zero();
     if (rational_cmp(&x.d, &zero) < 0) {
         return None;
@@ -91,7 +91,7 @@ pub fun quadratic_sign(x: &QuadraticReal): Option<Int64> {
     return Some(sb);
 }
 
-pub fun quadratic_add(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
+public fun quadratic_add(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
     if (!rational_eq(&x.d, &y.d)) {
         return None;
     }
@@ -100,7 +100,7 @@ pub fun quadratic_add(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     return quadratic_new(a, b, rational_clone(&x.d));
 }
 
-pub fun quadratic_sub(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
+public fun quadratic_sub(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
     if (!rational_eq(&x.d, &y.d)) {
         return None;
     }
@@ -109,7 +109,7 @@ pub fun quadratic_sub(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     return quadratic_new(a, b, rational_clone(&x.d));
 }
 
-pub fun quadratic_mul(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
+public fun quadratic_mul(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
     if (!rational_eq(&x.d, &y.d)) {
         return None;
     }
@@ -123,7 +123,7 @@ pub fun quadratic_mul(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     return quadratic_new(a, b, rational_clone(&x.d));
 }
 
-pub fun quadratic_div(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
+public fun quadratic_div(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
     if (!rational_eq(&x.d, &y.d)) {
         return None;
     }
@@ -153,14 +153,14 @@ pub fun quadratic_div(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     return quadratic_new(a, b, rational_clone(&x.d));
 }
 
-pub fun quadratic_cmp(x: &QuadraticReal, y: &QuadraticReal): Option<Int64> {
+public fun quadratic_cmp(x: &QuadraticReal, y: &QuadraticReal): Option<Int64> {
     let Some(diff) = quadratic_sub(x, y) else {
         return None;
     };
     return quadratic_sign(&diff);
 }
 
-pub fun quadratic_to_string(x: &QuadraticReal): String {
+public fun quadratic_to_string(x: &QuadraticReal): String {
     if (rational_is_zero(&x.b)) {
         return rational_to_string(&x.a);
     }

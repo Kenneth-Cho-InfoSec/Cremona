@@ -20,15 +20,15 @@ Gap: `infer.cremona` has `t_cdf` (`:158`, via `beta_reg`, `:142`), `chisq_cdf`,
 
 ### Exact changes (`stdlib/infer.cremona`, append)
 
-1. `pub fun f_cdf(x: Float64, d1: Float64, d2: Float64): Float64`:
+1. `public fun f_cdf(x: Float64, d1: Float64, d2: Float64): Float64`:
    - Guards first (mirror `t_cdf`, `infer.cremona:159-163`): `d1 <= 0`,
      `d2 <= 0`, or any NaN → `nan_i()` (the file’s NaN idiom, `infer.cremona:19`).
    - `x <= 0` → `0.0`; else `beta_reg(d1 / 2.0, d2 / 2.0, d1 * x / (d1 * x + d2))`.
    - `x <= 0` → `0.0`; else `beta_reg(d1 / 2.0, d2 / 2.0, d1 * x / (d1 * x + d2))`.
-2. `pub fun f_p(x: Float64, d1: Float64, d2: Float64): Float64` = `1.0 - f_cdf(...)`
+2. `public fun f_p(x: Float64, d1: Float64, d2: Float64): Float64` = `1.0 - f_cdf(...)`
    (mirrors `chisq_p` exactly).
-3. `pub struct AnovaOneWay { ss_between, ss_within, df1, df2, f, p: Float64 }`
-   plus `pub fun anova_oneway(groups: Vec<Vec<Float64>>) -> Option<AnovaOneWay>`:
+3. `public struct AnovaOneWay { ss_between, ss_within, df1, df2, f, p: Float64 }`
+   plus `public fun anova_oneway(groups: Vec<Vec<Float64>>) -> Option<AnovaOneWay>`:
    - `None` when fewer than 2 non-empty groups or total n <= groups (mirror
      the file's `Option` style for degenerate input rather than trapping).
    - Grand mean, SSB/SSW in one pass each (follow `vec_mean`/`sum_sq` style
@@ -55,8 +55,8 @@ carries everything except a variance decomposition and a rendering.
 
 ### Exact changes (`stdlib/model.cremona`, append)
 
-1. `pub struct AnovaLm { ss_reg, ss_res, df_reg, df_res, f, p, r2 }` plus
-   `pub fun anova_lm(fit: &LmFit): AnovaLm`:
+1. `public struct AnovaLm { ss_reg, ss_res, df_reg, df_res, f, p, r2 }` plus
+   `public fun anova_lm(fit: &LmFit): AnovaLm`:
    - `resid`/`fitted` are on the fit: `ss_res = sum_sq(resid, 0.0)`,
      `tss = sum_sq(fitted + resid, mean)` reusing file-local `sum_sq` /
      `vec_mean` (`model.cremona` helpers); `ss_reg = tss - ss_res`;
@@ -66,7 +66,7 @@ carries everything except a variance decomposition and a rendering.
    - `p` via `std::infer::f_p` — needs `import std::infer::f_p;` at the
      top of `model.cremona` (check current imports during implementation;
      `normal_cdf` is already imported from `std::dist`, same pattern).
-2. `pub fun summary_lm(fit: &LmFit): String`: fixed-width table
+2. `public fun summary_lm(fit: &LmFit): String`: fixed-width table
    (`to_string` per value; check float rendering width — `%.17g` may need
    trimming for alignment; document as-is, do not round values, only pad):
    header with `n`, `r2`, `sigma`; per-coefficient rows
@@ -91,7 +91,7 @@ diagnostics. All four reduce to existing kernels.
 
 ### Exact changes (`stdlib/model.cremona`, append)
 
-1. `pub fun cooks_distance(mf: &ModelFrame, fit: &LmFit): Result<Vec<Float64>, String>`:
+1. `public fun cooks_distance(mf: &ModelFrame, fit: &LmFit): Result<Vec<Float64>, String>`:
    - Hat diagonal via existing kernels only: `xtx_inv` from
      `mf.x.transpose().matmul(mf.x).inverse()` (mirror `lm`'s own chain,
      `model.cremona:~195-230`, including its singularity `Err`s);
@@ -101,17 +101,17 @@ diagnostics. All four reduce to existing kernels.
      the fit; `h_ii == 1` → NaN entry (documented, not a trap).
    - Returns `Err` unless `mf` matches the fit (`mf.x.cols() ==
      fit.coef.len()`, same guard as `predict_lm`).
-2. `pub fun vif(mf: &ModelFrame): Result<Vec<Float64>, String>`:
+2. `public fun vif(mf: &ModelFrame): Result<Vec<Float64>, String>`:
    - Correlation matrix over design columns via a small local `cor_plain`
      (`std::stats::cor` takes `Vec<Missing<Float64>>`; design columns are
      plain `Vec<Float64>`, so mirror its formula without the Missing
      plumbing), then `VIF_j = (R⁻¹)_jj` via existing `inverse()`; non-PD → `Err`.
    - Excludes the intercept column (constant → singular by construction;
      document; R drops it too).
-3. `pub fun durbin_watson(fit: &LmFit): Float64`: Σ(e_i − e_{i−1})² /
+3. `public fun durbin_watson(fit: &LmFit): Float64`: Σ(e_i − e_{i−1})² /
    Σe_i² over `fit.resid`; empty/singleton → NaN.
-4. `pub fun breusch_pagan(mf: &ModelFrame, fit: &LmFit): Result<BpTest, String>`
-   with `pub struct BpTest { statistic, df, p }`: auxiliary regression of
+4. `public fun breusch_pagan(mf: &ModelFrame, fit: &LmFit): Result<BpTest, String>`
+   with `public struct BpTest { statistic, df, p }`: auxiliary regression of
    squared residuals on the design (reuse `lm` on a synthesized frame?
    cleaner: inline the normal equations exactly like `lm` does — do NOT
    call `lm` to avoid rebuilding ModelFrame plumbing; ~25 lines mirroring

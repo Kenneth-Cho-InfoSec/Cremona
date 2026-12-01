@@ -9,11 +9,11 @@ import std::bytes::bytes_u16_le;
 import std::bytes::bytes_u32_le;
 import std::bytes::bytes_varint;
 
-pub fun snappy_max_output(): Int64 {
+public fun snappy_max_output(): Int64 {
     return 268435456 as Int64;
 }
 
-pub fun snappy_decompress(src: String, expected_len: Int64): Result<String, String> {
+public fun snappy_decompress(src: String, expected_len: Int64): Result<String, String> {
     if (expected_len < (0 as Int64) || expected_len > snappy_max_output()) {
         return Err("snappy: invalid expected length");
     }

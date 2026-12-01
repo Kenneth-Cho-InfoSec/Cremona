@@ -9,11 +9,11 @@ import std::model::model_frame;
 import std::frame::DynamicFrame;
 import std::math::sqrt;
 
-pub fun did_2x2(y00: Float64, y01: Float64, y10: Float64, y11: Float64): Float64 {
+public fun did_2x2(y00: Float64, y01: Float64, y10: Float64, y11: Float64): Float64 {
     return (y11 - y10) - (y01 - y00);
 }
 
-pub fun robust_se(fit: &LmFit, mf: &ModelFrame): Vec<Float64> {
+public fun robust_se(fit: &LmFit, mf: &ModelFrame): Vec<Float64> {
     // HC0 sandwich via row gather from mat_col columns. Falls back to
     // model SE when the design is singular.
     val xt = mf.x.transpose();
@@ -108,7 +108,7 @@ fun cov2(a: Vec<Float64>, b: Vec<Float64>): Float64 {
     return s / (n as Float64);
 }
 
-pub fun tsls_diff(y: Vec<Float64>, d: Vec<Float64>, z: Vec<Float64>): Float64 {
+public fun tsls_diff(y: Vec<Float64>, d: Vec<Float64>, z: Vec<Float64>): Float64 {
     val denom = cov2(d.clone(), z.clone());
     if (denom == 0.0) {
         return 0.0 / 0.0;
@@ -116,7 +116,7 @@ pub fun tsls_diff(y: Vec<Float64>, d: Vec<Float64>, z: Vec<Float64>): Float64 {
     return cov2(y.clone(), z.clone()) / denom;
 }
 
-pub fun ps_match(score: Vec<Float64>, treat: Vec<Bool>): Vec<Int64> {
+public fun ps_match(score: Vec<Float64>, treat: Vec<Bool>): Vec<Int64> {
     var out: Vec<Int64> = vec![];
     var i = 0 as Int64;
     while (i < score.len() && i < treat.len()) {
