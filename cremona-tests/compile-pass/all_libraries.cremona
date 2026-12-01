@@ -1,0 +1,870 @@
+// Test every Cremona standard-library module and public item in one joint program.
+mode imp;
+
+// Loading every library and importing every public item catches duplicate
+// registration, bad cross-module references, broken foreign blocks, and ADT issues.
+
+// std.algebraic
+import std::algebraic::QuadraticReal as all_lib_7_0;
+import std::algebraic::quadratic_new as all_lib_8_1;
+import std::algebraic::quadratic_from_rational as all_lib_9_2;
+import std::algebraic::quadratic_sqrt as all_lib_10_3;
+import std::algebraic::quadratic_clone as all_lib_11_4;
+import std::algebraic::quadratic_sign as all_lib_12_5;
+import std::algebraic::quadratic_add as all_lib_13_6;
+import std::algebraic::quadratic_sub as all_lib_14_7;
+import std::algebraic::quadratic_mul as all_lib_15_8;
+import std::algebraic::quadratic_div as all_lib_16_9;
+import std::algebraic::quadratic_cmp as all_lib_17_10;
+import std::algebraic::quadratic_to_string as all_lib_18_11;
+
+// std.android.app
+import std::android::app::attach as all_lib_21_0;
+import std::android::app::activity as all_lib_22_1;
+import std::android::app::window as all_lib_23_2;
+import std::android::app::assets as all_lib_24_3;
+import std::android::app::input_queue as all_lib_25_4;
+import std::android::app::log as all_lib_26_5;
+import std::android::app::log as all_lib_27_6;
+import std::android::app::poll_input as all_lib_28_7;
+import std::android::app::pre_dispatch_input as all_lib_29_8;
+import std::android::app::finish_input as all_lib_30_9;
+import std::android::app::event as all_lib_31_10;
+import std::android::app::event_type as all_lib_32_11;
+import std::android::app::event_key_code as all_lib_33_12;
+import std::android::app::event_motion_x as all_lib_34_13;
+import std::android::app::event_motion_y as all_lib_35_14;
+import std::android::app::event_motion_pointer_count as all_lib_36_15;
+
+// std.android
+import std::android::android_log as all_lib_39_0;
+import std::android::asset_open as all_lib_40_1;
+import std::android::asset_length as all_lib_41_2;
+import std::android::asset_close as all_lib_42_3;
+import std::android::window_set_buffers_geometry as all_lib_43_4;
+import std::android::window_width as all_lib_44_5;
+import std::android::window_height as all_lib_45_6;
+import std::android::window_format as all_lib_46_7;
+import std::android::input_type as all_lib_47_8;
+import std::android::key_code as all_lib_48_9;
+import std::android::motion_x as all_lib_49_10;
+import std::android::motion_y as all_lib_50_11;
+import std::android::motion_pointer_count as all_lib_51_12;
+import std::android::sensor_manager as all_lib_52_13;
+import std::android::asset_read_byte as all_lib_53_14;
+import std::android::android_set_activity as all_lib_54_15;
+import std::android::android_activity as all_lib_55_16;
+import std::android::android_set_window as all_lib_56_17;
+import std::android::android_window as all_lib_57_18;
+import std::android::android_set_assets as all_lib_58_19;
+import std::android::android_assets as all_lib_59_20;
+import std::android::android_set_input_queue as all_lib_60_21;
+import std::android::android_input_queue as all_lib_61_22;
+import std::android::window_lock_bits as all_lib_62_23;
+import std::android::window_unlock_and_post as all_lib_63_24;
+import std::android::window_locked_width as all_lib_64_25;
+import std::android::window_locked_height as all_lib_65_26;
+import std::android::window_locked_stride as all_lib_66_27;
+import std::android::window_locked_format as all_lib_67_28;
+import std::android::input_wait_event as all_lib_68_29;
+import std::android::input_pre_dispatch as all_lib_69_30;
+import std::android::input_finish as all_lib_70_31;
+import std::android::current_input_event as all_lib_71_32;
+import std::android::default_sensor as all_lib_72_33;
+import std::android::sensor_enable as all_lib_73_34;
+import std::android::sensor_disable as all_lib_74_35;
+import std::android::egl_get_display as all_lib_75_36;
+import std::android::egl_initialize as all_lib_76_37;
+import std::android::egl_create_window_surface as all_lib_77_38;
+import std::android::egl_create_context as all_lib_78_39;
+import std::android::egl_make_current as all_lib_79_40;
+import std::android::egl_swap_buffers as all_lib_80_41;
+import std::android::egl_terminate as all_lib_81_42;
+import std::android::egl_get_error as all_lib_82_43;
+import std::android::gl_viewport as all_lib_83_44;
+import std::android::gl_clear_color as all_lib_84_45;
+import std::android::gl_clear as all_lib_85_46;
+import std::android::gl_enable as all_lib_86_47;
+import std::android::gl_disable as all_lib_87_48;
+import std::android::gl_draw_arrays as all_lib_88_49;
+import std::android::audio_create_builder as all_lib_89_50;
+import std::android::audio_builder_set_channel_count as all_lib_90_51;
+import std::android::audio_builder_set_sample_rate as all_lib_91_52;
+import std::android::audio_builder_set_format as all_lib_92_53;
+import std::android::audio_builder_set_direction as all_lib_93_54;
+import std::android::audio_builder_delete as all_lib_94_55;
+import std::android::audio_open_stream as all_lib_95_56;
+import std::android::audio_request_start as all_lib_96_57;
+import std::android::audio_request_stop as all_lib_97_58;
+import std::android::audio_close as all_lib_98_59;
+import std::android::audio_write_tone as all_lib_99_60;
+import std::android::sensor_event_queue as all_lib_100_61;
+import std::android::sensor_poll as all_lib_101_62;
+import std::android::sensor_x as all_lib_102_63;
+import std::android::sensor_y as all_lib_103_64;
+import std::android::sensor_z as all_lib_104_65;
+import std::android::android_attach as all_lib_105_66;
+
+// std.arrow
+import std::arrow::read_arrow_schema as all_lib_108_0;
+import std::arrow::read_arrow as all_lib_109_1;
+import std::arrow::write_arrow as all_lib_110_2;
+
+// std.autodiff
+import std::autodiff::Dual as all_lib_113_0;
+import std::autodiff::dual as all_lib_114_1;
+import std::autodiff::dual_const as all_lib_115_2;
+import std::autodiff::seed as all_lib_116_3;
+import std::autodiff::dual_add as all_lib_117_4;
+import std::autodiff::dual_sub as all_lib_118_5;
+import std::autodiff::dual_neg as all_lib_119_6;
+import std::autodiff::dual_mul as all_lib_120_7;
+import std::autodiff::dual_div as all_lib_121_8;
+import std::autodiff::dual_exp as all_lib_122_9;
+import std::autodiff::dual_log as all_lib_123_10;
+import std::autodiff::dual_sigmoid as all_lib_124_11;
+
+// std.bigint
+import std::bigint::BigInt as all_lib_127_0;
+import std::bigint::BigIntDiv as all_lib_128_1;
+import std::bigint::bigint_from_i64 as all_lib_129_2;
+import std::bigint::bigint_clone as all_lib_130_3;
+import std::bigint::bigint_sign as all_lib_131_4;
+import std::bigint::bigint_is_zero as all_lib_132_5;
+import std::bigint::bigint_neg as all_lib_133_6;
+import std::bigint::bigint_abs as all_lib_134_7;
+import std::bigint::bigint_cmp as all_lib_135_8;
+import std::bigint::bigint_add as all_lib_136_9;
+import std::bigint::bigint_sub as all_lib_137_10;
+import std::bigint::bigint_mul as all_lib_138_11;
+import std::bigint::bigint_divmod as all_lib_139_12;
+import std::bigint::bigint_div_exact as all_lib_140_13;
+import std::bigint::bigint_isqrt_floor as all_lib_141_14;
+import std::bigint::bigint_is_square as all_lib_142_15;
+import std::bigint::bigint_gcd as all_lib_143_16;
+import std::bigint::bigint_to_i64 as all_lib_144_17;
+import std::bigint::bigint_to_string as all_lib_145_18;
+import std::bigint::bigint_parse as all_lib_146_19;
+
+// std.bytes
+import std::bytes::Varint as all_lib_149_0;
+import std::bytes::bytes_len as all_lib_150_1;
+import std::bytes::bytes_u8 as all_lib_151_2;
+import std::bytes::bytes_u16_le as all_lib_152_3;
+import std::bytes::bytes_u32_le as all_lib_153_4;
+import std::bytes::bytes_i32_le as all_lib_154_5;
+import std::bytes::bytes_u64_le as all_lib_155_6;
+import std::bytes::bytes_i64_le as all_lib_156_7;
+import std::bytes::bytes_varint as all_lib_157_8;
+import std::bytes::bytes_zigzag as all_lib_158_9;
+import std::bytes::bytes_bit as all_lib_159_10;
+import std::bytes::bytes_bitpacked as all_lib_160_11;
+import std::bytes::bytes_slice as all_lib_161_12;
+import std::bytes::bytes_from_string as all_lib_162_13;
+import std::bytes::bytes_pow2 as all_lib_163_14;
+import std::bytes::bytes_put_u8 as all_lib_164_15;
+import std::bytes::bytes_put_u32_le as all_lib_165_16;
+import std::bytes::bytes_put_i64_le as all_lib_166_17;
+import std::bytes::bytes_put_varint as all_lib_167_18;
+import std::bytes::bytes_put_zigzag as all_lib_168_19;
+import std::bytes::bytes_put_f64_le as all_lib_169_20;
+import std::bytes::bytes_finish as all_lib_170_21;
+
+// std.causal
+import std::causal::did_2x2 as all_lib_173_0;
+import std::causal::robust_se as all_lib_174_1;
+import std::causal::tsls_diff as all_lib_175_2;
+import std::causal::ps_match as all_lib_176_3;
+
+// std.certificate
+import std::certificate::RootFloorCertificate as all_lib_179_0;
+import std::certificate::DiskRootCertificate as all_lib_180_1;
+import std::certificate::verify_root_floor as all_lib_181_2;
+import std::certificate::verify_disk_root_certificate as all_lib_182_3;
+
+// std.checked
+import std::checked::add_i32 as all_lib_185_0;
+import std::checked::sub_i32 as all_lib_186_1;
+import std::checked::mul_i32 as all_lib_187_2;
+import std::checked::add_i64 as all_lib_188_3;
+import std::checked::sub_i64 as all_lib_189_4;
+import std::checked::mul_i64 as all_lib_190_5;
+
+// std.complex
+import std::complex::Complex as all_lib_193_0;
+import std::complex::cnew as all_lib_194_1;
+import std::complex::cadd as all_lib_195_2;
+import std::complex::csub as all_lib_196_3;
+import std::complex::cmul as all_lib_197_4;
+import std::complex::cdiv as all_lib_198_5;
+import std::complex::cneg as all_lib_199_6;
+import std::complex::conj as all_lib_200_7;
+import std::complex::cscale as all_lib_201_8;
+import std::complex::cabs as all_lib_202_9;
+import std::complex::carg as all_lib_203_10;
+import std::complex::cexp as all_lib_204_11;
+import std::complex::cpow_int as all_lib_205_12;
+
+// std.csv
+import std::csv::CsvTable as all_lib_208_0;
+import std::csv::is_na as all_lib_209_1;
+import std::csv::read_csv as all_lib_210_2;
+import std::csv::read_csv_lenient as all_lib_211_3;
+import std::csv::read_json as all_lib_212_4;
+import std::csv::infer_schema_ex as all_lib_213_5;
+import std::csv::infer_schema as all_lib_214_6;
+
+// std.date
+import std::date::Date as all_lib_217_0;
+import std::date::Datetime as all_lib_218_1;
+import std::date::date_from_ymd as all_lib_219_2;
+import std::date::date_year as all_lib_220_3;
+import std::date::date_month as all_lib_221_4;
+import std::date::date_day as all_lib_222_5;
+import std::date::date_to_string as all_lib_223_6;
+import std::date::date_parse as all_lib_224_7;
+import std::date::date_add_days as all_lib_225_8;
+import std::date::date_diff_days as all_lib_226_9;
+import std::date::date_compare as all_lib_227_10;
+import std::date::datetime_from_ymdhms as all_lib_228_11;
+import std::date::datetime_to_string as all_lib_229_12;
+import std::date::datetime_parse as all_lib_230_13;
+import std::date::datetime_add_seconds as all_lib_231_14;
+import std::date::datetime_diff_seconds as all_lib_232_15;
+import std::date::datetime_compare as all_lib_233_16;
+import std::date::date_to_datetime as all_lib_234_17;
+import std::date::datetime_to_date as all_lib_235_18;
+
+// std.dist
+import std::dist::erf as all_lib_238_0;
+import std::dist::normal_pdf as all_lib_239_1;
+import std::dist::normal_cdf as all_lib_240_2;
+import std::dist::normal_quantile as all_lib_241_3;
+import std::dist::normal_sample as all_lib_242_4;
+import std::dist::exp_pdf as all_lib_243_5;
+import std::dist::exp_cdf as all_lib_244_6;
+import std::dist::exp_quantile as all_lib_245_7;
+import std::dist::exp_sample as all_lib_246_8;
+import std::dist::uniform_pdf as all_lib_247_9;
+import std::dist::uniform_cdf as all_lib_248_10;
+import std::dist::uniform_quantile as all_lib_249_11;
+import std::dist::uniform_sample as all_lib_250_12;
+import std::dist::binom_pmf as all_lib_251_13;
+import std::dist::binom_cdf as all_lib_252_14;
+import std::dist::binom_quantile as all_lib_253_15;
+import std::dist::binom_sample as all_lib_254_16;
+import std::dist::poisson_pmf as all_lib_255_17;
+import std::dist::poisson_cdf as all_lib_256_18;
+import std::dist::poisson_quantile as all_lib_257_19;
+import std::dist::poisson_sample as all_lib_258_20;
+import std::dist::hypergeom_pmf as all_lib_259_21;
+import std::dist::hypergeom_cdf as all_lib_260_22;
+import std::dist::nbinom_pmf as all_lib_261_23;
+import std::dist::lognormal_pdf as all_lib_262_24;
+import std::dist::weibull_pdf as all_lib_263_25;
+import std::dist::logistic_cdf as all_lib_264_26;
+import std::dist::cauchy_pdf as all_lib_265_27;
+import std::dist::gumbel_pdf as all_lib_266_28;
+import std::dist::mvn_sample as all_lib_267_29;
+import std::dist::gamma_sample as all_lib_268_30;
+import std::dist::dirichlet_sample as all_lib_269_31;
+
+// std.exact_linalg
+import std::exact_linalg::ExactMatrix as all_lib_272_0;
+import std::exact_linalg::exact_matrix_new as all_lib_273_1;
+import std::exact_linalg::exact_matrix_zeros as all_lib_274_2;
+import std::exact_linalg::exact_matrix_rows as all_lib_275_3;
+import std::exact_linalg::exact_matrix_cols as all_lib_276_4;
+import std::exact_linalg::exact_matrix_get as all_lib_277_5;
+import std::exact_linalg::exact_matrix_set as all_lib_278_6;
+import std::exact_linalg::exact_matrix_clone as all_lib_279_7;
+import std::exact_linalg::exact_matrix_transpose as all_lib_280_8;
+import std::exact_linalg::exact_matrix_mul as all_lib_281_9;
+import std::exact_linalg::exact_determinant as all_lib_282_10;
+import std::exact_linalg::exact_solve as all_lib_283_11;
+
+// std.factor
+import std::factor::factor_counts as all_lib_286_0;
+
+// std.features
+import std::features::standardize as all_lib_289_0;
+import std::features::poly_expand as all_lib_290_1;
+import std::features::target_encode as all_lib_291_2;
+import std::features::fill_mean as all_lib_292_3;
+import std::features::missing_indicator as all_lib_293_4;
+import std::features::date_parts as all_lib_294_5;
+
+// std.flatbuf
+import std::flatbuf::FbTable as all_lib_297_0;
+import std::flatbuf::fb_root as all_lib_298_1;
+import std::flatbuf::fb_field as all_lib_299_2;
+import std::flatbuf::fb_i64 as all_lib_300_3;
+import std::flatbuf::fb_i32 as all_lib_301_4;
+import std::flatbuf::fb_u8 as all_lib_302_5;
+import std::flatbuf::fb_string as all_lib_303_6;
+import std::flatbuf::fb_vector_len as all_lib_304_7;
+import std::flatbuf::fb_vector_struct as all_lib_305_8;
+import std::flatbuf::fb_vector_table as all_lib_306_9;
+import std::flatbuf::fb_table as all_lib_307_10;
+import std::flatbuf::fb_table_at as all_lib_308_11;
+import std::flatbuf::fb_i64_at as all_lib_309_12;
+import std::flatbuf::fb_i32_at as all_lib_310_13;
+import std::flatbuf::fb_u8_at as all_lib_311_14;
+import std::flatbuf::fb_vector_offset as all_lib_312_15;
+import std::flatbuf::fbw_push_u8 as all_lib_313_16;
+import std::flatbuf::fbw_push_u16 as all_lib_314_17;
+import std::flatbuf::fbw_push_u32 as all_lib_315_18;
+import std::flatbuf::fbw_push_i32 as all_lib_316_19;
+import std::flatbuf::fbw_push_i64 as all_lib_317_20;
+import std::flatbuf::fbw_align as all_lib_318_21;
+import std::flatbuf::fbw_set_u8 as all_lib_319_22;
+import std::flatbuf::fbw_set_u16 as all_lib_320_23;
+import std::flatbuf::fbw_set_u32 as all_lib_321_24;
+import std::flatbuf::fbw_set_i32 as all_lib_322_25;
+import std::flatbuf::fbw_set_i64 as all_lib_323_26;
+import std::flatbuf::fbw_append_string as all_lib_324_27;
+import std::flatbuf::fbw_append_bytes as all_lib_325_28;
+import std::flatbuf::fbw_finish as all_lib_326_29;
+import std::flatbuf::fb_finish_table as all_lib_327_30;
+
+// std.frame
+import std::frame::DynamicFrame as all_lib_330_0;
+import std::frame::frame_from_table as all_lib_331_1;
+import std::frame::frame_nrows as all_lib_332_2;
+import std::frame::frame_ncols as all_lib_333_3;
+import std::frame::frame_names as all_lib_334_4;
+import std::frame::frame_col as all_lib_335_5;
+import std::frame::frame_select as all_lib_336_6;
+import std::frame::frame_filter_mask as all_lib_337_7;
+import std::frame::frame_group_count as all_lib_338_8;
+import std::frame::frame_group_sum as all_lib_339_9;
+import std::frame::frame_group_mean as all_lib_340_10;
+import std::frame::JoinAudit as all_lib_341_11;
+import std::frame::JoinResult as all_lib_342_12;
+import std::frame::join_audit_new as all_lib_343_13;
+import std::frame::audit_summary as all_lib_344_14;
+import std::frame::frame_join_inner as all_lib_345_15;
+import std::frame::frame_join_left as all_lib_346_16;
+import std::frame::ColExpr as all_lib_347_17;
+import std::frame::frame_mutate as all_lib_348_18;
+import std::frame::frame_summarise as all_lib_349_19;
+import std::frame::frame_arrange as all_lib_350_20;
+import std::frame::frame_drop_na as all_lib_351_21;
+import std::frame::frame_fill_na as all_lib_352_22;
+import std::frame::frame_describe as all_lib_353_23;
+import std::frame::frame_cut as all_lib_354_24;
+import std::frame::frame_crosstab as all_lib_355_25;
+import std::frame::frame_pivot_longer as all_lib_356_26;
+import std::frame::frame_qcut as all_lib_357_27;
+import std::frame::frame_pivot_wider as all_lib_358_28;
+
+// std.geometry
+import std::geometry::Point2Rat as all_lib_361_0;
+import std::geometry::point2_rat as all_lib_362_1;
+import std::geometry::point2_clone as all_lib_363_2;
+import std::geometry::distance_squared as all_lib_364_3;
+import std::geometry::distance_exact as all_lib_365_4;
+import std::geometry::pairwise_squared_at_least as all_lib_366_5;
+import std::geometry::unit_separated as all_lib_367_6;
+import std::geometry::diameter_squared as all_lib_368_7;
+import std::geometry::distance_matrix as all_lib_369_8;
+import std::geometry::distance_matrices_match as all_lib_370_9;
+
+// std.grouped
+import std::grouped::Agg as all_lib_373_0;
+import std::grouped::AggSpec as all_lib_374_1;
+import std::grouped::GroupIndex as all_lib_375_2;
+import std::grouped::GroupedFrame as all_lib_376_3;
+import std::grouped::agg_count as all_lib_377_4;
+import std::grouped::agg_count_non_missing as all_lib_378_5;
+import std::grouped::agg_n_missing as all_lib_379_6;
+import std::grouped::agg_sum as all_lib_380_7;
+import std::grouped::agg_mean as all_lib_381_8;
+import std::grouped::agg_min as all_lib_382_9;
+import std::grouped::agg_max as all_lib_383_10;
+import std::grouped::agg_var as all_lib_384_11;
+import std::grouped::agg_sd as all_lib_385_12;
+import std::grouped::agg_spec as all_lib_386_13;
+import std::grouped::agg_spec_name as all_lib_387_14;
+import std::grouped::group_index_n_groups as all_lib_388_15;
+import std::grouped::group_index_ids as all_lib_389_16;
+import std::grouped::group_index_first_rows as all_lib_390_17;
+import std::grouped::grouped_keys as all_lib_391_18;
+import std::grouped::grouped_n_groups as all_lib_392_19;
+import std::grouped::grouped_group_ids as all_lib_393_20;
+import std::grouped::grouped_first_rows as all_lib_394_21;
+import std::grouped::tf_group_index as all_lib_395_22;
+import std::grouped::tf_group_by as all_lib_396_23;
+import std::grouped::tf_summarise as all_lib_397_24;
+import std::grouped::tf_group_count as all_lib_398_25;
+
+// std.infer
+import std::infer::lgamma as all_lib_401_0;
+import std::infer::gamma_p as all_lib_402_1;
+import std::infer::gamma_q as all_lib_403_2;
+import std::infer::beta_reg as all_lib_404_3;
+import std::infer::t_cdf as all_lib_405_4;
+import std::infer::chisq_cdf as all_lib_406_5;
+import std::infer::chisq_p as all_lib_407_6;
+import std::infer::TTest as all_lib_408_7;
+import std::infer::t_onesample as all_lib_409_8;
+import std::infer::t_paired as all_lib_410_9;
+import std::infer::t_student as all_lib_411_10;
+import std::infer::t_welch as all_lib_412_11;
+import std::infer::ChisqTest as all_lib_413_12;
+import std::infer::chisq_gof as all_lib_414_13;
+import std::infer::CorTest as all_lib_415_14;
+import std::infer::cor_test as all_lib_416_15;
+import std::infer::MannWhitney as all_lib_417_16;
+import std::infer::mann_whitney as all_lib_418_17;
+import std::infer::f_cdf as all_lib_419_18;
+import std::infer::f_p as all_lib_420_19;
+import std::infer::AnovaOneWay as all_lib_421_20;
+import std::infer::anova_oneway as all_lib_422_21;
+import std::infer::fisher_exact as all_lib_423_22;
+
+// std.integer
+import std::integer::abs_i64_checked as all_lib_426_0;
+import std::integer::neg_i64_checked as all_lib_427_1;
+import std::integer::div_i64_checked as all_lib_428_2;
+import std::integer::rem_i64_checked as all_lib_429_3;
+import std::integer::gcd_i64_checked as all_lib_430_4;
+import std::integer::isqrt_i64 as all_lib_431_5;
+import std::integer::pow_i64_checked as all_lib_432_6;
+
+// std.lazy
+import std::lazy::LazySource as all_lib_435_0;
+import std::lazy::FilterTerm as all_lib_436_1;
+import std::lazy::PlanStep as all_lib_437_2;
+import std::lazy::LazyFrame as all_lib_438_3;
+import std::lazy::filter_term as all_lib_439_4;
+import std::lazy::lazy_csv as all_lib_440_5;
+import std::lazy::lazy_csv_infer as all_lib_441_6;
+import std::lazy::lazy_parquet as all_lib_442_7;
+import std::lazy::lazy_arrow as all_lib_443_8;
+import std::lazy::lazy_from_frame as all_lib_444_9;
+import std::lazy::lazy_select as all_lib_445_10;
+import std::lazy::lazy_filter_all as all_lib_446_11;
+import std::lazy::lazy_summarise as all_lib_447_12;
+import std::lazy::lazy_join_inner as all_lib_448_13;
+import std::lazy::lazy_arrange as all_lib_449_14;
+import std::lazy::lazy_limit as all_lib_450_15;
+import std::lazy::lazy_collect as all_lib_451_16;
+import std::lazy::lazy_optimize as all_lib_452_17;
+import std::lazy::lazy_explain as all_lib_453_18;
+
+// std.linalg
+import std::linalg::CMat2 as all_lib_456_0;
+import std::linalg::CVec2 as all_lib_457_1;
+import std::linalg::solve2x2_complex as all_lib_458_2;
+
+// std.math
+import std::math::sqrt as all_lib_461_0;
+import std::math::abs as all_lib_462_1;
+import std::math::min as all_lib_463_2;
+import std::math::max as all_lib_464_3;
+import std::math::clamp as all_lib_465_4;
+import std::math::floor as all_lib_466_5;
+import std::math::ceil as all_lib_467_6;
+import std::math::trunc as all_lib_468_7;
+import std::math::round as all_lib_469_8;
+import std::math::eps as all_lib_470_9;
+import std::math::sinh as all_lib_471_10;
+import std::math::cosh as all_lib_472_11;
+import std::math::tanh as all_lib_473_12;
+import std::math::asinh as all_lib_474_13;
+import std::math::acosh as all_lib_475_14;
+import std::math::atanh as all_lib_476_15;
+import std::math::pow_int as all_lib_477_16;
+import std::math::exp as all_lib_478_17;
+import std::math::log as all_lib_479_18;
+import std::math::pow as all_lib_480_19;
+
+// std.meta
+import std::meta::cohens_d as all_lib_483_0;
+import std::meta::eta_sq as all_lib_484_1;
+import std::meta::odds_ratio as all_lib_485_2;
+import std::meta::MetaRes as all_lib_486_3;
+import std::meta::meta_fixed as all_lib_487_4;
+import std::meta::meta_random as all_lib_488_5;
+import std::meta::power_t as all_lib_489_6;
+import std::meta::p_adjust_holm as all_lib_490_7;
+import std::meta::p_adjust_bh as all_lib_491_8;
+
+// std.microbit
+import std::microbit::sleep_ms as all_lib_494_0;
+import std::microbit::tty_raw as all_lib_495_1;
+import std::microbit::tty_sane as all_lib_496_2;
+import std::microbit::poll_key as all_lib_497_3;
+import std::microbit::render_display as all_lib_498_4;
+import std::microbit::microbit_random as all_lib_499_5;
+import std::microbit::sound_play as all_lib_500_6;
+
+// std.missing
+import std::missing::add_m as all_lib_503_0;
+import std::missing::sub_m as all_lib_504_1;
+import std::missing::mul_m as all_lib_505_2;
+import std::missing::div_m as all_lib_506_3;
+import std::missing::neg_m as all_lib_507_4;
+
+// std.model
+import std::model::Formula as all_lib_510_0;
+import std::model::Interaction as all_lib_511_1;
+import std::model::formula_new as all_lib_512_2;
+import std::model::formula_parse as all_lib_513_3;
+import std::model::ModelFrame as all_lib_514_4;
+import std::model::model_frame as all_lib_515_5;
+import std::model::LmFit as all_lib_516_6;
+import std::model::lm as all_lib_517_7;
+import std::model::lm_p as all_lib_518_8;
+import std::model::GlmFit as all_lib_519_9;
+import std::model::glm_binomial as all_lib_520_10;
+import std::model::predict_lm as all_lib_521_11;
+import std::model::predict_lm_frame as all_lib_522_12;
+import std::model::predict_glm as all_lib_523_13;
+import std::model::AnovaLm as all_lib_524_14;
+import std::model::anova_lm as all_lib_525_15;
+import std::model::summary_lm as all_lib_526_16;
+import std::model::cooks_distance as all_lib_527_17;
+import std::model::vif as all_lib_528_18;
+import std::model::durbin_watson as all_lib_529_19;
+import std::model::BpTest as all_lib_530_20;
+import std::model::breusch_pagan as all_lib_531_21;
+import std::model::factor_levels as all_lib_532_22;
+import std::model::dummy_expand as all_lib_533_23;
+import std::model::treatment_names as all_lib_534_24;
+import std::model::wlm as all_lib_535_25;
+
+// std.numeric
+import std::numeric::zeros as all_lib_538_0;
+import std::numeric::filled as all_lib_539_1;
+import std::numeric::clone as all_lib_540_2;
+import std::numeric::copy_from as all_lib_541_3;
+import std::numeric::fill as all_lib_542_4;
+import std::numeric::scale as all_lib_543_5;
+import std::numeric::scale_into as all_lib_544_6;
+import std::numeric::axpy as all_lib_545_7;
+import std::numeric::axpy_into as all_lib_546_8;
+import std::numeric::axpy3 as all_lib_547_9;
+import std::numeric::axpy3_into as all_lib_548_10;
+import std::numeric::axpy4 as all_lib_549_11;
+import std::numeric::axpy4_into as all_lib_550_12;
+import std::numeric::dot as all_lib_551_13;
+import std::numeric::norm2 as all_lib_552_14;
+import std::numeric::rms as all_lib_553_15;
+import std::numeric::rms_parts as all_lib_554_16;
+import std::numeric::scaled_residual as all_lib_555_17;
+import std::numeric::scaled_residual2 as all_lib_556_18;
+import std::numeric::add as all_lib_557_19;
+import std::numeric::sub as all_lib_558_20;
+import std::numeric::sum as all_lib_559_21;
+import std::numeric::mean as all_lib_560_22;
+import std::numeric::min_vec as all_lib_561_23;
+import std::numeric::max_vec as all_lib_562_24;
+import std::numeric::sum_sq as all_lib_563_25;
+import std::numeric::sd as all_lib_564_26;
+
+// std.parquet
+import std::parquet::read_parquet_schema as all_lib_567_0;
+import std::parquet::read_parquet as all_lib_568_1;
+import std::parquet::write_parquet as all_lib_569_2;
+
+// std.plot
+import std::plot::PlotTheme as all_lib_572_0;
+import std::plot::plot_theme_default as all_lib_573_1;
+import std::plot::plot_theme_make as all_lib_574_2;
+import std::plot::PlotBuilder as all_lib_575_3;
+import std::plot::plot_points as all_lib_576_4;
+import std::plot::plot_line as all_lib_577_5;
+import std::plot::plot_bar as all_lib_578_6;
+import std::plot::plot_hist as all_lib_579_7;
+import std::plot::plot_box as all_lib_580_8;
+import std::plot::plot_violin as all_lib_581_9;
+import std::plot::plot_density as all_lib_582_10;
+import std::plot::plot_qq as all_lib_583_11;
+import std::plot::plot_heatmap as all_lib_584_12;
+import std::plot::plot_errorbar as all_lib_585_13;
+import std::plot::plot_title as all_lib_586_14;
+import std::plot::plot_size as all_lib_587_15;
+import std::plot::plot_theme as all_lib_588_16;
+import std::plot::kde_auto_bandwidth as all_lib_589_17;
+import std::plot::kde_density as all_lib_590_18;
+import std::plot::qq_standardized as all_lib_591_19;
+import std::plot::qq_theoretical as all_lib_592_20;
+import std::plot::heat_color as all_lib_593_21;
+import std::plot::plot_svg as all_lib_594_22;
+import std::plot::plot_save as all_lib_595_23;
+import std::plot::Plot as all_lib_596_24;
+import std::plot::plot_new as all_lib_597_25;
+import std::plot::plot_add_points as all_lib_598_26;
+import std::plot::plot_add_line as all_lib_599_27;
+import std::plot::plot_add_bar as all_lib_600_28;
+import std::plot::plot_log_x as all_lib_601_29;
+import std::plot::plot_facet as all_lib_602_30;
+import std::plot::plot_heading as all_lib_603_31;
+import std::plot::plot_render as all_lib_604_32;
+import std::plot::plot_pairs as all_lib_605_33;
+import std::plot::plot_ecdf as all_lib_606_34;
+import std::plot::plot_correlogram as all_lib_607_35;
+
+// std.provenance
+import std::provenance::Provenance as all_lib_610_0;
+import std::provenance::TracedFrame as all_lib_611_1;
+import std::provenance::provenance_of_text as all_lib_612_2;
+import std::provenance::provenance_of_file as all_lib_613_3;
+import std::provenance::provenance_log as all_lib_614_4;
+import std::provenance::trace_frame as all_lib_615_5;
+import std::provenance::trace_log as all_lib_616_6;
+import std::provenance::prov_report as all_lib_617_7;
+
+// std.rational
+import std::rational::Rational as all_lib_620_0;
+import std::rational::rational_new as all_lib_621_1;
+import std::rational::rational_from_i64 as all_lib_622_2;
+import std::rational::rational_sqrt_exact as all_lib_623_3;
+import std::rational::rational_zero as all_lib_624_4;
+import std::rational::rational_one as all_lib_625_5;
+import std::rational::rational_clone as all_lib_626_6;
+import std::rational::rational_sign as all_lib_627_7;
+import std::rational::rational_is_zero as all_lib_628_8;
+import std::rational::rational_neg as all_lib_629_9;
+import std::rational::rational_cmp as all_lib_630_10;
+import std::rational::rational_eq as all_lib_631_11;
+import std::rational::rational_add as all_lib_632_12;
+import std::rational::rational_sub as all_lib_633_13;
+import std::rational::rational_mul as all_lib_634_14;
+import std::rational::rational_div as all_lib_635_15;
+import std::rational::rational_to_i64 as all_lib_636_16;
+import std::rational::rational_to_string as all_lib_637_17;
+
+// std.re
+import std::re::ReProg as all_lib_640_0;
+import std::re::re_detect as all_lib_641_1;
+import std::re::re_extract as all_lib_642_2;
+
+// std.report
+import std::report::model_table_latex as all_lib_645_0;
+import std::report::model_table_html as all_lib_646_1;
+
+// std.schema
+import std::schema::parse_int_col as all_lib_649_0;
+import std::schema::parse_float_col as all_lib_650_1;
+import std::schema::parse_bool_col as all_lib_651_2;
+import std::schema::parse_str_col as all_lib_652_3;
+import std::schema::parse_factor_col as all_lib_653_4;
+import std::schema::check_int_col as all_lib_654_5;
+import std::schema::check_float_col as all_lib_655_6;
+import std::schema::check_bool_col as all_lib_656_7;
+import std::schema::check_factor_col as all_lib_657_8;
+
+// std.select
+import std::select::train_split as all_lib_660_0;
+import std::select::kfold_ids as all_lib_661_1;
+import std::select::aic as all_lib_662_2;
+import std::select::bic as all_lib_663_3;
+import std::select::aicc as all_lib_664_4;
+import std::select::jackknife_mean as all_lib_665_5;
+import std::select::perm_p as all_lib_666_6;
+
+// std.snappy
+import std::snappy::snappy_max_output as all_lib_669_0;
+import std::snappy::snappy_decompress as all_lib_670_1;
+
+// std.sql
+import std::sql::sql as all_lib_673_0;
+
+// std.stats
+import std::stats::MissingPolicy as all_lib_676_0;
+import std::stats::n_missing as all_lib_677_1;
+import std::stats::mean as all_lib_678_2;
+import std::stats::sum_v as all_lib_679_3;
+import std::stats::median as all_lib_680_4;
+import std::stats::min_v as all_lib_681_5;
+import std::stats::max_v as all_lib_682_6;
+import std::stats::var_v as all_lib_683_7;
+import std::stats::sd as all_lib_684_8;
+import std::stats::quantile as all_lib_685_9;
+import std::stats::cov as all_lib_686_10;
+import std::stats::cor as all_lib_687_11;
+import std::stats::na as all_lib_688_12;
+
+// std.str
+import std::str::str_contains as all_lib_691_0;
+import std::str::str_starts_with as all_lib_692_1;
+import std::str::str_ends_with as all_lib_693_2;
+import std::str::str_replace as all_lib_694_3;
+import std::str::str_substring as all_lib_695_4;
+
+// std.synth
+import std::synth::synth_frame as all_lib_698_0;
+
+// std.sys
+import std::sys::run as all_lib_701_0;
+import std::sys::capture as all_lib_702_1;
+import std::sys::getenv as all_lib_703_2;
+import std::sys::cwd as all_lib_704_3;
+
+// std.thrift
+import std::thrift::ThriftReader as all_lib_707_0;
+import std::thrift::ThriftField as all_lib_708_1;
+import std::thrift::ThriftList as all_lib_709_2;
+import std::thrift::thrift_reader as all_lib_710_3;
+import std::thrift::thrift_reader_at as all_lib_711_4;
+import std::thrift::thrift_pos as all_lib_712_5;
+import std::thrift::thrift_last_ok as all_lib_713_6;
+import std::thrift::thrift_reset_last as all_lib_714_7;
+import std::thrift::thrift_field_id as all_lib_715_8;
+import std::thrift::thrift_field_kind as all_lib_716_9;
+import std::thrift::thrift_field_next as all_lib_717_10;
+import std::thrift::thrift_list_kind as all_lib_718_11;
+import std::thrift::thrift_list_count as all_lib_719_12;
+import std::thrift::thrift_read_field as all_lib_720_13;
+import std::thrift::thrift_next_field as all_lib_721_14;
+import std::thrift::thrift_read_bool as all_lib_722_15;
+import std::thrift::thrift_read_i32 as all_lib_723_16;
+import std::thrift::thrift_read_i64 as all_lib_724_17;
+import std::thrift::thrift_read_double as all_lib_725_18;
+import std::thrift::thrift_read_binary as all_lib_726_19;
+import std::thrift::thrift_read_list_header as all_lib_727_20;
+import std::thrift::thrift_skip as all_lib_728_21;
+import std::thrift::ThriftWriter as all_lib_729_22;
+import std::thrift::thrift_writer as all_lib_730_23;
+import std::thrift::thrift_write_bool as all_lib_731_24;
+import std::thrift::thrift_write_i32 as all_lib_732_25;
+import std::thrift::thrift_write_i64 as all_lib_733_26;
+import std::thrift::thrift_write_binary as all_lib_734_27;
+import std::thrift::thrift_write_list_header as all_lib_735_28;
+import std::thrift::thrift_write_struct_field as all_lib_736_29;
+import std::thrift::thrift_write_struct_element as all_lib_737_30;
+import std::thrift::thrift_write_struct_end as all_lib_738_31;
+import std::thrift::thrift_write_finish as all_lib_739_32;
+import std::thrift::thrift_write_i32_value as all_lib_740_33;
+import std::thrift::thrift_write_binary_value as all_lib_741_34;
+import std::thrift::thrift_writer_clone as all_lib_742_35;
+
+// std.time
+import std::time::Time as all_lib_745_0;
+import std::time::Duration as all_lib_746_1;
+import std::time::time_from_hms as all_lib_747_2;
+import std::time::time_hour as all_lib_748_3;
+import std::time::time_minute as all_lib_749_4;
+import std::time::time_second as all_lib_750_5;
+import std::time::time_to_string as all_lib_751_6;
+import std::time::time_parse as all_lib_752_7;
+import std::time::duration_from_hms as all_lib_753_8;
+import std::time::duration_from_secs as all_lib_754_9;
+import std::time::duration_as_secs as all_lib_755_10;
+import std::time::duration_add as all_lib_756_11;
+import std::time::duration_sub as all_lib_757_12;
+import std::time::duration_neg as all_lib_758_13;
+import std::time::duration_compare as all_lib_759_14;
+import std::time::time_plus as all_lib_760_15;
+import std::time::time_minus as all_lib_761_16;
+import std::time::time_diff as all_lib_762_17;
+
+// std.typed_csv
+import std::typed_csv::tf_from_table as all_lib_765_0;
+import std::typed_csv::tf_read_csv as all_lib_766_1;
+import std::typed_csv::read_csv_typed as all_lib_767_2;
+import std::typed_csv::read_csv_typed_infer as all_lib_768_3;
+import std::typed_csv::read_csv_typed_lenient as all_lib_769_4;
+import std::typed_csv::read_json_typed as all_lib_770_5;
+import std::typed_csv::read_json_typed_infer as all_lib_771_6;
+
+// std.typed_frame
+import std::typed_frame::Column as all_lib_774_0;
+import std::typed_frame::TypedFrame as all_lib_775_1;
+import std::typed_frame::SortKey as all_lib_776_2;
+import std::typed_frame::sort_key as all_lib_777_3;
+import std::typed_frame::sort_key_col as all_lib_778_4;
+import std::typed_frame::sort_key_asc as all_lib_779_5;
+import std::typed_frame::col_len as all_lib_780_6;
+import std::typed_frame::col_kind as all_lib_781_7;
+import std::typed_frame::tf_new as all_lib_782_8;
+import std::typed_frame::tf_names as all_lib_783_9;
+import std::typed_frame::tf_nrows as all_lib_784_10;
+import std::typed_frame::tf_ncols as all_lib_785_11;
+import std::typed_frame::tf_col_index as all_lib_786_12;
+import std::typed_frame::tf_has_col as all_lib_787_13;
+import std::typed_frame::tf_col_at as all_lib_788_14;
+import std::typed_frame::tf_col as all_lib_789_15;
+import std::typed_frame::tf_require_col as all_lib_790_16;
+import std::typed_frame::tf_kind as all_lib_791_17;
+import std::typed_frame::tf_kinds as all_lib_792_18;
+import std::typed_frame::tf_schema as all_lib_793_19;
+import std::typed_frame::tf_int_col as all_lib_794_20;
+import std::typed_frame::tf_float_col as all_lib_795_21;
+import std::typed_frame::tf_bool_col as all_lib_796_22;
+import std::typed_frame::tf_str_col as all_lib_797_23;
+import std::typed_frame::tf_factor_col as all_lib_798_24;
+import std::typed_frame::col_missing_mask as all_lib_799_25;
+import std::typed_frame::col_strings as all_lib_800_26;
+import std::typed_frame::col_rank_keys as all_lib_801_27;
+import std::typed_frame::col_key_tokens as all_lib_802_28;
+import std::typed_frame::tf_key_join as all_lib_803_29;
+import std::typed_frame::tf_row_key as all_lib_804_30;
+import std::typed_frame::col_take_rows as all_lib_805_31;
+import std::typed_frame::col_gather as all_lib_806_32;
+import std::typed_frame::tf_clone as all_lib_807_33;
+import std::typed_frame::tf_select as all_lib_808_34;
+import std::typed_frame::tf_take_rows as all_lib_809_35;
+import std::typed_frame::tf_filter_mask as all_lib_810_36;
+import std::typed_frame::tf_drop_na as all_lib_811_37;
+import std::typed_frame::tf_set_column as all_lib_812_38;
+import std::typed_frame::tf_to_dynamic as all_lib_813_39;
+import std::typed_frame::tf_from_dynamic as all_lib_814_40;
+import std::typed_frame::ColBuild as all_lib_815_41;
+import std::typed_frame::col_builder as all_lib_816_42;
+import std::typed_frame::col_build_push as all_lib_817_43;
+import std::typed_frame::col_build_push_missing as all_lib_818_44;
+import std::typed_frame::col_build_finish as all_lib_819_45;
+import std::typed_frame::col_is_missing as all_lib_820_46;
+import std::typed_frame::col_to_string as all_lib_821_47;
+import std::typed_frame::col_float as all_lib_822_48;
+import std::typed_frame::col_int as all_lib_823_49;
+import std::typed_frame::col_bool as all_lib_824_50;
+import std::typed_frame::col_str as all_lib_825_51;
+import std::typed_frame::col_factor as all_lib_826_52;
+import std::typed_frame::tf_key_token as all_lib_827_53;
+import std::typed_frame::tf_order_rows as all_lib_828_54;
+import std::typed_frame::tf_arrange_keys as all_lib_829_55;
+
+// std.typed_join
+import std::typed_join::TypedJoinResult as all_lib_832_0;
+import std::typed_join::tf_join_inner as all_lib_833_1;
+import std::typed_join::tf_join_left as all_lib_834_2;
+import std::typed_join::tf_join_right as all_lib_835_3;
+import std::typed_join::tf_join_full as all_lib_836_4;
+import std::typed_join::tf_join_frame as all_lib_837_5;
+import std::typed_join::tf_join_audit_summary as all_lib_838_6;
+
+// std.typed_stats
+import std::typed_stats::tf_n_missing as all_lib_841_0;
+import std::typed_stats::tf_mean as all_lib_842_1;
+import std::typed_stats::tf_sum as all_lib_843_2;
+import std::typed_stats::tf_var as all_lib_844_3;
+import std::typed_stats::tf_sd as all_lib_845_4;
+import std::typed_stats::tf_quantile as all_lib_846_5;
+import std::typed_stats::tf_cov as all_lib_847_6;
+import std::typed_stats::tf_min as all_lib_848_7;
+import std::typed_stats::tf_max as all_lib_849_8;
+import std::typed_stats::tf_median as all_lib_850_9;
+import std::typed_stats::tf_cor as all_lib_851_10;
+import std::typed_stats::tf_describe as all_lib_852_11;
+import std::typed_stats::tf_describe_policy as all_lib_853_12;
+
+// std.typed_window
+import std::typed_window::WindowExpr as all_lib_856_0;
+import std::typed_window::WindowSpec as all_lib_857_1;
+import std::typed_window::window_spec as all_lib_858_2;
+import std::typed_window::tf_window_mutate as all_lib_859_3;
+
+// std.validate
+import std::validate::Check as all_lib_862_0;
+import std::validate::check_new as all_lib_863_1;
+import std::validate::check_range as all_lib_864_2;
+import std::validate::ValidReport as all_lib_865_3;
+import std::validate::validate as all_lib_866_4;
+import std::validate::report_string as all_lib_867_5;
+
+fun main() { }
