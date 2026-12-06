@@ -1,0 +1,18 @@
+// A self-referential tree compiles and runs: `Idx<Node>` is a plain handle,
+// `Arena::get` returns an owned copy. No `Rc<RefCell>`/`Pin`/raw pointers.
+struct Node { value: Int64, next: Option<Idx<Node>> }
+
+fun main() {
+    var a = Arena<Node>::new();
+    val first = a.alloc(Node { value: 1, next: None });
+    val second = a.alloc(Node { value: 2, next: None });
+    println(a.set(second, Node { value: 2, next: Some(first) }));
+    match (a.get(second)) {
+        Some(n) -> println(n.value),
+        None -> println(0),
+    }
+    match (a.get(first)) {
+        Some(m) -> println(m.value),
+        None -> println(0),
+    }
+}

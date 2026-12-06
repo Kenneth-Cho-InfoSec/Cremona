@@ -1,0 +1,439 @@
+// ---- standard-library imports used by the tour below ---------------
+import std::math::sqrt;
+import std::math::abs;
+import std::math::pow_int;
+import std::numeric::sum;
+import std::numeric::dot;
+import std::numeric::norm2;
+import std::numeric::axpy;
+import std::stats::mean;
+import std::stats::n_missing;
+import std::stats::MissingPolicy;
+import std::dist::normal_cdf;
+import std::dist::normal_quantile;
+import std::autodiff::Dual;
+import std::autodiff::dual_const;
+import std::autodiff::dual_mul;
+import std::autodiff::dual_sub;
+import std::autodiff::seed;
+import std::str::str_contains;
+import std::str::str_replace;
+import std::str::str_substring;
+import std::re::re_detect;
+import std::date::Date;
+import std::date::date_from_ymd;
+import std::date::date_to_string;
+import std::date::date_add_days;
+import std::time::Time;
+import std::time::time_from_hms;
+import std::time::time_to_string;
+import std::checked::add_i32;
+import std::complex::cnew;
+import std::complex::cmul;
+import std::complex::cabs;
+import std::integer::gcd_i64_checked;
+import std::integer::isqrt_i64;
+import std::rational::rational_from_i64;
+import std::rational::rational_add;
+import std::rational::rational_to_string;
+import std::frame::DynamicFrame;
+import std::frame::frame_col;
+import std::frame::frame_group_mean;
+import std::sql::sql;
+import std::plot::plot_new;
+import std::plot::plot_add_points;
+import std::plot::plot_render;
+import std::validate::Check;
+import std::validate::check_range;
+import std::validate::validate;
+import std::validate::report_string;
+import std::provenance::provenance_of_text;
+import std::provenance::prov_report;
+
+// =====================================================================
+// Cremona language showcase
+// A single program touching the core syntax, ownership, containers,
+// and the standard library. Run with:  cremona run examples/showcase.cremona
+// =====================================================================
+
+// ---- structs, tuple structs, enums --------------------------------
+struct Point {
+    x: Float64,
+    y: Float64
+}
+
+struct Meters(Float64);
+
+enum Shape {
+    Circle(Float64),
+    Rect(Float64, Float64),
+    Empty
+}
+
+// ---- functions, if-expressions, match guards ----------------------
+fun area(s: Shape): Float64 {
+    match (s) {
+        Shape::Circle(r) -> 3.141592653589793 * r * r,
+        Shape::Rect(w, h) -> w * h,
+        Shape::Empty -> 0.0,
+    }
+}
+
+fun classify(n: Int64): String {
+    match (n) {
+        x if x < 0 -> "negative",
+        x if x == 0 -> "zero",
+        _ -> "positive",
+    }
+}
+
+fun add(a: Int32, b: Int32): Int32 {
+    a + b
+}
+
+// Overload by arity.
+fun add(a: Int32, b: Int32, c: Int32): Int32 {
+    a + b + c
+}
+
+// UFCS target: v.double() works because of this free function.
+fun double(x: Int32): Int32 {
+    x * 2
+}
+
+// Named functions for map / filter / fold.
+fun twice(x: Float64): Float64 { x * 2.0 }
+fun positive(x: Float64): Bool { x > 0.0 }
+fun plus(acc: Float64, x: Float64): Float64 { acc + x }
+
+// Recursion.
+fun fib(n: Int32): Int32 {
+    if (n < 2) { n } else { fib(n - 1) + fib(n - 2) }
+}
+
+// Borrowing: read through &T, mutate through &mut T.
+fun bump(r: &mut Int32) {
+    *r = *r + 1;
+}
+
+fun magnitude(p: &Point): Float64 {
+    p.x * p.x + p.y * p.y
+}
+
+fun main() {
+    // ---- literals, typed casts, interpolation, multi-arg println ----
+    var a = 1 as Int64;
+    var b: Int64 = 2;
+    val pi = 3.14159;
+    val name = "world";
+    println("hello $name, ${a + b}, pi=$pi");
+    println(7, "seven", true);
+
+    // ---- arithmetic, comparison chains, short-circuit ------------
+    println(div(17, 5), mod(17, 5));
+    println(0 < a < 10);
+    println(short_and(false, true) || short_or(false, true));
+
+    // ---- if-expression, unless / until / postfix if --------------
+    val parity = if (a % 2 == 0) { "even" } else { "odd" };
+    println(parity);
+    unless (parity == "odd") { println("unexpected"); }
+    var u = 0;
+    until (u == 3) { u += 1; }
+    println(u);
+    println("postfix") if true;
+
+    // ---- loops: while, for ranges, for-in, continue/break --------
+    var total = 0;
+    var i = 1;
+    while (i <= 10) {
+        if (i % 2 == 0) { i += 1; continue; }
+        total += i;
+        i += 1;
+    }
+    println(total);
+    var closed = 0;
+    for (j in 1..=5) { closed += j; }
+    println(closed);
+    for (k in 0..3) { print(k); }
+    println("");
+    val found = loop {
+        if (i > 20) { break i; }
+        i += 1;
+    };
+    println(found);
+
+    // ---- vectors, indexing from the end, slicing, sort ----------
+    var v = vec![3.0, 1.0, 2.0];
+    v.push(4.0);
+    println(v);
+    println(v[0], v[^1]);
+    println(v.slice(1, 3));
+    v.sort();
+    println(v);
+    val order = vec![30, 10, 20].order();
+    println(order);
+    var ints = vec![5, 3, 9, 1];
+    ints.sort();
+    println(ints);
+
+    // ---- comprehension, map/filter/fold, pipes ------------------
+    val doubled: Vec<Float64> = [x * 2.0 for x in v];
+    println(doubled);
+    val evens: Vec<Float64> = [x for x in v if mod(x as Int64, 2) == 0];
+    println(evens);
+    println(map(v.clone(), twice));
+    println(filter(v.clone(), positive));
+    println(fold(v.clone(), 0.0, plus));
+    println(21 |> double |> add(1));
+
+    // ---- multi-assign swap, destructuring -----------------------
+    var p = 1;
+    var q = 2;
+    p, q = q, p;
+    println(p, q);
+    val pt = Point { x: 3.0, y: 4.0 };
+    val Point { x, y } = pt;
+    println(x, y);
+
+    // ---- Option / Result, ?, let-else, if-let, while-let, ?? ----
+    println(find(7) ?? -1 as Int64);
+    println(find(-2) ?? -1 as Int64);
+    println(safe_div(10, 2));
+    println(safe_div(10, 0));
+    show(5);
+    show(-1);
+    var stack = vec![1, 2, 3];
+    while let Some(top) = stack.pop() {
+        print(top);
+    }
+    println("");
+    if let Some(z) = find(3) && z > 1 {
+        println("if-let chain: $z");
+    }
+
+    // ---- structs, tuple structs, enums, match -----------
+    println(area(Shape::Circle(2.0)));
+    println(area(Shape::Rect(3.0, 4.0)));
+    println(area(Shape::Empty));
+    println(classify(-1), classify(0), classify(9));
+    val m = Meters(1.5);
+    println(m.0);
+    println(magnitude(&pt));
+
+    // ---- ownership: borrow, &mut, clone -------------------------
+    var counter = 10;
+    bump(&mut counter);
+    println(counter);
+    val shared = &counter;
+    println(*shared);
+    val copy = v.clone();
+    println(copy.len());
+    println(fib(10));
+
+    // ---- StringIndex -------------------------------------------------
+    val idx = StringIndex::new();
+    println(idx.get_or_insert("alpha"));
+    println(idx.get_or_insert("beta"));
+    println(idx.get("alpha"));
+    println(idx.keys());
+
+    // ---- Mat ---------------------------------------------------------
+    val idm = mat_identity(2);
+    println(idm);
+    println(idm.clone().det());
+
+    // ---- Factor ------------------------------------------------------
+    val fct = factor_from_strings(vec!["b", "a", "b", "c"]);
+    println(fct.levels());
+    println(fct.codes());
+
+    // ---- type_name, to_string, casts --------------------------------
+    println(type_name(v));
+    println(type_name(Some(1 as Int64)));
+    println(123 as Float64);
+    println(to_string(42 as Int64) + "!");
+
+    stdlib_tour();
+}
+
+// Helpers for the showcase.
+fun div(a: Int64, b: Int64): Int64 { a / b }
+fun mod(a: Int64, b: Int64): Int64 { a % b }
+fun short_and(a: Bool, b: Bool): Bool { a && b }
+fun short_or(a: Bool, b: Bool): Bool { a || b }
+
+fun find(n: Int64): Option<Int64> {
+    if (n > 0) { return Some(n); }
+    return None;
+}
+
+fun safe_div(a: Int64, b: Int64): Result<Int64, String> {
+    if (b == 0) { return Err("divide by zero"); }
+    return Ok(a / b);
+}
+
+fun show(n: Int64) {
+    let Some(x) = find(n) else {
+        println("no value");
+        return;
+    };
+    println("value $x");
+}
+// =====================================================================
+// Standard-library tour: units, math/numeric, stats, distributions,
+// autodiff, strings/regex, dates/times, checked integer math, complex,
+// exact rationals, frames + SQL + plotting, validation, provenance,
+// typed arrays, RNG, and deterministic parallelism.
+// =====================================================================
+
+fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
+    return d / t;
+}
+
+// Autodiff target: f(x) = (x - 2)^2 over dual numbers.
+fun dual_square(p: Vec<Dual>): Dual {
+    val e = dual_sub(p[0], dual_const(2.0));
+    return dual_mul(e, e);
+}
+
+fun stdlib_tour() {
+    // ---- units of measure -------------------------------------------
+    println("speed=" + to_string(speed(100.0, 9.58)));
+    val v_kmh: Float64 @km/h = 72.0;
+    val v_ms: Float64 @m/s = v_kmh;   // automatic scale conversion
+    println("m/s=" + to_string(v_ms));
+
+    // ---- math and numeric kernels -----------------------------------
+    println(sqrt(2.0), abs(-3.5), pow_int(2.0, 10 as Int64));
+    val xs = vec![1.0, 2.0, 3.0];
+    val ys = vec![4.0, 5.0, 6.0];
+    println(sum(&xs), dot(&xs, &ys), norm2(&xs));
+    println(axpy(2.0, &xs, 1.0, &ys));
+
+    // ---- statistics over explicit missing values --------------------
+    val col: Vec<Missing<Float64>> = vec![
+        Missing::Present(2.0), Missing::Present(4.0), Missing,
+        Missing::Present(8.0)
+    ];
+    println(n_missing(col.clone()));
+    println(mean(col.clone(), MissingPolicy::Skip));
+    println(mean(col, MissingPolicy::Propagate));
+
+    // ---- distributions ----------------------------------------------
+    println(normal_cdf(1.0, 0.0, 1.0));
+    println(normal_quantile(0.975, 0.0, 1.0));
+
+    // ---- forward-mode automatic differentiation ---------------------
+    val seeded = seed(vec![3.0], 0 as Int64);
+    println("d/dx (x-2)^2 at 3 = " + to_string(dual_square(seeded).d));
+
+    // ---- strings and regex ------------------------------------------
+    val msg = "Cremona is a memory-safe language";
+    println(str_contains(msg.clone(), "safe"));
+    println(str_replace(msg.clone(), "safe", "sound"));
+    println(str_substring(msg.clone(), 0 as Int64, 7 as Int64));
+    println(re_detect("[a-z]+", "abc123"));
+    println(re_detect("^[0-9]+$", "12a"));
+
+    // ---- dates and times --------------------------------------------
+    val d = match (date_from_ymd(2024 as Int64, 2 as Int64, 29 as Int64)) {
+        Some(x) -> x,
+        None -> date_add_days(match (date_from_ymd(1970 as Int64, 1 as Int64, 1 as Int64)) {
+            Some(y) -> y,
+            None -> panic_date(),
+        }, 0 as Int64),
+    };
+    println(date_to_string(d));
+    println(date_to_string(date_add_days(d, 1 as Int64)));
+    val t = match (time_from_hms(23 as Int64, 59 as Int64, 30 as Int64)) {
+        Some(x) -> x,
+        None -> time_from_hms(0 as Int64, 0 as Int64, 0 as Int64) ?? panic_time(),
+    };
+    println(time_to_string(t));
+
+    // ---- checked integer math ---------------------------------------
+    println(add_i32(2147483647 as Int32, 1 as Int32));
+    println(gcd_i64_checked(48 as Int64, 18 as Int64));
+    println(isqrt_i64(144 as Int64));
+
+    // ---- complex numbers and exact rationals ------------------------
+    val z = cnew(1.0, 2.0);
+    val w = cnew(3.0, 4.0);
+    println(cmul(&z, &w).re, cmul(&z, &w).im);
+    println(cabs(&z));
+    let Some(half) = rational_from_i64(1 as Int64, 2 as Int64) else {
+        println("rational failed");
+        return;
+    };
+    let Some(third) = rational_from_i64(1 as Int64, 3 as Int64) else {
+        println("rational failed");
+        return;
+    };
+    val rsum = rational_add(&half, &third);
+    println(rational_to_string(&rsum));
+
+    // ---- frames, SQL, and plotting ----------------------------------
+    val f = DynamicFrame {
+        names: vec!["g", "x"],
+        cols: vec![vec!["a", "a", "b", "b"], vec!["1", "2", "3", "4"]],
+        nrows: 4 as Int64
+    };
+    val grouped = frame_group_mean(&f, "g", "x");
+    println(frame_col(&grouped, "mean"));
+    let Ok(q) = sql(&f, "SELECT g, SUM(x) FROM f GROUP BY g ORDER BY g") else {
+        println("sql failed");
+        return;
+    };
+    println(q.cols);
+    // ---- data validation contracts ----------------------------------
+    val specs: Vec<Check> = vec![check_range("x", 0.0, 10.0)];
+    val allowed: Vec<Vec<String>> = vec![];
+    val report = validate(&f, specs, allowed);
+    println(report_string(&report));
+
+    val svg = match (plot_new(f) |> plot_add_points("g", "x") |> plot_render) {
+        Ok(s) -> "svg(" + to_string(s.len()) + " bytes)",
+        Err(e) -> e,
+    };
+    println(svg);
+
+
+    // ---- provenance --------------------------------------------------
+    val prov = provenance_of_text("inline", "g,x\na,1\n");
+    println(prov_report(&prov));
+
+    // ---- typed multi-dimensional arrays ----------------------------
+    var md = Array<Float64, 2>::from_vec(vec![2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    md[0, 1] = 20.0;
+    println(md.shape(), md[0, 1], md.len());
+    var dynmd = ArrayD<Int64>::zeros(vec![2, 2]);
+    dynmd[1, 1] = 9;
+    println(dynmd.rank(), dynmd[1, 1]);
+
+    // ---- RNG and deterministic parallelism --------------------------
+    val rng = rng_seeded(42 as Int64);
+    println(rng.next_f64() >= 0.0 && rng.next_f64() < 1.0);
+    var big: Vec<Float64> = vec![];
+    var i = 0 as Int64;
+    while (i < 1000 as Int64) {
+        big.push(i as Float64);
+        i += 1 as Int64;
+    }
+    println(par_sum(big.clone(), 1 as Int64) == par_sum(big, 4 as Int64));
+}
+
+// Fallbacks that never run; they only satisfy the total match arms.
+fun panic_date(): Date {
+    return match (date_from_ymd(1970 as Int64, 1 as Int64, 1 as Int64)) {
+        Some(d) -> d,
+        None -> Date { days: 0 as Int64 },
+    };
+}
+
+fun panic_time(): Time {
+    return match (time_from_hms(0 as Int64, 0 as Int64, 0 as Int64)) {
+        Some(t) -> t,
+        None -> panic_time(),
+    };
+}

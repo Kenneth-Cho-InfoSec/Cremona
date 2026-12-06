@@ -1,0 +1,6 @@
+global val PI: Float64 = 3.14;
+
+fun main() {
+    PI = 4.0;
+    println(PI);
+}

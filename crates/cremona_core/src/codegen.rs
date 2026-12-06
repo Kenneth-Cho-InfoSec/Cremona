@@ -20,6 +20,8 @@ const PRELUDE: &str = r#"
 #include <unistd.h>
 #include <limits.h>
 #include <sys/wait.h>
+#include <time.h>
+#include <errno.h>
 
 static int32_t v_f2i32(double v) {
     if (isnan(v)) return 0;
@@ -48,6 +50,10 @@ static void *valloc_or_abort(size_t n) {
 }
 
 typedef struct { char *s; int64_t len; } VStr;
+/* Phase 4: Bytes owns a byte buffer (same layout as VStr, distinct type name). */
+typedef struct { char *s; int64_t len; } VBytes;
+/* Phase 4/9.3: non-owning zero-copy view into Bytes; no drop. */
+typedef struct { char *s; int64_t len; } VBytesView;
 
 static VStr vstr_from_c(const char *c) {
     size_t n = strlen(c);
@@ -149,6 +155,81 @@ static VStr vsys_cwd(void) {
     char buf[4096];
     if (!getcwd(buf, sizeof buf)) return (VStr){NULL, 0};
     return vstr_from_c(buf);
+}
+
+static int64_t vsys_time_unix(void) {
+    return (int64_t)time(NULL);
+}
+
+static int64_t vsys_monotonic_ns(void) {
+#if defined(CLOCK_MONOTONIC)
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+        return (int64_t)ts.tv_sec * 1000000000LL + (int64_t)ts.tv_nsec;
+    }
+#endif
+    return (int64_t)time(NULL) * 1000000000LL;
+}
+
+static void vsys_sleep_ms(int64_t ms) {
+    if (ms <= 0) return;
+    struct timespec ts;
+    ts.tv_sec = (time_t)(ms / 1000);
+    ts.tv_nsec = (long)((ms % 1000) * 1000000LL);
+    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {
+        /* retry */
+    }
+}
+
+static VStr vsys_os_name(void) {
+#if defined(__APPLE__)
+    return vstr_from_c("macos");
+#elif defined(_WIN32)
+    return vstr_from_c("windows");
+#elif defined(__linux__)
+    return vstr_from_c("linux");
+#else
+    return vstr_from_c("unknown");
+#endif
+}
+
+static VStr vsys_os_arch(void) {
+#if defined(__aarch64__) || defined(_M_ARM64)
+    return vstr_from_c("aarch64");
+#elif defined(__x86_64__) || defined(_M_X64)
+    return vstr_from_c("x86_64");
+#elif defined(__arm__) || defined(_M_ARM)
+    return vstr_from_c("arm");
+#elif defined(__i386__) || defined(_M_IX86)
+    return vstr_from_c("x86");
+#else
+    return vstr_from_c("unknown");
+#endif
+}
+
+static int64_t vsys_cpu_count(void) {
+#if defined(_SC_NPROCESSORS_ONLN)
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    if (n > 0) return (int64_t)n;
+#endif
+    return 1;
+}
+
+static VStr vsys_home_dir(void) {
+    const char *h = getenv("HOME");
+#if defined(_WIN32)
+    if (!h) h = getenv("USERPROFILE");
+#endif
+    if (!h) return vstr_from_c("");
+    return vstr_from_c(h);
+}
+
+static VStr vsys_temp_dir(void) {
+    const char *t = getenv("TMPDIR");
+    if (!t) t = getenv("TMP");
+    if (!t) t = getenv("TEMP");
+    if (!t) t = "/tmp";
+    return vstr_from_c(t);
 }
 static VStr vstr_trim(VStr v) {
     int64_t a = 0, b = v.s ? v.len : 0;
@@ -754,6 +835,7 @@ pub fn lower_bundle(checked: &Checked) -> Result<crate::foreign::CodegenBundle, 
         cur_move: false,
         fn_ret: Ty::Unit,
         loop_stack: vec![],
+        bounds_proofs: vec![],
         cur_module: String::new(),
         aliases: checked.aliases.clone(),
         fun_set: checked
@@ -800,6 +882,14 @@ pub fn lower_bundle(checked: &Checked) -> Result<crate::foreign::CodegenBundle, 
         }
         g.emit_proto(f);
     }
+    for fd in &checked.program.foreign_decls {
+        let params = fd.params.iter().map(|p| g.cty(&p.ty)).collect::<Vec<_>>().join(", ");
+        let ret = g.cty(&fd.ret);
+        let ret = if ret == "void" { "void".to_string() } else { ret };
+        let sym = fd.symbol.clone().unwrap_or_else(|| fd.name.clone());
+        g.out.push_str(&format!("extern {} {}({});\n", ret, sym, if params.is_empty() { "void".to_string() } else { params }));
+    }
+    g.emit_globals()?;
     for f in &checked.program.funs {
         g.emit_fun(f)?;
     }
@@ -831,6 +921,10 @@ enum LNode {
     Factor(String),
     Union(String),
     StringIndex(String),
+    Map(String),
+    Arena(String),
+    Idx(String),
+    Pair(String),
 }
 
 struct Gen<'a> {
@@ -865,6 +959,9 @@ struct Gen<'a> {
     fn_ret: Ty,
     /// lexically enclosing loops (innermost last) for break/continue lowering.
     loop_stack: Vec<LoopInfo>,
+    /// Proven in-bounds index facts: `for <var> in 0..<base>.len()` whose
+    /// body never mutates `<base>`. Used to omit redundant bounds checks.
+    bounds_proofs: Vec<BoundsProof>,
     /// Module whose function is being emitted ("" for the entry).
     cur_module: String,
     foreign_sites: Vec<crate::foreign::ForeignCallSite>,
@@ -905,9 +1002,58 @@ struct LoopValue {
     label: String,
 }
 
+/// A proven in-bounds index fact: `for <var> in 0..<base>.len()` where the
+/// body never mutates `<base>`. Indexing `<base>[<var>]` then needs no
+/// bounds check — the loop condition already guarantees `0 <= var < len`.
+struct BoundsProof {
+    /// Mangled C name of the loop variable.
+    var: String,
+    /// C lvalue of the indexed base.
+    base: String,
+}
+
 impl<'a> Gen<'a> {
     fn ty_of(&self, id: NodeId) -> Ty {
         self.checked.types.get(&id).cloned().unwrap_or(Ty::Unit)
+    }
+
+    /// Whether `name` resolves to a module-level global (no local/parameter
+    /// with the same name shadows it).
+    fn is_global(&self, name: &str) -> bool {
+        self.checked.globals.contains_key(name)
+            && !self.vartypes.contains_key(&mangle(name))
+            && !self.owned.contains_key(&mangle(name))
+    }
+
+    /// Emit file-scope storage for every `global` and the one-shot initializer
+    /// called at the top of `main`. Types are Copy-only (sema enforces), so
+    /// plain assignment is a complete initialization.
+    fn emit_globals(&mut self) -> Result<(), Ice> {
+        let globals = self.checked.program.globals.clone();
+        if globals.is_empty() {
+            return Ok(());
+        }
+        for g in &globals {
+            self.out.push_str(&format!(
+                "static {} {};\n",
+                self.cty(&g.ty),
+                global_cname(&g.name)
+            ));
+        }
+        self.out.push_str("static void cremona_init_globals(void) {\n");
+        for g in &globals {
+            self.push_frame();
+            let saved = self.cur_move;
+            self.cur_move = false;
+            let v = self.emit_expr(&g.init)?;
+            self.cur_move = saved;
+            self.out
+                .push_str(&format!("{} = {};\n", global_cname(&g.name), v));
+            self.flush_nulls();
+            self.pop_frame();
+        }
+        self.out.push_str("}\n\n");
+        Ok(())
     }
 
     /// Resolved type of a place. Used by index lowering to choose the
@@ -939,6 +1085,45 @@ impl<'a> Gen<'a> {
         }
     }
 
+    /// If `for <var> in 0..<base>.len()` provably indexes `<base>` in bounds,
+    /// return the fact to install while lowering the body. Requires the bound
+    /// to be exactly `<base>.len` (snapshot at loop entry) and the body to
+    /// neither mutate nor shadow `<base>` or `<var>`.
+    fn range_bounds_proof(
+        &self,
+        var: &str,
+        lo: &Expr,
+        hi: &Expr,
+        body: &Block,
+    ) -> Option<BoundsProof> {
+        if !matches!(&lo.kind, ExprKind::Int(0)) {
+            return None;
+        }
+        let recv = match &hi.kind {
+            ExprKind::Method {
+                receiver,
+                method,
+                args,
+                ..
+            } if method == "len" && args.is_empty() => receiver.as_ref(),
+            ExprKind::Field { base, field, .. } if field == "len" => base.as_ref(),
+            _ => return None,
+        };
+        let place = expr_place(recv)?;
+        let root = place_root_var(&place)?;
+        if block_can_mutate(body, &root)
+            || block_shadows_or_assigns(body, &root)
+            || block_shadows_or_assigns(body, var)
+            || block_assigns_var(body, var)
+        {
+            return None;
+        }
+        Some(BoundsProof {
+            var: mangle(var),
+            base: place_lvalue(&place, self),
+        })
+    }
+
     /// Emit one bounds-checked linear offset for `base` and return the C
     /// expression. Indices are evaluated once, left to right. The caller
     /// supplies the base type and its C lvalue so reads and writes share
@@ -964,11 +1149,20 @@ impl<'a> Gen<'a> {
                     return Err(Ice("Vec index arity".into()));
                 }
                 let i = &idx_tmps[0];
-                self.out.push_str(&format!(
-                    "if ({i} < 0 || {i} >= {base}.len) {{ fprintf(stderr, \"index out of bounds\\n\"); abort(); }}\n",
-                    i = i,
-                    base = base
-                ));
+                // Bounds-check elision: `for i in 0..v.len()` already proves
+                // `0 <= i < v.len` when the body never mutates `v`.
+                let proven = indices.len() == 1
+                    && self.bounds_proofs.iter().any(|p| {
+                        p.base == base
+                            && matches!(&indices[0].kind, ExprKind::Var(n) if mangle(n) == p.var)
+                    });
+                if !proven {
+                    self.out.push_str(&format!(
+                        "if ({i} < 0 || {i} >= {base}.len) {{ fprintf(stderr, \"index out of bounds\\n\"); abort(); }}\n",
+                        i = i,
+                        base = base
+                    ));
+                }
                 Ok(i.clone())
             }
             Ty::Generic { base: b, args } if b == "Mat" && args.is_empty() => {
@@ -1258,6 +1452,12 @@ impl<'a> Gen<'a> {
             // compiler bug, never user input.
             Ty::Named(n) => unreachable!("unresolved type {}", n),
             Ty::Generic { base, args } if base == "Rng" && args.is_empty() => "VRng".to_string(),
+            // Phase 4 `Bytes` reuses the VStr byte buffer layout (VBytes name declared in header).
+            Ty::Generic { base, args } if base == "Bytes" && args.is_empty() => "VStr".to_string(),
+            Ty::Generic { base, args } if base == "BytesView" && args.is_empty() => "VBytesView".to_string(),
+            Ty::Generic { base, args } if base == "Pair" && args.len() == 1 => format!("VPair_{}", ctype_arg(&args[0])),
+            Ty::Generic { base, args } if base == "F64x4" && args.is_empty() => "VF64x4".to_string(),
+            Ty::Generic { base, args } if base == "I32x8" && args.is_empty() => "VI32x8".to_string(),
             Ty::Generic { base, args } => ctype_inst(base, args),
             // Unreachable: any error aborts before lowering (see tripwire
             // in `lower`); maps like `Unit` so codegen stays total.
@@ -1833,6 +2033,14 @@ impl<'a> Gen<'a> {
                             out.push(LNode::Factor(key));
                         } else if base == "StringIndex" {
                             out.push(LNode::StringIndex(key));
+                        } else if base == "Map" {
+                            out.push(LNode::Map(key));
+                        } else if base == "Arena" {
+                            out.push(LNode::Arena(key));
+                        } else if base == "Idx" {
+                            out.push(LNode::Idx(key));
+                        } else if base == "Pair" {
+                            out.push(LNode::Pair(key));
                         } else {
                             out.push(LNode::Union(key));
                         }
@@ -1878,6 +2086,14 @@ impl<'a> Gen<'a> {
                 LNode::Factor(key.clone())
             } else if base == "StringIndex" {
                 LNode::StringIndex(key.clone())
+            } else if base == "Map" {
+                LNode::Map(key.clone())
+            } else if base == "Arena" {
+                LNode::Arena(key.clone())
+            } else if base == "Idx" {
+                LNode::Idx(key.clone())
+            } else if base == "Pair" {
+                LNode::Pair(key.clone())
             } else {
                 LNode::Union(key.clone())
             };
@@ -2101,7 +2317,7 @@ impl<'a> Gen<'a> {
     }
     fn emit_union_layout(&mut self, key: &str) -> Result<(), Ice> {
         let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
-        if base == "Vec" || base == "Mat" || base == "Factor" || base == "StringIndex" {
+        if base == "Vec" || base == "Mat" || base == "Factor" || base == "StringIndex" || base == "Map" {
             return Ok(());
         }
         let ct = ctype_inst(&base, &args);
@@ -2127,7 +2343,55 @@ impl<'a> Gen<'a> {
         Ok(())
     }
 
+    /// Phase 7.3: bounds-checked `load`/`store` between a SIMD value and a
+    /// `Vec<Float64>`/`Vec<Int32>`. Emitted after layouts (needs `Option`).
+    fn emit_simd_load_store(&mut self) {
+        for (base, elem, ct, n) in [
+            ("F64x4", Ty::Float64, "VVec_Float64", 4usize),
+            ("I32x8", Ty::Int32, "VVec_Int32", 8usize),
+        ] {
+            let simd = Ty::Generic { base: base.to_string(), args: vec![] };
+            let opt = ctype_inst("Option", std::slice::from_ref(&simd));
+            // Only emitted when `load`/`store` recorded the Option layout.
+            if !self.has_inst("Vec", std::slice::from_ref(&elem))
+                || !self.has_inst("Option", std::slice::from_ref(&simd))
+            {
+                continue;
+            }
+            let name = if base == "F64x4" { "vf64x4" } else { "vi32x8" };
+            let vt = if base == "F64x4" { "VF64x4" } else { "VI32x8" };
+            self.out.push_str(&format!(
+                "static {opt} {name}_load({ct} *v, int64_t at) {{\n  {opt} r;\n  if (at < 0 || at + {n} > v->len) {{ r.tag = 1; return r; }}\n  {vt} x;\n  for (int i = 0; i < {n}; ++i) x.v[i] = v->data[at + i];\n  r.tag = 0; r.u.v0.v___0 = x;\n  return r;\n}}\n",
+                opt=opt, name=name, ct=ct, n=n, vt=vt
+            ));
+            self.out.push_str(&format!(
+                "static int {name}_store({ct} *v, int64_t at, {vt} x) {{\n  if (at < 0 || at + {n} > v->len) return 0;\n  for (int i = 0; i < {n}; ++i) v->data[at + i] = x.v[i];\n  return 1;\n}}\n",
+                name=name, ct=ct, n=n, vt=vt
+            ));
+        }
+    }
+
     fn emit_adts(&mut self) -> Result<(), Ice> {
+        // Phase 9 `Pair<T>`: two disjoint owned values.
+        // (typedefs for Pair<T> emitted per-instantiation below)
+        self.out.push_str("typedef struct { double v[4]; } VF64x4;\n");
+        self.out.push_str("typedef struct { int32_t v[8]; } VI32x8;\n");
+        self.out.push_str(concat!(
+            "static VF64x4 vf64x4_add(VF64x4 a, VF64x4 b){VF64x4 r;for(int i=0;i<4;++i)r.v[i]=a.v[i]+b.v[i];return r;}\n",
+            "static VF64x4 vf64x4_sub(VF64x4 a, VF64x4 b){VF64x4 r;for(int i=0;i<4;++i)r.v[i]=a.v[i]-b.v[i];return r;}\n",
+            "static VF64x4 vf64x4_mul(VF64x4 a, VF64x4 b){VF64x4 r;for(int i=0;i<4;++i)r.v[i]=a.v[i]*b.v[i];return r;}\n",
+            "static VF64x4 vf64x4_div(VF64x4 a, VF64x4 b){VF64x4 r;for(int i=0;i<4;++i)r.v[i]=a.v[i]/b.v[i];return r;}\n",
+            "static double vf64x4_sum(VF64x4 a){double s=0;for(int i=0;i<4;++i)s+=a.v[i];return s;}\n",
+            "static double vf64x4_min(VF64x4 a){double m=a.v[0];for(int i=1;i<4;++i)if(a.v[i]<m)m=a.v[i];return m;}\n",
+            "static double vf64x4_max(VF64x4 a){double m=a.v[0];for(int i=1;i<4;++i)if(a.v[i]>m)m=a.v[i];return m;}\n",
+            "static VI32x8 vi32x8_add(VI32x8 a, VI32x8 b){VI32x8 r;for(int i=0;i<8;++i)r.v[i]=a.v[i]+b.v[i];return r;}\n",
+            "static VI32x8 vi32x8_sub(VI32x8 a, VI32x8 b){VI32x8 r;for(int i=0;i<8;++i)r.v[i]=a.v[i]-b.v[i];return r;}\n",
+            "static VI32x8 vi32x8_mul(VI32x8 a, VI32x8 b){VI32x8 r;for(int i=0;i<8;++i)r.v[i]=a.v[i]*b.v[i];return r;}\n",
+            "static VI32x8 vi32x8_div(VI32x8 a, VI32x8 b){VI32x8 r;for(int i=0;i<8;++i)r.v[i]=a.v[i]/b.v[i];return r;}\n",
+            "static int32_t vi32x8_sum(VI32x8 a){int32_t s=0;for(int i=0;i<8;++i)s+=a.v[i];return s;}\n",
+            "static int32_t vi32x8_min(VI32x8 a){int32_t m=a.v[0];for(int i=1;i<8;++i)if(a.v[i]<m)m=a.v[i];return m;}\n",
+            "static int32_t vi32x8_max(VI32x8 a){int32_t m=a.v[0];for(int i=1;i<8;++i)if(a.v[i]>m)m=a.v[i];return m;}\n"
+        ));
         // Layout order (C needs complete types for by-value members): `Vec`
         // layouts first (pointer members: order-free), then ADT layouts
         // (structs may hold Vecs by value), then tagged unions depth-sorted
@@ -2150,9 +2414,14 @@ impl<'a> Gen<'a> {
                 LNode::ArrayN(key) => self.emit_arrayn_layout(key)?,
                 LNode::Factor(key) => self.emit_factor_layout(key)?,
                 LNode::StringIndex(key) => self.emit_string_index_layout(key)?,
+                LNode::Map(key) => self.emit_map_layout(key)?,
+                LNode::Arena(key) => self.emit_arena_layout(key)?,
+                LNode::Pair(key) => self.emit_pair_layout(key)?,
+                LNode::Idx(key) => self.emit_idx_layout(key)?,
                 LNode::Union(key) => self.emit_union_layout(key)?,
             }
         }
+        self.emit_simd_load_store();
 
         // Forward declarations: generated helpers call each other across
         // emission order (C23 rejects implicit declarations).
@@ -2282,8 +2551,18 @@ impl<'a> Gen<'a> {
                 self.out.push_str(&format!(
                     "static void v_drop_{iname}({ct} *v);\nstatic {ct} v_clone_{iname}({ct} v);\n"
                 ));
+            } else if base == "Arena" && args.len() == 1 {
+                let ct = ctype_inst(&base, &args);
+                let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                self.out.push_str(&format!("static void v_drop_{iname}({ct} *v);\nstatic {ct} v_clone_{iname}({ct} v);\n"));
             } else if base == "StringIndex" && args.is_empty() {
                 // StringIndex drop/clone declarations (helpers below).
+                let ct = ctype_inst(&base, &args);
+                let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                self.out.push_str(&format!(
+                    "static void v_drop_{iname}({ct} *v);\nstatic {ct} v_clone_{iname}({ct} v);\n"
+                ));
+            } else if base == "Map" && args.len() == 2 {
                 let ct = ctype_inst(&base, &args);
                 let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
                 self.out.push_str(&format!(
@@ -2335,6 +2614,7 @@ impl<'a> Gen<'a> {
                     self.emit_vec_fns(&args)?;
                     self.emit_vec_drop(&args)?;
                     self.emit_vec_clone(&args)?;
+                    self.emit_vec_get2pair(&args)?;
                     continue;
                 }
                 if base == "Mat" && args.is_empty() {
@@ -2353,8 +2633,16 @@ impl<'a> Gen<'a> {
                     self.emit_factor_fns()?;
                     continue;
                 }
+                if base == "Arena" && args.len() == 1 {
+                    self.emit_arena_fns(&args)?;
+                    continue;
+                }
                 if base == "StringIndex" && args.is_empty() {
                     self.emit_string_index_fns()?;
+                    continue;
+                }
+                if base == "Map" && args.len() == 2 {
+                    self.emit_map_fns(key)?;
                     continue;
                 }
                 if self.type_needs_drop(&t) {
@@ -2372,6 +2660,8 @@ impl<'a> Gen<'a> {
         }
         // J1 string kernels (need vec/union layouts above to exist).
         self.emit_str_kernels()?;
+        // Phase 4 `Bytes` checked little-endian readers.
+        self.emit_bytes_fns()?;
         // J2 CSV/JSON/file kernels (need vec/union layouts above to exist).
         self.emit_csv_kernels()?;
         // `println` format helpers, gated on printed instantiations (sorted
@@ -2401,6 +2691,145 @@ impl<'a> Gen<'a> {
                 .ok_or_else(|| Ice(format!("missing instantiation {}", key)))?;
             self.emit_print_fmt(&base, &args)?;
         }
+        Ok(())
+    }
+
+    fn emit_bytes_fns(&mut self) -> Result<(), Ice> {
+        let mut out = String::new();
+        // UTF-8 validation: returns 1 when `v` is structurally valid.
+        out.push_str("static int vstr_utf8_valid(VStr v) {\nif (!v.s) return 1;\nint64_t n = v.len, i = 0;\nwhile (i < n) {\nunsigned char b = (unsigned char)v.s[i];\nint64_t w;\nif (b < 0x80) { i += 1; continue; }\nelse if ((b & 0xE0) == 0xC0) { w = 2; if (b < 0xC2) return 0; }\nelse if ((b & 0xF0) == 0xE0) { w = 3; }\nelse if ((b & 0xF8) == 0xF0) { w = 4; if (b > 0xF4) return 0; }\nelse return 0;\nif (i + w > n) return 0;\nfor (int64_t k = 1; k < w; ++k) { if (((unsigned char)v.s[i + k] & 0xC0) != 0x80) return 0; }\nif (w == 3) { unsigned c = ((unsigned char)v.s[i] & 0x0F) << 12 | ((unsigned char)v.s[i+1] & 0x3F) << 6 | ((unsigned char)v.s[i+2] & 0x3F); if (c < 0x800 || (c >= 0xD800 && c <= 0xDFFF)) return 0; }\nif (w == 4) { unsigned c = ((unsigned char)v.s[i] & 0x07) << 18 | ((unsigned char)v.s[i+1] & 0x3F) << 12 | ((unsigned char)v.s[i+2] & 0x3F) << 6 | ((unsigned char)v.s[i+3] & 0x3F); if (c < 0x10000 || c > 0x10FFFF) return 0; }\ni += w;\n}\nreturn 1;\n}\n");
+        // `String::bytes` / `Bytes` constructors: copy the buffer.
+        out.push_str("static VStr vbytes_from_str(VStr v) { return vstr_clone(v); }\n");
+        // Bytes::from_vec(&Vec<Int64>) -> Bytes (each element becomes one byte 0-255).
+        if self.has_inst("Vec", &[Ty::Int64]) {
+            out.push_str("static VStr vbytes_from_vec_i64(VVec_Int64 *v) {\nint64_t n = v ? v->len : 0;\nchar *p = (char *)malloc((size_t)n + 1);\nif (!p) { fprintf(stderr, \"alloc error\\n\"); abort(); }\nfor (int64_t i = 0; i < n; ++i) { int64_t x = v->data[i] % 256; if (x < 0) x += 256; p[i] = (char)x; }\np[n] = '\\0';\nreturn (VStr){p, n};\n}\n");
+        }
+        // `Bytes::slice(lo, hi)` clamps to the valid range.
+        out.push_str("static VStr vbytes_slice(VStr v, int64_t lo, int64_t hi) {\nint64_t n = v.s ? v.len : 0;\nif (lo < 0) lo = 0;\nif (hi > n) hi = n;\nif (hi < lo) hi = lo;\nreturn vstr_from_bytes(v.s ? v.s + lo : \"\", hi - lo);\n}\n");
+        // `Bytes::view(lo, hi) -> BytesView` zero-copy, clamped (no alloc).
+        out.push_str("static VBytesView vbytes_view(VStr v, int64_t lo, int64_t hi) {\nint64_t n = v.s ? v.len : 0;\nif (lo < 0) lo = 0;\nif (hi > n) hi = n;\nif (hi < lo) hi = lo;\nreturn (VBytesView){ v.s ? v.s + lo : (char*)\"\", hi - lo };\n}\n");
+        out.push_str("static int64_t vbytesview_len(VBytesView v) { return v.len; }\n");
+        out.push_str("static VBytesView vbytesview_slice(VBytesView v, int64_t lo, int64_t hi) {\nint64_t n = v.s ? v.len : 0;\nif (lo < 0) lo = 0;\nif (hi > n) hi = n;\nif (hi < lo) hi = lo;\nreturn (VBytesView){ v.s ? v.s + lo : (char*)\"\", hi - lo };\n}\n");
+        out.push_str("static VStr vbytesview_to_bytes(VBytesView v) { return vstr_from_bytes(v.s ? v.s : \"\", v.len); }\n");
+        // `Bytes::to_string()` / `String::from_bytes`: validate then clone.
+        if self.has_inst("Result", &[Ty::Str, Ty::Str]) {
+            let rct = ctype_inst("Result", &[Ty::Str, Ty::Str]);
+            out.push_str(&format!(
+                "static {rct} vbytes_to_string(VStr v) {{\nif (!vstr_utf8_valid(v)) return ({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = vstr_from_c(\"invalid UTF-8\") }} }} }};\nreturn ({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = vstr_clone(v) }} }} }};\n}}\n",
+                rct = rct
+            ));
+        }
+        // `String::chars() -> Vec<Int64>` (Unicode scalars).
+        if self.has_inst("Vec", &[Ty::Int64]) {
+            out.push_str("static VVec_Int64 vstr_chars(VStr v) {\nVVec_Int64 o = vvec_Vec_Int64_new();\nif (!v.s) return o;\nint64_t n = v.len, i = 0;\nwhile (i < n) {\nunsigned char b = (unsigned char)v.s[i];\nint64_t w; unsigned cp;\nif (b < 0x80) { w = 1; cp = b; }\nelse if ((b & 0xE0) == 0xC0) { w = 2; cp = b & 0x1F; }\nelse if ((b & 0xF0) == 0xE0) { w = 3; cp = b & 0x0F; }\nelse if ((b & 0xF8) == 0xF0) { w = 4; cp = b & 0x07; }\nelse { vvec_Vec_Int64_push(&o, 0xFFFD); i += 1; continue; }\nif (i + w > n) { vvec_Vec_Int64_push(&o, 0xFFFD); i += 1; continue; }\nint ok = 1;\nfor (int64_t k = 1; k < w; ++k) { unsigned char c = (unsigned char)v.s[i + k]; if ((c & 0xC0) != 0x80) { ok = 0; break; } cp = (cp << 6) | (c & 0x3F); }\nif (!ok) { vvec_Vec_Int64_push(&o, 0xFFFD); i += 1; continue; }\nvvec_Vec_Int64_push(&o, (int64_t)cp);\ni += w;\n}\nreturn o;\n}\n");
+            // `String::char_slice(lo, hi)` by scalar index (clamped).
+            out.push_str("static VStr vstr_char_slice(VStr v, int64_t lo, int64_t hi) {\nint64_t n = v.s ? v.len : 0, i = 0, ci = 0;\nint64_t a = -1, b = n;\nif (lo < 0) lo = 0;\nif (hi < lo) hi = lo;\nwhile (i < n) {\nif (ci == lo) a = i;\nif (ci == hi) { b = i; break; }\nunsigned char ch = (unsigned char)v.s[i];\nint64_t w;\nif (ch < 0x80) w = 1;\nelse if ((ch & 0xE0) == 0xC0) w = 2;\nelse if ((ch & 0xF0) == 0xE0) w = 3;\nelse if ((ch & 0xF8) == 0xF0) w = 4;\nelse w = 1;\nif (i + w > n) w = 1;\ni += w; ci += 1;\n}\nif (a < 0) a = n;\nreturn vstr_from_bytes(v.s ? v.s + a : \"\", b - a);\n}\n");
+        }
+        // Checked fixed-width little-endian readers. All bounds-checked.
+        if self.has_inst("Option", &[Ty::Int64]) {
+            let oi64 = ctype_inst("Option", &[Ty::Int64]);
+            let mut mk = |name: &str, width: i64, expr: &str| {
+                out.push_str(&format!(
+                    "static {oi64} vbytes_{name}(VStr v, int64_t off) {{\nint64_t n = v.s ? v.len : 0;\nif (off < 0 || off + {width} > n) return ({oi64}){{ .tag = 1 }};\nint64_t r = {expr};\nreturn ({oi64}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = r }} }} }};\n}}\n",
+                    oi64 = oi64, name = name, width = width, expr = expr
+                ));
+            };
+            let b = |k: i64| format!("(int64_t)(unsigned char)v.s[off + {k}]");
+            mk("u8", 1, &b(0));
+            mk("u16_le", 2, &format!("{} | ({}) << 8", b(0), b(1)));
+            mk("u32_le", 4, &format!("{} | ({}) << 8 | ({}) << 16 | ({}) << 24", b(0), b(1), b(2), b(3)));
+            mk(
+                "u64_le",
+                8,
+                &format!(
+                    "{} | ({}) << 8 | ({}) << 16 | ({}) << 24 | ({}) << 32 | ({}) << 40 | ({}) << 48 | ({}) << 56",
+                    b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)
+                ),
+            );
+            let s = |k: i64| format!("(int64_t)(signed char)v.s[off + {k}]");
+            mk("i32_le", 4, &format!("{} | ({}) << 8 | ({}) << 16 | ({}) << 24", b(0), b(1), b(2), b(3)));
+            // i64/i32 sign extension via memcpy into the native width.
+            out.push_str(&format!(
+                "static {oi64} vbytes_i64_le(VStr v, int64_t off) {{\nint64_t n = v.s ? v.len : 0;\nif (off < 0 || off + 8 > n) return ({oi64}){{ .tag = 1 }};\nint64_t r = 0;\nfor (int k = 0; k < 8; ++k) r |= (int64_t)(unsigned char)v.s[off + k] << (8 * k);\nreturn ({oi64}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = r }} }} }};\n}}\n",
+                oi64 = oi64
+            ));
+            let _ = s;
+        }
+        if self.has_inst("Option", &[Ty::Float64]) {
+            let of64 = ctype_inst("Option", &[Ty::Float64]);
+            // f32: read 4 LE bytes, bit-cast to float via memcpy, widen to double.
+            out.push_str(&format!(
+                "static {of64} vbytes_f32_le(VStr v, int64_t off) {{\nint64_t n = v.s ? v.len : 0;\nif (off < 0 || off + 4 > n) return ({of64}){{ .tag = 1 }};\nuint32_t u = 0;\nfor (int k = 0; k < 4; ++k) u |= (uint32_t)(unsigned char)v.s[off + k] << (8 * k);\nfloat f; memcpy(&f, &u, 4);\ndouble r = (double)f;\nreturn ({of64}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = r }} }} }};\n}}\n",
+                of64 = of64
+            ));
+            out.push_str(&format!(
+                "static {of64} vbytes_f64_le(VStr v, int64_t off) {{\nint64_t n = v.s ? v.len : 0;\nif (off < 0 || off + 8 > n) return ({of64}){{ .tag = 1 }};\nuint64_t u = 0;\nfor (int k = 0; k < 8; ++k) u |= (uint64_t)(unsigned char)v.s[off + k] << (8 * k);\ndouble r; memcpy(&r, &u, 8);\nreturn ({of64}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = r }} }} }};\n}}\n",
+                of64 = of64
+            ));
+        }
+        // In-place writers: overwrite within the current length only.
+        let writer = |name: &str, width: i64, store: &str| {
+            format!(
+                "static int vbytes_{name}(VStr *v, int64_t val, int64_t off) {{\nint64_t n = v->s ? v->len : 0;\nif (off < 0 || off + {width} > n) return 0;\n{store}\nreturn 1;\n}}\n",
+                name = name, width = width, store = store
+            )
+        };
+        let bst = |k: i64| format!("v->s[off + {k}] = (char)((uint64_t)val >> {});", k * 8);
+        out.push_str(&writer("write_u8", 1, &bst(0)));
+        out.push_str(&writer("write_u16_le", 2, &format!("{} {}", bst(0), bst(1))));
+        out.push_str(&writer(
+            "write_u32_le",
+            4,
+            &format!("{} {} {} {}", bst(0), bst(1), bst(2), bst(3)),
+        ));
+        out.push_str(&writer(
+            "write_u64_le",
+            8,
+            &format!("{} {} {} {} {} {} {} {}", bst(0), bst(1), bst(2), bst(3), bst(4), bst(5), bst(6), bst(7)),
+        ));
+        // Legacy `le_u32`/`le_i32` (Option<Int32>) and `le_f64` aliases.
+        if self.has_inst("Option", &[Ty::Int32]) {
+            let oi32 = ctype_inst("Option", &[Ty::Int32]);
+            out.push_str(&format!(
+                "static {oi32} vbytes_le_u32(VStr v, int64_t off) {{ int64_t n = v.s ? v.len : 0; if (off < 0 || off + 4 > n) return ({oi32}){{ .tag = 1 }}; uint32_t u; memcpy(&u, v.s + off, 4); return ({oi32}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = (int32_t)u }} }} }}; }}\n",
+                oi32 = oi32
+            ));
+            out.push_str(&format!(
+                "static {oi32} vbytes_le_i32(VStr v, int64_t off) {{ int64_t n = v.s ? v.len : 0; if (off < 0 || off + 4 > n) return ({oi32}){{ .tag = 1 }}; int32_t u; memcpy(&u, v.s + off, 4); return ({oi32}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = u }} }} }}; }}\n",
+                oi32 = oi32
+            ));
+        }
+        if self.has_inst("Option", &[Ty::Float64]) {
+            let of64 = ctype_inst("Option", &[Ty::Float64]);
+            out.push_str(&format!(
+                "static {of64} vbytes_le_f64(VStr v, int64_t off) {{ int64_t n = v.s ? v.len : 0; if (off < 0 || off + 8 > n) return ({of64}){{ .tag = 1 }}; double u; memcpy(&u, v.s + off, 8); return ({of64}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = u }} }} }}; }}\n",
+                of64 = of64
+            ));
+        }
+        // BytesView wrappers (same layout as VStr; zero-copy, no alloc).
+        if self.has_inst("Option", &[Ty::Int64]) {
+            let oi64 = ctype_inst("Option", &[Ty::Int64]);
+            for name in ["u8","u16_le","u32_le","u64_le","i32_le"] {
+                out.push_str(&format!("static {oi64} vbytesview_{name}(VBytesView v, int64_t off) {{ return vbytes_{name}((VStr){{v.s, v.len}}, off); }}\n", oi64=oi64, name=name));
+            }
+            out.push_str(&format!("static {oi64} vbytesview_i64_le(VBytesView v, int64_t off) {{ return vbytes_i64_le((VStr){{v.s, v.len}}, off); }}\n", oi64=oi64));
+        }
+        if self.has_inst("Option", &[Ty::Float64]) {
+            let of64 = ctype_inst("Option", &[Ty::Float64]);
+            out.push_str(&format!("static {of64} vbytesview_f32_le(VBytesView v, int64_t off) {{ return vbytes_f32_le((VStr){{v.s, v.len}}, off); }}\n", of64=of64));
+            out.push_str(&format!("static {of64} vbytesview_f64_le(VBytesView v, int64_t off) {{ return vbytes_f64_le((VStr){{v.s, v.len}}, off); }}\n", of64=of64));
+            out.push_str(&format!("static {of64} vbytesview_le_f64(VBytesView v, int64_t off) {{ return vbytes_le_f64((VStr){{v.s, v.len}}, off); }}\n", of64=of64));
+        }
+        if self.has_inst("Option", &[Ty::Int32]) {
+            let oi32 = ctype_inst("Option", &[Ty::Int32]);
+            out.push_str(&format!("static {oi32} vbytesview_le_u32(VBytesView v, int64_t off) {{ return vbytes_le_u32((VStr){{v.s, v.len}}, off); }}\n", oi32=oi32));
+            out.push_str(&format!("static {oi32} vbytesview_le_i32(VBytesView v, int64_t off) {{ return vbytes_le_i32((VStr){{v.s, v.len}}, off); }}\n", oi32=oi32));
+        }
+        if self.has_inst("Result", &[Ty::Str, Ty::Str]) {
+            let rct = ctype_inst("Result", &[Ty::Str, Ty::Str]);
+            out.push_str(&format!("static {rct} vbytesview_to_string(VBytesView v) {{ return vbytes_to_string((VStr){{v.s, v.len}}); }}\n", rct=rct));
+        }
+        self.out.push_str(&out);
         Ok(())
     }
 
@@ -2552,6 +2981,22 @@ impl<'a> Gen<'a> {
             }
             "parse_int" => Ok(format!("vstr_parse_int({})", r)),
             "parse_float" => Ok(format!("vstr_parse_float({})", r)),
+            "bytes" => Ok(format!("vbytes_from_str({})", r)),
+            "chars" => Ok(format!("vstr_chars({})", r)),
+            "char_len" => Ok(format!("vstr_nchars({})", r)),
+            "char_slice" => {
+                let a = args.first().ok_or_else(|| Ice("char_slice arity".into()))?;
+                let b = args.get(1).ok_or_else(|| Ice("char_slice arity".into()))?;
+                let saved = self.cur_move;
+                self.cur_move = false;
+                let va = self.emit_expr(a)?;
+                let vb = self.emit_expr(b)?;
+                self.cur_move = saved;
+                Ok(format!(
+                    "vstr_char_slice({}, (int64_t)({}), (int64_t)({}))",
+                    r, va, vb
+                ))
+            }
             _ => Err(Ice("unknown String method".into())),
         }
     }
@@ -2879,6 +3324,266 @@ impl<'a> Gen<'a> {
 
     /// Dynamic-array runtime + numeric kernels for one `Vec<T>`.
     /// `Option<T>` results reuse the Option instantiation machinery.
+    fn emit_idx_method(&mut self, method: &str, r: &str) -> Result<String, Ice> {
+        match method {
+            "slot" => Ok(format!("{}.slot", r)),
+            "generation" => Ok(format!("{}.gen", r)),
+            _ => Err(Ice("unknown Idx method".into())),
+        }
+    }
+
+    fn emit_arena_method(
+        &mut self,
+        method: &str,
+        elem: &Ty,
+        iname: &str,
+        rptr: &str,
+        args: &[Expr],
+    ) -> Result<String, Ice> {
+        match method {
+            "alloc" => {
+                let a = args.first().ok_or_else(|| Ice("alloc arity".into()))?;
+                let sv = self.cur_move;
+                self.cur_move = self.moves(elem);
+                let x = self.mat_str(a)?;
+                self.cur_move = sv;
+                self.consume(&x);
+                Ok(format!("va_{}_alloc({}, {})", iname, rptr, x))
+            }
+            "get" => {
+                let a = args.first().ok_or_else(|| Ice("get arity".into()))?;
+                let sv = self.cur_move;
+                self.cur_move = false;
+                let i = self.emit_expr(a)?;
+                self.cur_move = sv;
+                Ok(format!("va_{}_get({}, {})", iname, rptr, i))
+            }
+            "set" => {
+                let i = args.first().ok_or_else(|| Ice("set arity".into()))?;
+                let x = args.get(1).ok_or_else(|| Ice("set arity".into()))?;
+                let sv = self.cur_move;
+                self.cur_move = false;
+                let is = self.emit_expr(i)?;
+                self.cur_move = self.moves(elem);
+                let xs = self.mat_str(x)?;
+                self.cur_move = sv;
+                self.consume(&xs);
+                Ok(format!("va_{}_set({}, {}, {})", iname, rptr, is, xs))
+            }
+            "update" => {
+                let i = args.first().ok_or_else(|| Ice("update arity".into()))?;
+                let f = args.get(1).ok_or_else(|| Ice("update arity".into()))?;
+                let sv = self.cur_move;
+                self.cur_move = false;
+                let is = self.emit_expr(i)?;
+                self.cur_move = sv;
+                let fsym = self.functional_sym(f, 1, std::slice::from_ref(elem))?;
+                Ok(format!("va_{}_update({}, {}, {})", iname, rptr, is, fsym))
+            }
+            "free" => {
+                let a = args.first().ok_or_else(|| Ice("free arity".into()))?;
+                let sv = self.cur_move;
+                self.cur_move = false;
+                let i = self.emit_expr(a)?;
+                self.cur_move = sv;
+                Ok(format!("va_{}_free({}, {})", iname, rptr, i))
+            }
+            "is_valid" => {
+                let a = args.first().ok_or_else(|| Ice("is_valid arity".into()))?;
+                let sv = self.cur_move;
+                self.cur_move = false;
+                let i = self.emit_expr(a)?;
+                self.cur_move = sv;
+                Ok(format!("va_{}_valid({}, {})", iname, rptr, i))
+            }
+            "len" => Ok(format!("va_{}_len({})", iname, rptr)),
+            "clear" => Ok(format!("va_{}_clear({})", iname, rptr)),
+            "iter" => Ok(format!("va_{}_iter({})", iname, rptr)),
+            _ => Err(Ice("unknown Arena method".into())),
+        }
+    }
+
+    fn emit_pair_layout(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        if base != "Pair" || args.len() != 1 { return Ok(()); }
+        let ct = ctype_inst("Pair", &args);
+        let et = self.cty(&args[0]);
+        self.out.push_str(&format!("typedef struct {{ {et} _0; {et} _1; }} {ct};\n", et=et, ct=ct));
+        Ok(())
+    }
+
+    fn emit_idx_layout(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        if base != "Idx" || args.len() != 1 {
+            return Ok(());
+        }
+        let ct = ctype_inst(&base, &args);
+        self.out.push_str(&format!(
+            "typedef struct {{ int64_t slot; uint32_t gen; }} {};\n",
+            ct
+        ));
+        Ok(())
+    }
+
+    fn emit_arena_layout(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        if base != "Arena" || args.len() != 1 {
+            return Ok(());
+        }
+        let ct = ctype_inst(&base, &args);
+        let et = self.cty(&args[0]);
+        self.out.push_str(&format!(
+            "typedef struct {{ {et} *data; uint32_t *gen; uint8_t *live; int64_t len; int64_t cap; }} {ct};\n",
+            et = et,
+            ct = ct
+        ));
+        Ok(())
+    }
+
+    fn emit_arena_fns(&mut self, args: &[Ty]) -> Result<(), Ice> {
+        let t = args.first().cloned().unwrap_or(Ty::Unit);
+        let ct = ctype_inst("Arena", std::slice::from_ref(&t));
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let idx_ct = ctype_inst("Idx", std::slice::from_ref(&t));
+        let et = self.cty(&t);
+        let needs_drop = self.type_needs_drop(&t);
+        let drop_elem = if needs_drop {
+            self.drop_call(&t, "a->data[k]")
+        } else {
+            String::new()
+        };
+        let drop_elem_slot = if needs_drop {
+            self.drop_call(&t, "a->data[i.slot]")
+        } else {
+            String::new()
+        };
+        // `Option<T>` for `get` (sema records it).
+        let opt_ct = ctype_inst("Option", std::slice::from_ref(&t));
+        let get_present = if needs_drop {
+            self.clone_call(&t, "a->data[i.slot]")
+        } else {
+            "a->data[i.slot]".to_string()
+        };
+        let update_old_drop = if needs_drop {
+            self.drop_call(&t, "a->data[i.slot]")
+        } else {
+            String::new()
+        };
+        self.out.push_str(&format!(r#"
+static {ct} va_{iname}_new(void) {{
+  {ct} a; a.data = (void*)0; a.gen = (void*)0; a.live = (void*)0; a.len = 0; a.cap = 0; return a;
+}}
+static int va_{iname}_valid({ct} *a, {idx_ct} i) {{
+  return i.slot >= 0 && i.slot < a->len && a->live[i.slot] && a->gen[i.slot] == i.gen;
+}}
+static {idx_ct} va_{iname}_alloc({ct} *a, {et} x) {{
+  int64_t slot = -1;
+  for (int64_t k = 0; k < a->len; ++k) {{ if (!a->live[k]) {{ slot = k; break; }} }}
+  if (slot < 0) {{
+    if (a->len >= a->cap) {{
+      int64_t nc = a->cap ? a->cap * 2 : 4;
+      {et} *nd = ({et} *)realloc(a->data, (size_t)nc * sizeof({et}));
+      uint32_t *ng = (uint32_t *)realloc(a->gen, (size_t)nc * sizeof(uint32_t));
+      uint8_t *nl = (uint8_t *)realloc(a->live, (size_t)nc * sizeof(uint8_t));
+      if (!nd || !ng || !nl) {{ fprintf(stderr, "alloc error\n"); abort(); }}
+      a->data = nd; a->gen = ng; a->live = nl; a->cap = nc;
+    }}
+    slot = a->len++;
+    a->gen[slot] = 0; a->live[slot] = 1;
+  }} else {{ a->live[slot] = 1; }}
+  a->data[slot] = x;
+  {idx_ct} idx; idx.slot = slot; idx.gen = a->gen[slot]; return idx;
+}}
+static {opt_ct} va_{iname}_get({ct} *a, {idx_ct} i) {{
+  if (!va_{iname}_valid(a, i)) return ({opt_ct}){{ .tag = 1 }};
+  return ({opt_ct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {get_present} }} }} }};
+}}
+static int va_{iname}_set({ct} *a, {idx_ct} i, {et} x) {{
+  if (!va_{iname}_valid(a, i)) return 0;
+  {drop_elem_slot}; a->data[i.slot] = x; return 1;
+}}
+static int va_{iname}_update({ct} *a, {idx_ct} i, {et} (*f)({et})) {{
+  if (!va_{iname}_valid(a, i)) return 0;
+  {et} cur = a->data[i.slot];
+  {et} nw = f(cur);
+  {update_old_drop}; a->data[i.slot] = nw; return 1;
+}}
+static int va_{iname}_free({ct} *a, {idx_ct} i) {{
+  if (!va_{iname}_valid(a, i)) return 0;
+  {drop_elem_slot}; a->live[i.slot] = 0; a->gen[i.slot]++; return 1;
+}}
+static int64_t va_{iname}_len({ct} *a) {{
+  int64_t n = 0; for (int64_t k = 0; k < a->len; ++k) if (a->live[k]) ++n; return n;
+}}
+static void va_{iname}_clear({ct} *a) {{
+  for (int64_t k = 0; k < a->len; ++k) {{ if (a->live[k]) {{ {drop_elem}; a->live[k] = 0; a->gen[k]++; }} }}
+  a->len = 0;
+}}
+
+"#));
+        // iter returns Vec<T>; emit separately to keep formatting simple.
+        let vec_ct = ctype_inst("Vec", std::slice::from_ref(&t));
+        let vec_iname = vec_ct.strip_prefix('V').unwrap_or(&vec_ct).to_string();
+        if self.has_inst("Vec", std::slice::from_ref(&t)) {
+        self.out.push_str(&format!(
+            "static {vec_ct} va_{iname}_iter({ct} *a) {{\n  {vec_ct} o = vvec_{vec_iname}_new();\n  for (int64_t k = 0; k < a->len; ++k) {{ if (a->live[k]) vvec_{vec_iname}_push(&o, {push_clone}); }}\n  return o;\n}}\n",
+            vec_ct = vec_ct,
+            iname = iname,
+            ct = ct,
+            vec_iname = vec_iname,
+            push_clone = if needs_drop { self.clone_call(&t, "a->data[k]") } else { "a->data[k]".to_string() }
+        ));
+        }
+        self.emit_arena_drop(args)?;
+        self.emit_arena_clone(args)?;
+        Ok(())
+    }
+
+    fn emit_arena_drop(&mut self, args: &[Ty]) -> Result<(), Ice> {
+        let t = args.first().cloned().unwrap_or(Ty::Unit);
+        let ct = ctype_inst("Arena", std::slice::from_ref(&t));
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let drop_elem = if self.type_needs_drop(&t) {
+            self.drop_call(&t, "a->data[k]")
+        } else {
+            String::new()
+        };
+        self.out.push_str(&format!(
+            "static void v_drop_{iname}({ct} *a) {{\n  for (int64_t k = 0; k < a->len; ++k) {{ if (a->live[k]) {{ {drop_elem}; }} }}\n  free(a->data); free(a->gen); free(a->live); a->data=(void*)0; a->gen=(void*)0; a->live=(void*)0; a->len=0; a->cap=0;\n}}\n",
+            iname = iname,
+            ct = ct,
+            drop_elem = drop_elem
+        ));
+        Ok(())
+    }
+
+    fn emit_arena_clone(&mut self, args: &[Ty]) -> Result<(), Ice> {
+        let t = args.first().cloned().unwrap_or(Ty::Unit);
+        let ct = ctype_inst("Arena", std::slice::from_ref(&t));
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let et = self.cty(&t);
+        let needs_drop = self.type_needs_drop(&t);
+        let clone_elem = if needs_drop {
+            self.clone_call(&t, "a.data[k]")
+        } else {
+            "a.data[k]".to_string()
+        };
+        let _ = clone_elem;
+        let clone_elem2 = if needs_drop {
+            self.clone_call(&t, "a.data[k]")
+        } else {
+            "a.data[k]".to_string()
+        };
+        self.out.push_str(&format!(
+            "static {ct} v_clone_{iname}({ct} a) {{\n  {ct} o = va_{iname}_new();\n  if (a.len == 0) return o;\n  int64_t n = a.len;\n  o.data = ({et} *)malloc((size_t)n * sizeof({et})); o.gen = (uint32_t *)malloc((size_t)n * sizeof(uint32_t)); o.live = (uint8_t *)malloc((size_t)n * sizeof(uint8_t));\n  if (!o.data || !o.gen || !o.live) {{ fprintf(stderr, \"alloc error\\n\"); abort(); }}\n  o.len = n; o.cap = n;\n  for (int64_t k = 0; k < n; ++k) {{ o.gen[k] = a.gen[k]; o.live[k] = a.live[k]; o.data[k] = {clone_elem2}; }}\n  return o;\n}}\n",
+            ct = ct,
+            iname = iname,
+            et = et,
+            clone_elem2 = clone_elem2
+        ));
+        Ok(())
+    }
+
     fn emit_vec_fns(&mut self, args: &[Ty]) -> Result<(), Ice> {
         let t = args.first().cloned().unwrap_or(Ty::Unit);
         let ct = ctype_inst("Vec", std::slice::from_ref(&t));
@@ -2932,6 +3637,38 @@ impl<'a> Gen<'a> {
             iname = iname,
             ct = ct
         ));
+        // Phase 4.3: little-endian byte views for numeric vectors.
+        if matches!(&t, Ty::Int32 | Ty::Int64 | Ty::Float64) {
+            let width = match &t {
+                Ty::Int32 => 4,
+                _ => 8,
+            };
+            let cur = if matches!(&t, Ty::Float64) {
+                format!(
+                    "uint64_t u; memcpy(&u, &v->data[i], 8); for (int k = 0; k < 8; ++k) p[i * 8 + k] = (char)(u >> (8 * k));"
+                )
+            } else {
+                format!(
+                    "uint64_t u = (uint64_t)v->data[i]; for (int k = 0; k < {width}; ++k) p[i * {width} + k] = (char)(u >> (8 * k));"
+                )
+            };
+            self.out.push_str(&format!(
+                "static VStr vvec_{iname}_to_bytes_le({ct} *v) {{\nint64_t nb = v->len * {width};\nchar *p = (char *)malloc((size_t)nb + 1);\nif (!p) {{ fprintf(stderr, \"alloc error\\n\"); abort(); }}\nfor (int64_t i = 0; i < v->len; ++i) {{ {cur} }}\np[nb] = '\\0';\nreturn (VStr){{p, nb}};\n}}\n",
+                iname = iname, ct = ct, width = width, cur = cur
+            ));
+            if self.has_inst("Result", &[Ty::Generic { base: "Vec".to_string(), args: vec![t.clone()] }, Ty::Str]) {
+                let rct = ctype_inst("Result", &[Ty::Generic { base: "Vec".to_string(), args: vec![t.clone()] }, Ty::Str]);
+                let decode = if matches!(&t, Ty::Float64) {
+                    "uint64_t u = 0; for (int k = 0; k < 8; ++k) u |= (uint64_t)(unsigned char)b.s[i + k] << (8 * k); double d; memcpy(&d, &u, 8);".to_string()
+                } else {
+                    format!("uint64_t u = 0; for (int k = 0; k < {width}; ++k) u |= (uint64_t)(unsigned char)b.s[i + k] << (8 * k); int64_t d = (int64_t)u;")
+                };
+                self.out.push_str(&format!(
+                    "static {rct} vvec_{iname}_from_bytes_le(VStr b) {{\nint64_t n = b.s ? b.len : 0;\nif (n % {width} != 0) return ({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = vstr_from_c(\"byte length is not a multiple of the element width\") }} }} }};\n{ct} o = vvec_{iname}_new();\nfor (int64_t i = 0; i < n; i += {width}) {{ {decode} vvec_{iname}_push(&o, d); }}\nreturn ({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = o }} }} }};\n}}\n",
+                    rct = rct, iname = iname, ct = ct, width = width, decode = decode
+                ));
+            }
+        }
         // get clones the element out (never aliases the buffer).
         let get_clone = if self.type_needs_drop(&t) {
             self.clone_call(&t, "v->data[i]")
@@ -3223,7 +3960,260 @@ impl<'a> Gen<'a> {
             ct = ct,
             et = et
         ));
+        // Phase 1: safe disjoint access + iteration verbs. `swap`/`set2`
+        // mutate two slots without aliasing; `get2` copies two elements out;
+        // `extend`/`truncate`/`clear`/`insert`/`remove`/`swap_remove` cover
+        // the remaining Vec verbs; `indices`/`chunks`/`windows`/`bsearch`
+        // cover iteration. All bounds are checked, never `unsafe`.
+        let owned = self.type_needs_drop(&t);
+        let clone_i = if owned {
+            self.clone_call(&t, "v->data[i]")
+        } else {
+            "v->data[i]".to_string()
+        };
+        let clone_j = if owned {
+            self.clone_call(&t, "v->data[j]")
+        } else {
+            "v->data[j]".to_string()
+        };
+        let clone_src = if owned {
+            self.clone_call(&t, "src->data[i]")
+        } else {
+            "src->data[i]".to_string()
+        };
+        let clone_tmp = if owned {
+            self.clone_call(&t, "tmp.data[i]")
+        } else {
+            "tmp.data[i]".to_string()
+        };
+        let drop_i = if owned {
+            self.drop_call(&t, "v->data[i]")
+        } else {
+            String::new()
+        };
+        self.out.push_str(&format!(
+            concat!(
+                "static void vvec_{iname}_swap({ct} *v, int64_t i, int64_t j) {{",
+                "if (i < 0 || i >= v->len || j < 0 || j >= v->len) {{",
+                "fprintf(stderr, \"index out of bounds\\n\"); abort(); }}",
+                "{et} tmp = v->data[i]; v->data[i] = v->data[j]; v->data[j] = tmp;",
+                "}}\n"
+            ),
+            iname = iname,
+            ct = ct,
+            et = et
+        ));
+        self.out.push_str(&format!(
+            concat!(
+                "static void vvec_{iname}_extend({ct} *v, {ct} *src) {{",
+                "if (v == src) {{",
+                "{ct} tmp = v_clone_{iname}(*v);",
+                "vvec_{iname}_reserve(v, tmp.len);",
+                "for (int64_t i = 0; i < tmp.len; ++i) {{ vvec_{iname}_push(v, {clone_tmp}); }}",
+                "v_drop_{iname}(&tmp);",
+                "return;",
+                "}}",
+                "vvec_{iname}_reserve(v, src->len);",
+                "for (int64_t i = 0; i < src->len; ++i) {{ vvec_{iname}_push(v, {clone_src}); }}",
+                "}}\n"
+            ),
+            iname = iname,
+            ct = ct,
+            clone_tmp = clone_tmp,
+            clone_src = clone_src
+        ));
+        self.out.push_str(&format!(
+            concat!(
+                "static void vvec_{iname}_truncate({ct} *v, int64_t n) {{",
+                "if (n < 0) {{ fprintf(stderr, \"index out of bounds\\n\"); abort(); }}",
+                "if (n >= v->len) return;",
+                "for (int64_t i = n; i < v->len; ++i) {{ {drop_i}; }}",
+                "v->len = n;",
+                "}}\n",
+                "static void vvec_{iname}_clear({ct} *v) {{ vvec_{iname}_truncate(v, 0); }}\n"
+            ),
+            iname = iname,
+            ct = ct,
+            drop_i = drop_i
+        ));
+        self.out.push_str(&format!(
+            concat!(
+                "static void vvec_{iname}_insert({ct} *v, int64_t i, {et} x) {{",
+                "if (i < 0 || i > v->len) {{ fprintf(stderr, \"index out of bounds\\n\"); abort(); }}",
+                "vvec_{iname}_reserve(v, 1);",
+                "memmove(&v->data[i + 1], &v->data[i], (size_t)(v->len - i) * sizeof({et}));",
+                "v->data[i] = x; v->len++;",
+                "}}\n"
+            ),
+            iname = iname,
+            ct = ct,
+            et = et
+        ));
+        self.out.push_str(&format!(
+            concat!(
+                "static {et} vvec_{iname}_remove({ct} *v, int64_t i) {{",
+                "if (i < 0 || i >= v->len) {{ fprintf(stderr, \"index out of bounds\\n\"); abort(); }}",
+                "{et} out = v->data[i];",
+                "memmove(&v->data[i], &v->data[i + 1], (size_t)(v->len - i - 1) * sizeof({et}));",
+                "v->len--; return out;",
+                "}}\n",
+                "static {et} vvec_{iname}_swap_remove({ct} *v, int64_t i) {{",
+                "if (i < 0 || i >= v->len) {{ fprintf(stderr, \"index out of bounds\\n\"); abort(); }}",
+                "{et} out = v->data[i];",
+                "v->data[i] = v->data[v->len - 1];",
+                "v->len--; return out;",
+                "}}\n"
+            ),
+            iname = iname,
+            ct = ct,
+            et = et
+        ));
+        if !self.type_needs_drop(&t) {
+            self.out.push_str(&format!(
+                concat!(
+                    "static void vvec_{iname}_set2({ct} *v, int64_t i, int64_t j, {et} a, {et} b) {{",
+                    "if (i < 0 || i >= v->len || j < 0 || j >= v->len) {{",
+                    "fprintf(stderr, \"index out of bounds\\n\"); abort(); }}",
+                    "v->data[i] = a; v->data[j] = b;",
+                    "}}\n"
+                ),
+                iname = iname,
+                ct = ct,
+                et = et
+            ));
+        }
+        if matches!(t, Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool | Ty::Str)
+            && self.has_inst("Option", &[Ty::Int64])
+        {
+            let oi = ctype_inst("Option", &[Ty::Int64]);
+            let cmp = match &t {
+                Ty::Str => {
+                    "(vstr_lt(v->data[mid], x) ? -1 : (vstr_lt(x, v->data[mid]) ? 1 : 0))"
+                        .to_string()
+                }
+                Ty::Float64 => {
+                    "((v->data[mid] < x) ? -1 : ((v->data[mid] > x) ? 1 : ((v->data[mid] == x) ? 0 : ((v->data[mid] != v->data[mid]) ? ((x != x) ? 0 : 1) : -1))))"
+                        .to_string()
+                }
+                _ => "((v->data[mid] < x) ? -1 : ((v->data[mid] > x) ? 1 : 0))".to_string(),
+            };
+            self.out.push_str(&format!(
+                concat!(
+                    "static {oi} vvec_{iname}_bsearch({ct} *v, {et} x) {{",
+                    "int64_t lo = 0, hi = v->len;",
+                    "while (lo < hi) {{ int64_t mid = lo + (hi - lo) / 2;",
+                    "int c = {cmp};",
+                    "if (c < 0) lo = mid + 1; else if (c > 0) hi = mid;",
+                    "else return ({oi}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = mid }} }} }};",
+                    "}}",
+                    "return ({oi}){{ .tag = 1 }};",
+                    "}}\n"
+                ),
+                oi = oi,
+                iname = iname,
+                ct = ct,
+                et = et,
+                cmp = cmp
+            ));
+        }
+        if self.has_inst("Vec", &[Ty::Int64]) {
+            self.out.push_str(&format!(
+                concat!(
+                    "static VVec_Int64 vvec_{iname}_indices({ct} *v) {{",
+                    "VVec_Int64 o = vvec_Vec_Int64_new();",
+                    "for (int64_t i = 0; i < v->len; ++i) vvec_Vec_Int64_push(&o, i);",
+                    "return o;",
+                    "}}\n"
+                ),
+                iname = iname,
+                ct = ct
+            ));
+        }
+        let inner_ty = Ty::Generic {
+            base: "Vec".to_string(),
+            args: vec![t.clone()],
+        };
+        if self.has_inst("Option", &[inner_ty.clone()]) {
+            let oi = ctype_inst("Option", &[inner_ty.clone()]);
+            self.out.push_str(&format!(
+                concat!(
+                    "static {oi} vvec_{iname}_get2({ct} *v, int64_t i, int64_t j) {{",
+                    "if (i < 0 || i >= v->len || j < 0 || j >= v->len) return ({oi}){{ .tag = 1 }};",
+                    "{ct} out = vvec_{iname}_new();",
+                    "vvec_{iname}_push(&out, {clone_i});",
+                    "vvec_{iname}_push(&out, {clone_j});",
+                    "return ({oi}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = out }} }} }};",
+                    "}}\n"
+                ),
+                oi = oi,
+                iname = iname,
+                ct = ct,
+                clone_i = clone_i,
+                clone_j = clone_j
+            ));
+        }
+        if self.has_inst("Vec", &[inner_ty.clone()]) {
+            let oct = ctype_inst("Vec", &[inner_ty.clone()]);
+            let oiname = oct.strip_prefix('V').unwrap_or(&oct).to_string();
+            self.out.push_str(&format!(
+                concat!(
+                    "static {oct} vvec_{iname}_chunks({ct} *v, int64_t n) {{",
+                    "if (n <= 0) {{ fprintf(stderr, \"chunk size must be positive\\n\"); abort(); }}",
+                    "{oct} out = vvec_{oiname}_new();",
+                    "for (int64_t i = 0; i < v->len; i += n) {{",
+                    "{ct} chunk = vvec_{iname}_new();",
+                    "int64_t hi = (n > v->len - i) ? v->len : i + n;",
+                    "for (int64_t j = i; j < hi; ++j) vvec_{iname}_push(&chunk, {clone_j});",
+                    "vvec_{oiname}_push(&out, chunk);",
+                    "}}",
+                    "return out;",
+                    "}}\n"
+                ),
+                oct = oct,
+                oiname = oiname,
+                iname = iname,
+                ct = ct,
+                clone_j = clone_j
+            ));
+            self.out.push_str(&format!(
+                concat!(
+                    "static {oct} vvec_{iname}_windows({ct} *v, int64_t n) {{",
+                    "if (n <= 0) {{ fprintf(stderr, \"window size must be positive\\n\"); abort(); }}",
+                    "{oct} out = vvec_{oiname}_new();",
+                    "if (n > v->len) return out;",
+                    "for (int64_t i = 0; n <= v->len - i; ++i) {{",
+                    "{ct} win = vvec_{iname}_new();",
+                    "for (int64_t j = i; j < i + n; ++j) vvec_{iname}_push(&win, {clone_j});",
+                    "vvec_{oiname}_push(&out, win);",
+                    "}}",
+                    "return out;",
+                    "}}\n"
+                ),
+                oct = oct,
+                oiname = oiname,
+                iname = iname,
+                ct = ct,
+                clone_j = clone_j
+            ));
+        }
         self.out.push('\n');
+        Ok(())
+    }
+
+    /// `Pair::get2` backing: two-element `Pair<T>` in `Option`.
+    fn emit_vec_get2pair(&mut self, args: &[Ty]) -> Result<(), Ice> {
+        let t = args.first().cloned().unwrap_or(Ty::Unit);
+        let ct = ctype_inst("Vec", std::slice::from_ref(&t));
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let pair = Ty::Generic { base: "Pair".to_string(), args: vec![t.clone()] };
+        if !self.has_inst("Pair", std::slice::from_ref(&t)) { return Ok(()); }
+        let pct = ctype_inst("Pair", std::slice::from_ref(&t));
+        let oct = ctype_inst("Option", &[pair]);
+        let clone_i = if self.type_needs_drop(&t) { self.clone_call(&t, "v->data[i]") } else { "v->data[i]".to_string() };
+        let clone_j = if self.type_needs_drop(&t) { self.clone_call(&t, "v->data[j]") } else { "v->data[j]".to_string() };
+        self.out.push_str(&format!(
+            "static {oct} vvec_{iname}_get2pair({ct} *v, int64_t i, int64_t j) {{\n  if (i < 0 || i >= v->len || j < 0 || j >= v->len) return ({oct}){{ .tag = 1 }};\n  {pct} pair; pair._0 = {clone_i}; pair._1 = {clone_j};\n  return ({oct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = pair }} }} }};\n}}\n",
+            oct=oct, iname=iname, ct=ct, pct=pct, clone_i=clone_i, clone_j=clone_j));
         Ok(())
     }
 
@@ -3313,6 +4303,155 @@ impl<'a> Gen<'a> {
         ));
         let _ = (ct, lct, cct);
         Ok(())
+    }
+
+
+    fn emit_map_layout(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        if base != "Map" || args.len() != 2 { return Ok(()); }
+        let ct = ctype_inst(&base, &args);
+        let kt = self.cty(&args[0]);
+        let vt = self.cty(&args[1]);
+        self.out.push_str(&format!(
+            "typedef struct {{ {kt} *keys; {vt} *vals; uint64_t *hashes; int64_t len; int64_t cap; int64_t *bucket_at; int64_t bucket_cap; }} {ct};\n",
+            kt=kt, vt=vt, ct=ct
+        ));
+        Ok(())
+    }
+
+    fn emit_map_fns(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        if base != "Map" || args.len() != 2 { return Ok(()); }
+        let k = args[0].clone();
+        let v = args[1].clone();
+        let ct = ctype_inst(&base, &args);
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let pfx = format!("vmap_{}", iname.to_lowercase());
+        let kt = self.cty(&k);
+        let vt = self.cty(&v);
+        let k_is_str = matches!(k, Ty::Str);
+        let k_hash = if k_is_str { "((uint64_t)v_hash_str(key))".to_string() } else { "((uint64_t)(key) * 11400714819323198485ULL)".to_string() };
+        let k_eq = if k_is_str { "vstr_eq(v->keys[slot], key)".to_string() } else { "(v->keys[slot] == key)".to_string() };
+        let k_clone = if k_is_str { "vstr_clone(key)".to_string() } else { "key".to_string() };
+        let k_drop = if k_is_str { "vstr_free(&v->keys[i]);".to_string() } else { String::new() };
+        let k_clone_existing = if k_is_str { "vstr_clone(v.keys[i])".to_string() } else { "v.keys[i]".to_string() };
+        let v_drop = if self.type_needs_drop(&v) { format!("{};\n", self.drop_call(&v, "v->vals[i]")) } else { String::new() };
+        let v_clone_existing = if self.type_needs_drop(&v) { self.clone_call(&v, "v.vals[i]") } else { "v.vals[i]".to_string() };
+        let v_drop_one = |name: &str| if self.type_needs_drop(&v) { format!("{};", self.drop_call(&v, name)) } else { String::new() };
+        let optv = ctype_inst("Option", std::slice::from_ref(&v));
+        let veck = ctype_inst("Vec", std::slice::from_ref(&k));
+        let vecv = ctype_inst("Vec", std::slice::from_ref(&v));
+
+        let mut o = String::new();
+        o.push_str(&format!("static {ct} {pfx}_new(void) {{ {ct} v = {{0}}; return v; }}\n", ct=ct, pfx=pfx));
+        o.push_str(&format!(
+            "static void {pfx}_rehash({ct} *v, int64_t ncap) {{\nint64_t *nb = (int64_t *)malloc((size_t)ncap * sizeof(int64_t));\nif (!nb) {{ fprintf(stderr, \"alloc error\\n\"); abort(); }}\nfor (int64_t i = 0; i < ncap; ++i) nb[i] = 0;\nint64_t mask = ncap - 1;\nfor (int64_t i = 0; i < v->len; ++i) {{\nuint64_t h = v->hashes[i]; int64_t pos = (int64_t)(h & (uint64_t)mask);\nwhile (nb[pos] != 0) pos = (pos + 1) & mask;\nnb[pos] = i + 1;\n}}\nfree(v->bucket_at); v->bucket_at = nb; v->bucket_cap = ncap;\n}}\n",
+            pfx=pfx, ct=ct
+        ));
+        o.push_str(&format!(
+            "static void {pfx}_reserve({ct} *v, int64_t need) {{\nif (need <= v->cap) return;\nint64_t ncap = v->cap ? v->cap * 2 : 4;\nif (ncap < need) ncap = need;\n{kt} *nk = ({kt} *)realloc(v->keys, (size_t)ncap * sizeof({kt}));\n{vt} *nv = ({vt} *)realloc(v->vals, (size_t)ncap * sizeof({vt}));\nuint64_t *nh = (uint64_t *)realloc(v->hashes, (size_t)ncap * sizeof(uint64_t));\nif (!nk || !nv || !nh) {{ fprintf(stderr, \"alloc error\\n\"); abort(); }}\nv->keys = nk; v->vals = nv; v->hashes = nh; v->cap = ncap;\n}}\n",
+            pfx=pfx, ct=ct, kt=kt, vt=vt
+        ));
+        o.push_str(&format!(
+            "static int64_t {pfx}_find({ct} *v, {kt} key, uint64_t h) {{\nif (v->bucket_cap == 0) return -1;\nint64_t mask = v->bucket_cap - 1;\nint64_t pos = (int64_t)(h & (uint64_t)mask);\nfor (;;) {{\nint64_t at = v->bucket_at[pos];\nif (at == 0) return -1;\nint64_t slot = at - 1;\nif (v->hashes[slot] == h && ({k_eq})) return slot;\npos = (pos + 1) & mask;\n}}\n}}\n",
+            pfx=pfx, ct=ct, kt=kt, k_eq=k_eq
+        ));
+        o.push_str(&format!("static int64_t {pfx}_len({ct} *v) {{ return v->len; }}\n", pfx=pfx, ct=ct));
+        o.push_str(&format!(
+            "static int {pfx}_contains({ct} *v, {kt} key) {{ return {pfx}_find(v, key, {k_hash}) >= 0; }}\n",
+            pfx=pfx, ct=ct, kt=kt, k_hash=k_hash
+        ));
+        o.push_str(&format!(
+            "static {optv} {pfx}_get({ct} *v, {kt} key) {{\nint64_t at = {pfx}_find(v, key, {k_hash});\nif (at < 0) return ({optv}){{ .tag = 1 }};\nreturn ({optv}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {val} }} }} }};\n}}\n",
+            optv=optv, pfx=pfx, ct=ct, kt=kt, k_hash=k_hash,
+            val=v_clone_existing.replace("v.keys","v->keys").replace("v.vals","v->vals").replace("v.hashes","v->hashes").replace("[i]","[at]")
+        ));
+        o.push_str(&format!(
+            "static {vt} {pfx}_get_or_insert({ct} *v, {kt} key, {vt} defv) {{\nuint64_t h = {k_hash};\nint64_t found = {pfx}_find(v, key, h);\nif (found >= 0) {{ {drop_def} return {ret}; }}\nif (v->bucket_cap == 0 || (uint64_t)(v->len + 1) > (uint64_t)v->bucket_cap / 2) {{\nint64_t nc = v->bucket_cap == 0 ? 8 : v->bucket_cap * 2;\n{pfx}_rehash(v, nc);\n}}\n{pfx}_reserve(v, v->len + 1);\nint64_t slot = v->len;\nv->keys[slot] = {k_clone}; v->vals[slot] = defv; v->hashes[slot] = h; v->len += 1;\nint64_t mask = v->bucket_cap - 1; int64_t pos = (int64_t)(h & (uint64_t)mask);\nwhile (v->bucket_at[pos] != 0) pos = (pos + 1) & mask;\nv->bucket_at[pos] = slot + 1;\nreturn {ret_slot};\n}}\n",
+            vt=vt, pfx=pfx, ct=ct, kt=kt, k_hash=k_hash, drop_def=v_drop_one("defv"),
+            ret=v_clone_existing.replace("v.keys","v->keys").replace("v.vals","v->vals").replace("v.hashes","v->hashes").replace("[i]","[found]"),
+            k_clone=k_clone,
+            ret_slot=v_clone_existing.replace("v.keys","v->keys").replace("v.vals","v->vals").replace("v.hashes","v->hashes").replace("[i]","[slot]")
+        ));
+        o.push_str(&format!(
+            "static {optv} {pfx}_insert({ct} *v, {kt} key, {vt} val) {{\nuint64_t h = {k_hash};\nint64_t found = {pfx}_find(v, key, h);\nif (found >= 0) {{\n{optv} old = ({optv}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = v->vals[found] }} }} }};\nv->vals[found] = val;\nreturn old;\n}}\nif (v->bucket_cap == 0 || (uint64_t)(v->len + 1) > (uint64_t)v->bucket_cap / 2) {{\nint64_t nc = v->bucket_cap == 0 ? 8 : v->bucket_cap * 2;\n{pfx}_rehash(v, nc);\n}}\n{pfx}_reserve(v, v->len + 1);\nint64_t slot = v->len;\nv->keys[slot] = {k_clone}; v->vals[slot] = val; v->hashes[slot] = h; v->len += 1;\nint64_t mask = v->bucket_cap - 1; int64_t pos = (int64_t)(h & (uint64_t)mask);\nwhile (v->bucket_at[pos] != 0) pos = (pos + 1) & mask;\nv->bucket_at[pos] = slot + 1;\nreturn ({optv}){{ .tag = 1 }};\n}}\n",
+            optv=optv, pfx=pfx, ct=ct, kt=kt, vt=vt, k_hash=k_hash, k_clone=k_clone
+        ));
+        o.push_str(&format!(
+            "static {optv} {pfx}_remove({ct} *v, {kt} key) {{\nuint64_t h = {k_hash};\nint64_t at = {pfx}_find(v, key, h);\nif (at < 0) return ({optv}){{ .tag = 1 }};\n{optv} old = ({optv}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = v->vals[at] }} }} }};\n{drop_k} int64_t last = v->len - 1;\nif (at != last) {{\nv->keys[at] = v->keys[last]; v->vals[at] = v->vals[last]; v->hashes[at] = v->hashes[last];\n}}\nv->len = last;\nif (v->bucket_cap > 0) {{\nfor (int64_t i = 0; i < v->bucket_cap; ++i) v->bucket_at[i] = 0;\nint64_t mask = v->bucket_cap - 1;\nfor (int64_t i = 0; i < v->len; ++i) {{\nint64_t pos = (int64_t)(v->hashes[i] & (uint64_t)mask);\nwhile (v->bucket_at[pos] != 0) pos = (pos + 1) & mask;\nv->bucket_at[pos] = i + 1;\n}}\n}}\nreturn old;\n}}\n",
+            optv=optv, pfx=pfx, ct=ct, kt=kt, k_hash=k_hash, drop_k=k_drop.replace("v->keys[i]", "v->keys[at]")
+        ));
+        let kclone_keys = if k_is_str { "vstr_clone(v->keys[i])".to_string() } else { "v->keys[i]".to_string() };
+        let vclone_vals = if self.type_needs_drop(&v) { self.clone_call(&v, "v->vals[i]") } else { "v->vals[i]".to_string() };
+        o.push_str(&format!(
+            "static {veck} {pfx}_keys({ct} *v) {{\n{veck} out = vvec_{kin}_new();\nfor (int64_t i = 0; i < v->len; ++i) vvec_{kin}_push(&out, {kclone});\nreturn out;\n}}\n",
+            veck=veck, pfx=pfx, ct=ct, kin=ctype_inst("Vec", std::slice::from_ref(&k)).strip_prefix('V').unwrap_or("Vec").to_string(),
+            kclone=kclone_keys
+        ));
+        o.push_str(&format!(
+            "static {vecv} {pfx}_values({ct} *v) {{\n{vecv} out = vvec_{vin}_new();\nfor (int64_t i = 0; i < v->len; ++i) vvec_{vin}_push(&out, {vclone});\nreturn out;\n}}\n",
+            vecv=vecv, pfx=pfx, ct=ct, vin=ctype_inst("Vec", std::slice::from_ref(&v)).strip_prefix('V').unwrap_or("Vec").to_string(),
+            vclone=vclone_vals
+        ));
+        o.push_str(&format!(
+            "static void {pfx}_clear({ct} *v) {{\nfor (int64_t i = 0; i < v->len; ++i) {{ {kdrop} {vdrop} }}\nv->len = 0;\nif (v->bucket_at) for (int64_t i = 0; i < v->bucket_cap; ++i) v->bucket_at[i] = 0;\n}}\n",
+            pfx=pfx, ct=ct, kdrop=k_drop, vdrop=v_drop
+        ));
+        // update: apply f(old) -> new, returns true if key existed.
+        o.push_str(&format!(
+            "static int {pfx}_update({ct} *v, {kt} key, {vt} (*f)({vt})) {{\nuint64_t h = {k_hash};\nint64_t at = {pfx}_find(v, key, h);\nif (at < 0) return 0;\nv->vals[at] = f(v->vals[at]);\nreturn 1;\n}}\n",
+            pfx=pfx, ct=ct, kt=kt, vt=vt, k_hash=k_hash
+        ));
+        o.push_str(&format!(
+            "static void v_drop_{iname}({ct} *v) {{\nif (!v->keys) return;\nfor (int64_t i = 0; i < v->len; ++i) {{ {kdrop} {vdrop} }}\nfree(v->keys); free(v->vals); free(v->hashes); free(v->bucket_at);\nv->keys = NULL; v->vals = NULL; v->hashes = NULL; v->bucket_at = NULL; v->len = 0; v->cap = 0; v->bucket_cap = 0;\n}}\n",
+            iname=iname, ct=ct, kdrop=k_drop, vdrop=v_drop
+        ));
+        o.push_str(&format!(
+            "static {ct} v_clone_{iname}({ct} v) {{\n{ct} n = {pfx}_new();\nif (v.len == 0) return n;\n{pfx}_reserve(&n, v.len);\nfor (int64_t i = 0; i < v.len; ++i) {{ n.keys[i] = {kclone}; n.vals[i] = {vclone}; n.hashes[i] = v.hashes[i]; }}\nn.len = v.len;\n{pfx}_rehash(&n, v.bucket_cap > 0 ? v.bucket_cap : 8);\nreturn n;\n}}\n",
+            ct=ct, iname=iname, pfx=pfx, kclone=k_clone_existing, vclone=v_clone_existing
+        ));
+        self.out.push_str(&o);
+        Ok(())
+    }
+
+    fn emit_map_method(&mut self, method: &str, r: &str, margs: &[Ty], args: &[Expr]) -> Result<String, Ice> {
+        let ct = ctype_inst("Map", margs);
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let pfx = format!("vmap_{}", iname.to_lowercase());
+        let rptr = format!("&{}", r);
+        let saved = self.cur_move; self.cur_move = false;
+        if method == "update" {
+            let kexpr = args.get(0).ok_or_else(|| Ice("map update arity".into()))?;
+            let fexpr = args.get(1).ok_or_else(|| Ice("map update arity".into()))?;
+            let k = self.emit_expr(kexpr)?;
+            let fsym = self.functional_sym(fexpr, 1, std::slice::from_ref(&margs[1]))?;
+            self.cur_move = saved;
+            return Ok(format!("{pfx}_update({rptr}, {k}, {f})", pfx=pfx, rptr=rptr, k=k, f=fsym));
+        }
+        if method == "insert" || method == "get_or_insert" {
+            let kexpr = args.get(0).ok_or_else(|| Ice("map arity".into()))?;
+            let vexpr = args.get(1).ok_or_else(|| Ice("map arity".into()))?;
+            let k = self.emit_expr(kexpr)?;
+            // Value is moved into the map when owned.
+            let val_owned = self.type_needs_drop(&margs[1]);
+            let v = if val_owned { self.mat_str(vexpr)? } else { self.emit_expr(vexpr)? };
+            if val_owned { self.consume(&v); }
+            self.cur_move = saved;
+            return Ok(format!("{pfx}_{method}({rptr}, {k}, {v})", pfx=pfx, method=method, rptr=rptr, k=k, v=v));
+        }
+        let mut arg_exprs: Vec<String> = Vec::new();
+        for a in args { arg_exprs.push(self.emit_expr(a)?); }
+        self.cur_move = saved;
+        match method {
+            "len" => Ok(format!("{pfx}_len({rptr})")),
+            "contains" => Ok(format!("{pfx}_contains({rptr}, {k})", pfx=pfx, rptr=rptr, k=arg_exprs.get(0).cloned().unwrap_or("0".into()))),
+            "get" => Ok(format!("{pfx}_get({rptr}, {k})", pfx=pfx, rptr=rptr, k=arg_exprs.get(0).cloned().unwrap_or("0".into()))),
+            "remove" | "take" => Ok(format!("{pfx}_remove({rptr}, {k})", pfx=pfx, rptr=rptr, k=arg_exprs.get(0).cloned().unwrap_or("0".into()))),
+            "keys" => Ok(format!("{pfx}_keys({rptr})")),
+            "values" => Ok(format!("{pfx}_values({rptr})")),
+            "clear" => Ok(format!("{pfx}_clear({rptr})")),
+            _ => Err(Ice("unknown Map method".into())),
+        }
     }
 
     /// `StringIndex` runtime: insertion-ordered keys with cached FNV-1a
@@ -3947,10 +5086,77 @@ return varrayd_{diname}_zeros(shape);\n\
     /// Value-returning `Vec` method call. Receiver borrowed via `rptr`
     /// (`&slot`); owned arguments transfer (caller nulls via consume).
     /// `res_ty` is the checked result type (needed by `cast`).
+    fn emit_bytes_method(
+        &mut self,
+        method: &str,
+        r: &str,
+        args: &[Expr],
+    ) -> Result<String, Ice> {
+        let arg = |this: &mut Self, i: usize, what: &str| -> Result<String, Ice> {
+            let a = args.get(i).ok_or_else(|| Ice(format!("{} arity", what)))?;
+            let sv = this.cur_move; this.cur_move = false; let v = this.emit_expr(a)?; this.cur_move = sv; Ok(v)
+        };
+        match method {
+            "len" => Ok(format!("vstr_len({})", r)),
+            "byte_at" => {
+                let i = arg(self, 0, "byte_at")?;
+                Ok(format!("vstr_byte_at({}, (int64_t)({}))", r, i))
+            }
+            "get" | "u8" | "u16_le" | "u32_le" | "u64_le" | "i32_le" | "i64_le"
+            | "f32_le" | "f64_le" => {
+                let i = arg(self, 0, method)?;
+                let name = if method == "get" { "u8" } else { method };
+                Ok(format!("vbytes_{}({}, (int64_t)({}))", name, r, i))
+            }
+            "slice" => {
+                let lo = arg(self, 0, "slice")?;
+                let hi = arg(self, 1, "slice")?;
+                Ok(format!(
+                    "vbytes_slice({}, (int64_t)({}), (int64_t)({}))",
+                    r, lo, hi
+                ))
+            }
+            "view" => {
+                let lo = arg(self, 0, "view")?;
+                let hi = arg(self, 1, "view")?;
+                Ok(format!("vbytes_view({}, (int64_t)({}), (int64_t)({}))", r, lo, hi))
+            }
+            "to_string" => Ok(format!("vbytes_to_string({})", r)),
+            "write_u8" | "write_u16_le" | "write_u32_le" | "write_u64_le" => {
+                let v = arg(self, 0, method)?;
+                let at = arg(self, 1, method)?;
+                Ok(format!(
+                    "vbytes_{}(&({}), (int64_t)({}), (int64_t)({}))",
+                    method, r, v, at
+                ))
+            }
+            "le_u32" | "le_i32" | "le_f64" => {
+                let off = arg(self, 0, method)?;
+                Ok(format!("vbytes_{}({}, (int64_t)({}))", method, r, off))
+            }
+            _ => Err(Ice("unknown Bytes method".into())),
+        }
+    }
+
+    fn emit_bytesview_method(&mut self, method: &str, r: &str, args: &[Expr]) -> Result<String, Ice> {
+        let arg = |this: &mut Self, i: usize, what: &str| -> Result<String, Ice> {
+            let a = args.get(i).ok_or_else(|| Ice(format!("{} arity", what)))?;
+            let sv = this.cur_move; this.cur_move = false; let v = this.emit_expr(a)?; this.cur_move = sv; Ok(v)
+        };
+        match method {
+            "len" => Ok(format!("vbytesview_len({})", r)),
+            "get" | "u8" | "u16_le" | "u32_le" | "u64_le" | "i32_le" | "i64_le" | "f32_le" | "f64_le" => { let i = arg(self,0,method)?; let name = if method == "get" { "u8" } else { method }; Ok(format!("vbytesview_{}({}, (int64_t)({}))", name, r, i)) }
+            "slice" => { let lo=arg(self,0,"slice")?; let hi=arg(self,1,"slice")?; Ok(format!("vbytesview_slice({}, (int64_t)({}), (int64_t)({}))", r, lo, hi)) }
+            "to_bytes" => Ok(format!("vbytesview_to_bytes({})", r)),
+            "to_string" => Ok(format!("vbytesview_to_string({})", r)),
+            _ => Err(Ice("unknown BytesView method".into())),
+        }
+    }
+
     fn emit_vec_method(
         &mut self,
         method: &str,
-        _elem_ty: &Ty,
+        elem_ty: &Ty,
         iname: &str,
         r: &str,
         args: &[Expr],
@@ -3966,6 +5172,15 @@ return varrayd_{diname}_zeros(shape);\n\
             Ok(v)
         };
         match method {
+            "to_bytes_le" => Ok(format!("vvec_{}_to_bytes_le({})", iname, rptr)),
+            "from_bytes_le" => {
+                let a = args.first().ok_or_else(|| Ice("from_bytes_le arity".into()))?;
+                let saved = self.cur_move;
+                self.cur_move = false;
+                let b = self.mat_str(a)?;
+                self.cur_move = saved;
+                Ok(format!("vvec_{}_from_bytes_le({})", iname, b))
+            }
             "capacity" => Ok(format!("vvec_{}_capacity({})", iname, rptr)),
             "reserve" => {
                 let v = arg0(self)?;
@@ -4018,6 +5233,53 @@ return varrayd_{diname}_zeros(shape);\n\
                     "vvec_{}_slice({}, (int64_t)({}), (int64_t)({}))",
                     iname, rptr, l, h
                 ))
+            }
+            "get2" => {
+                let a = args.first().ok_or_else(|| Ice("get2 arity".into()))?;
+                let b = args.get(1).ok_or_else(|| Ice("get2 arity".into()))?;
+                let saved = self.cur_move;
+                self.cur_move = false;
+                let i = self.emit_expr(a)?;
+                let j = self.emit_expr(b)?;
+                self.cur_move = saved;
+                Ok(format!(
+                    "vvec_{}_get2({}, (int64_t)({}), (int64_t)({}))",
+                    iname, rptr, i, j
+                ))
+            }
+            "remove" | "swap_remove" => {
+                let a = args.first().ok_or_else(|| Ice("remove arity".into()))?;
+                let saved = self.cur_move;
+                self.cur_move = false;
+                let i = self.emit_expr(a)?;
+                self.cur_move = saved;
+                Ok(format!(
+                    "vvec_{}_{}({}, (int64_t)({}))",
+                    iname, method, rptr, i
+                ))
+            }
+            "indices" => Ok(format!("vvec_{}_indices({})", iname, rptr)),
+            "chunks" | "windows" => {
+                let a = args.first().ok_or_else(|| Ice("chunks arity".into()))?;
+                let saved = self.cur_move;
+                self.cur_move = false;
+                let n = self.emit_expr(a)?;
+                self.cur_move = saved;
+                Ok(format!(
+                    "vvec_{}_{}({}, (int64_t)({}))",
+                    iname, method, rptr, n
+                ))
+            }
+            "binary_search" => {
+                let a = args
+                    .first()
+                    .ok_or_else(|| Ice("binary_search arity".into()))?;
+                let saved = self.cur_move;
+                self.cur_move = false;
+                let x = self.mat_str(a)?;
+                self.cur_move = saved;
+                let _ = elem_ty;
+                Ok(format!("vvec_{}_bsearch({}, {})", iname, rptr, x))
             }
             "cast" => {
                 // Destination from the checked result type.
@@ -4694,6 +5956,8 @@ return varrayd_{diname}_zeros(shape);\n\
     fn drop_call(&self, ty: &Ty, path: &str) -> String {
         match ty {
             Ty::Str => format!("vstr_free(&{})", path),
+            Ty::Generic { base, .. } if base == "Bytes" => format!("vstr_free(&{})", path),
+            Ty::Generic { base, .. } if base == "BytesView" => String::new(),
             Ty::Struct(n) | Ty::Enum(n) => format!("v_drop_{}(&{})", dname(n), path),
             Ty::Generic { base, args } => format!(
                 "v_drop_{}(&{})",
@@ -4707,6 +5971,8 @@ return varrayd_{diname}_zeros(shape);\n\
     fn clone_call(&self, ty: &Ty, path: &str) -> String {
         match ty {
             Ty::Str => format!("vstr_clone({})", path),
+            Ty::Generic { base, .. } if base == "Bytes" => format!("vstr_clone({})", path),
+            Ty::Generic { base, .. } if base == "BytesView" => path.to_string(),
             Ty::Struct(n) | Ty::Enum(n) => format!("v_clone_{}({})", dname(n), path),
             Ty::Generic { base, args } => format!(
                 "v_clone_{}({})",
@@ -4968,6 +6234,9 @@ return varrayd_{diname}_zeros(shape);\n\
             ));
         } else if is_main {
             self.out.push_str("int main(int argc, char **argv) {\n");
+            if !self.checked.program.globals.is_empty() {
+                self.out.push_str("cremona_init_globals();\n");
+            }
         } else if f.params.is_empty() {
             self.out.push_str(&format!(
                 "static {} {}_fn(void) {{\n",
@@ -5024,6 +6293,9 @@ return varrayd_{diname}_zeros(shape);\n\
             // Exit-code wrapper: Ok(n)/Some(n) -> n; Err(e) -> drop + 1.
             let rct = self.cty(&f.ret);
             self.out.push_str("int main(int argc, char **argv) {\n");
+            if !self.checked.program.globals.is_empty() {
+                self.out.push_str("cremona_init_globals();\n");
+            }
             self.out.push_str(&format!(
                 "{} _vr = {}_fn(argc, argv);\n",
                 rct,
@@ -5586,7 +6858,15 @@ return varrayd_{diname}_zeros(shape);\n\
                             tmp_depth: self.tmp_frames.len(),
                             value: None,
                         });
+                        let proof = self.range_bounds_proof(var, lo, hi, body);
+                        let had_proof = proof.is_some();
+                        if let Some(p) = proof {
+                            self.bounds_proofs.push(p);
+                        }
                         self.emit_block(body, ret_ty, false)?;
+                        if had_proof {
+                            self.bounds_proofs.pop();
+                        }
                         self.loop_stack.pop();
                         self.out.push_str("}\n");
                         self.out.push_str("}\n");
@@ -5877,6 +7157,9 @@ return varrayd_{diname}_zeros(shape);\n\
             ExprKind::Bool(b) => (if *b { "1" } else { "0" }).to_string(),
             ExprKind::Str(s) => format!("vstr_from_bytes(\"{}\", {})", c_escape(s), s.len()),
             ExprKind::Var(name) => {
+                if self.is_global(name) {
+                    return Ok(global_cname(name));
+                }
                 let cname = mangle(name);
                 // Bare `None`/`Missing` (unshadowed — sema guarantees) is a
                 // constructor, not a variable reference.
@@ -6099,6 +7382,27 @@ return varrayd_{diname}_zeros(shape);\n\
                         return Err(Ice("sys_cwd arity".into()));
                     }
                     "vsys_cwd()".to_string()
+                } else if name == "sys_time_unix" {
+                    "vsys_time_unix()".to_string()
+                } else if name == "sys_monotonic_ns" {
+                    "vsys_monotonic_ns()".to_string()
+                } else if name == "sys_sleep_ms" {
+                    let a = args.first().ok_or_else(|| Ice("sys_sleep_ms arity".into()))?;
+                    let saved = self.cur_move;
+                    self.cur_move = false;
+                    let ms = self.emit_expr(a)?;
+                    self.cur_move = saved;
+                    format!("(vsys_sleep_ms((int64_t)({})), (int64_t)0)", ms)
+                } else if name == "sys_os_name" {
+                    "vsys_os_name()".to_string()
+                } else if name == "sys_os_arch" {
+                    "vsys_os_arch()".to_string()
+                } else if name == "sys_cpu_count" {
+                    "vsys_cpu_count()".to_string()
+                } else if name == "sys_home_dir" {
+                    "vsys_home_dir()".to_string()
+                } else if name == "sys_temp_dir" {
+                    "vsys_temp_dir()".to_string()
                 } else if name == "rng_seeded" {
                     // J5 seeded xoshiro256++ (seed bits feed splitmix64).
                     let a = args.first().ok_or_else(|| Ice("rng_seeded arity".into()))?;
@@ -6373,12 +7677,100 @@ return varrayd_{diname}_zeros(shape);\n\
                 let type_args = &call.type_args;
                 let method = &call.method;
                 let args = &call.args;
-                if base == "StringIndex" {
+                if base == "Arena" {
+                    if method != "new" || !args.is_empty() {
+                        return Err(Ice("unsupported Arena associated call".into()));
+                    }
+                    let elem = match self.ty_of(e.id) {
+                        Ty::Generic { args, .. } if args.len() == 1 => args[0].clone(),
+                        _ => return Err(Ice("Arena::new result".into())),
+                    };
+                    let ct = ctype_inst("Arena", std::slice::from_ref(&elem));
+                    let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                    return Ok(format!("va_{}_new()", iname));
+                }
+                if base == "StringIndex" || (base == "Map" && type_args.is_empty()) {
                     if method != "new" || !type_args.is_empty() || !args.is_empty() {
                         return Err(Ice("unsupported StringIndex associated call".into()));
                     }
                     let ct = ctype_inst("StringIndex", &[]);
                     return Ok(self.new_tmp_ty(&ct, "vsi_new()"));
+                }
+                if base == "Map" && type_args.len() == 2 {
+                    if method != "new" || !args.is_empty() {
+                        return Err(Ice("unsupported Map associated call".into()));
+                    }
+                    let (k,v) = (type_args[0].clone(), type_args[1].clone());
+                    let ct = ctype_inst("Map", &[k,v]);
+                    let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                    return Ok(self.new_tmp_ty(&ct, &format!("vmap_{}_new()", iname.to_lowercase())));
+                }
+                if base == "Pair" {
+                    if method == "get2" {
+                        if !type_args.is_empty() || args.len() != 3 { return Err(Ice("Pair::get2 arity".into())); }
+                        let saved = self.cur_move; self.cur_move = false;
+                        let v = self.emit_expr(&args[0])?; let i = self.emit_expr(&args[1])?; let j = self.emit_expr(&args[2])?; self.cur_move = saved;
+                        let elem = match self.ty_of(e.id) {
+                            Ty::Generic { args, .. } if args.len()==1 => match &args[0] { Ty::Generic { base, args: pa, .. } if base=="Pair" && pa.len()==1 => pa[0].clone(), _=>Ty::Unit },
+                            _=>Ty::Unit };
+                        let vct = ctype_inst("Vec", std::slice::from_ref(&elem));
+                        let iname = vct.strip_prefix('V').unwrap_or(&vct).to_string();
+                        return Ok(format!("vvec_{}_get2pair({}, (int64_t)({}), (int64_t)({}))", iname, v, i, j));
+                    }
+                    if method != "new" || !type_args.is_empty() || args.len() != 2 {
+                        return Err(Ice("unsupported Pair associated call".into()));
+                    }
+                    let saved = self.cur_move; self.cur_move = false;
+                    let a = self.emit_expr(&args[0])?; let b = self.emit_expr(&args[1])?; self.cur_move = saved;
+                    let elem = match self.ty_of(e.id) { Ty::Generic { args, .. } if args.len()==1 => args[0].clone(), _=>Ty::Unit };
+                    let ct = ctype_inst("Pair", std::slice::from_ref(&elem));
+                    return Ok(format!("({}){{ {} , {} }}", ct, a, b));
+                }
+                if base == "F64x4" || base == "I32x8" {
+                    if method != "splat" || !type_args.is_empty() || args.len() != 1 {
+                        return Err(Ice("unsupported SIMD associated call".into()));
+                    }
+                    let ct = if base == "F64x4" { "VF64x4" } else { "VI32x8" };
+                    let saved = self.cur_move; self.cur_move = false; let x = self.emit_expr(&args[0])?; self.cur_move = saved;
+                    let n = if base == "F64x4" { 4 } else { 8 };
+                    let cast = if base == "F64x4" { "(double)" } else { "(int32_t)" };
+                    let mut items = Vec::new();
+                    for _ in 0..n { items.push(format!("{}({})", cast, x)); }
+                    return Ok(format!("({}){{ {{{}}} }}", ct, items.join(",")));
+                }
+                if base == "Bytes" {
+                    if !type_args.is_empty() || args.len() != 1 {
+                        return Err(Ice("unsupported Bytes associated call".into()));
+                    }
+                    if method == "from_string" {
+                        let saved = self.cur_move; self.cur_move = false;
+                        let s = self.mat_str(&args[0])?; self.cur_move = saved;
+                        return Ok(format!("vstr_clone({})", s));
+                    }
+                    if method == "from_vec" {
+                        let a = &args[0];
+                        let saved = self.cur_move; self.cur_move = false;
+                        let e = self.emit_expr(a)?; self.cur_move = saved;
+                        let val = if matches!(self.ty_of(a.id), Ty::Reference { .. }) { format!("*({})", e) } else { e };
+                        return Ok(format!("vbytes_from_vec_i64(&({}))", val));
+                    }
+                    return Err(Ice("unsupported Bytes associated call".into()));
+                }
+                if base == "String" {
+                    if method != "from_bytes" || !type_args.is_empty() || args.len() != 1 {
+                        return Err(Ice("unsupported String associated call".into()));
+                    }
+                    let a = &args[0];
+                    let saved = self.cur_move;
+                    self.cur_move = false;
+                    let e = self.emit_expr(a)?;
+                    self.cur_move = saved;
+                    let val = if matches!(self.ty_of(a.id), Ty::Reference { .. }) {
+                        format!("*({})", e)
+                    } else {
+                        e
+                    };
+                    return Ok(format!("vbytes_to_string({})", val));
                 }
                 let rank = array_rank(base);
                 if base == "ArrayD" || rank.is_some() {
@@ -6431,6 +7823,24 @@ return varrayd_{diname}_zeros(shape);\n\
                         "zeros" => Ok(format!("{}_{}_zeros(&{})", prefix, ainame, shape)),
                         _ => Err(Ice("unknown array associated function".into())),
                     };
+                }
+                if base == "Vec" && method == "from_bytes_le" && type_args.len() == 1 {
+                    let elem = &type_args[0];
+                    let vct = ctype_inst("Vec", std::slice::from_ref(elem));
+                    let iname = vct.strip_prefix('V').unwrap_or(&vct).to_string();
+                    let a = args
+                        .first()
+                        .ok_or_else(|| Ice("Vec::from_bytes_le arity".into()))?;
+                    let saved = self.cur_move;
+                    self.cur_move = false;
+                    let e = self.emit_expr(a)?;
+                    self.cur_move = saved;
+                    let b = if matches!(self.ty_of(a.id), Ty::Reference { .. }) {
+                        format!("*({})", e)
+                    } else {
+                        e
+                    };
+                    return Ok(format!("vvec_{}_from_bytes_le({})", iname, b));
                 }
                 if base != "Vec" || method != "with_capacity" || type_args.len() != 1 {
                     return Err(Ice("unsupported associated call".into()));
@@ -6546,6 +7956,12 @@ return varrayd_{diname}_zeros(shape);\n\
                             self.coerce(r, &self.dim_of(rhs.id), &res),
                         )
                     };
+                    if is_simd_ty(&lt) {
+                        let cname = simd_name(&lt);
+                        let opname = match op { BinOp::Add=>"add", BinOp::Sub=>"sub", BinOp::Mul=>"mul", BinOp::Div=>"div", _=>unreachable!() };
+                        self.cur_move = saved;
+                        return Ok(format!("{}_{}({}, {})", cname, opname, l, r));
+                    }
                     let sop = match op {
                         BinOp::Add => "+",
                         BinOp::Sub => "-",
@@ -6711,7 +8127,7 @@ return varrayd_{diname}_zeros(shape);\n\
                     _ => "0".to_string(),
                 }
             }
-            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock { body: b, .. } => {
                 // Desugared statement sequence: emit statements inline;
                 // our desugars never carry a tail.
                 let fn_ret = self.fn_ret.clone();
@@ -7098,6 +8514,66 @@ return varrayd_{diname}_zeros(shape);\n\
                         );
                     }
                 }
+                if matches!(&rt, Ty::Generic { base, args } if base == "Pair" && args.len()==1) {
+                    let saved = self.cur_move; self.cur_move = false; let r = self.mat_str(receiver)?; self.cur_move = saved;
+                    return Ok(match method.as_str() { "first"=>format!("{}. _0",r).replace(". _0","._0"), "second"=>format!("{}._1",r), _=>return Err(Ice("unknown Pair method".into())) });
+                }
+                // Phase 7 SIMD methods.
+                if is_simd_ty(&rt) {
+                    let saved = self.cur_move; self.cur_move = false; let r = self.mat_str(receiver)?; self.cur_move = saved;
+                    let name = simd_name(&rt);
+                    match method.as_str() {
+                        "sum"=>return Ok(format!("{}_sum({})",name,r)),
+                        "min"=>return Ok(format!("{}_min({})",name,r)),
+                        "max"=>return Ok(format!("{}_max({})",name,r)),
+                        "load" => {
+                            if args.len() != 2 { return Err(Ice("SIMD load arity".into())); }
+                            let saved = self.cur_move; self.cur_move = false;
+                            let v = self.emit_expr(&args[0])?; let at = self.emit_expr(&args[1])?;
+                            self.cur_move = saved;
+                            return Ok(format!("{}_load({}, (int64_t)({}))", name, v, at));
+                        }
+                        "store" => {
+                            if args.len() != 2 { return Err(Ice("SIMD store arity".into())); }
+                            let saved = self.cur_move; self.cur_move = false;
+                            let v = self.emit_expr(&args[0])?; let at = self.emit_expr(&args[1])?;
+                            self.cur_move = saved;
+                            return Ok(format!("{}_store({}, (int64_t)({}), {})", name, v, at, r));
+                        }
+                        _ => return Err(Ice("unknown SIMD method".into())),
+                    }
+                }
+                // Phase 4 `Bytes` methods.
+                if matches!(&rt, Ty::Generic { base, args } if base == "Bytes" && args.is_empty()) {
+                    let saved = self.cur_move; self.cur_move = false; let r = self.mat_str(receiver)?; self.cur_move = saved;
+                    return self.emit_bytes_method(method, &r, args);
+                }
+                // Phase 4/9.3 `BytesView` methods (zero-copy, non-owning).
+                if matches!(&rt, Ty::Generic { base, args } if base == "BytesView" && args.is_empty()) {
+                    let saved = self.cur_move; self.cur_move = false; let r = self.emit_expr(receiver)?; self.cur_move = saved;
+                    return self.emit_bytesview_method(method, &r, args);
+                }
+                // Phase 2 `Arena<T>` methods (handles, not addresses).
+                if let Ty::Generic { base, args: aargs } = &rt {
+                    if base == "Arena" && aargs.len() == 1 {
+                        let elem = aargs[0].clone();
+                        let act = ctype_inst("Arena", std::slice::from_ref(&elem));
+                        let iname = act.strip_prefix('V').unwrap_or(&act).to_string();
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let r = self.mat_str(receiver)?;
+                        self.cur_move = saved;
+                        let rptr = format!("&{}", r);
+                        return self.emit_arena_method(method, &elem, &iname, &rptr, args);
+                    }
+                    if base == "Idx" && aargs.len() == 1 {
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let r = self.mat_str(receiver)?;
+                        self.cur_move = saved;
+                        return self.emit_idx_method(method, &r);
+                    }
+                }
                 // F1 `Factor` methods (same borrow discipline as `Mat`).
                 if matches!(&rt, Ty::Generic { base, args } if base == "Factor" && args.is_empty())
                 {
@@ -7114,6 +8590,15 @@ return varrayd_{diname}_zeros(shape);\n\
                     let r = self.mat_str(receiver)?;
                     self.cur_move = saved;
                     return self.emit_string_index_method(method, &r, args);
+                }
+                if let Ty::Generic { base, args: margs } = &rt {
+                    if base == "Map" && margs.len() == 2 {
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let r = self.mat_str(receiver)?;
+                        self.cur_move = saved;
+                        return self.emit_map_method(method, &r, margs, args);
+                    }
                 }
                 let (elem_ty, iname) = match &rt {
                     Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
@@ -7150,10 +8635,87 @@ return varrayd_{diname}_zeros(shape);\n\
                         self.consume(&v);
                         format!("vvec_{}_push({}, {})", iname, rptr, v)
                     }
-                    "pop" | "get" | "clone" | "cast" | "add_scalar" | "add" | "mul" | "dot"
-                    | "slice" | "capacity" | "reserve" | "resize" | "fill" | "copy_from" => {
+                    "pop" | "get" | "get2" | "clone" | "cast" | "add_scalar" | "add" | "mul"
+                    | "dot" | "slice" | "capacity" | "reserve" | "resize" | "fill"
+                    | "copy_from" | "remove" | "swap_remove" | "indices" | "chunks"
+                    | "windows" | "binary_search" | "to_bytes_le" | "from_bytes_le" => {
                         let rt = self.ty_of(e.id);
                         self.emit_vec_method(method, &elem_ty, &iname, &r, args, &rt)?
+                    }
+                    "swap" => {
+                        let a = args.first().ok_or_else(|| Ice("swap arity".into()))?;
+                        let b = args.get(1).ok_or_else(|| Ice("swap arity".into()))?;
+                        let sv = self.cur_move;
+                        self.cur_move = false;
+                        let i = self.emit_expr(a)?;
+                        let j = self.emit_expr(b)?;
+                        self.cur_move = sv;
+                        format!(
+                            "vvec_{}_swap({}, (int64_t)({}), (int64_t)({}))",
+                            iname, rptr, i, j
+                        )
+                    }
+                    "set2" => {
+                        let a = args.first().ok_or_else(|| Ice("set2 arity".into()))?;
+                        let b = args.get(1).ok_or_else(|| Ice("set2 arity".into()))?;
+                        let x = args.get(2).ok_or_else(|| Ice("set2 arity".into()))?;
+                        let y = args.get(3).ok_or_else(|| Ice("set2 arity".into()))?;
+                        let sv = self.cur_move;
+                        self.cur_move = false;
+                        let i = self.emit_expr(a)?;
+                        let j = self.emit_expr(b)?;
+                        let vx = self.emit_expr(x)?;
+                        let vy = self.emit_expr(y)?;
+                        self.cur_move = sv;
+                        format!(
+                            "vvec_{}_set2({}, (int64_t)({}), (int64_t)({}), {}, {})",
+                            iname, rptr, i, j, vx, vy
+                        )
+                    }
+                    "extend_from_slice" => {
+                        let a = args
+                            .first()
+                            .ok_or_else(|| Ice("extend_from_slice arity".into()))?;
+                        let sv = self.cur_move;
+                        self.cur_move = false;
+                        let p = self.emit_expr(a)?;
+                        self.cur_move = sv;
+                        format!("vvec_{}_extend({}, {})", iname, rptr, p)
+                    }
+                    "truncate" => {
+                        let a = args.first().ok_or_else(|| Ice("truncate arity".into()))?;
+                        let sv = self.cur_move;
+                        self.cur_move = false;
+                        let n = self.emit_expr(a)?;
+                        self.cur_move = sv;
+                        format!("vvec_{}_truncate({}, (int64_t)({}))", iname, rptr, n)
+                    }
+                    "clear" => format!("vvec_{}_clear({})", iname, rptr),
+                    "insert" => {
+                        let a = args.first().ok_or_else(|| Ice("insert arity".into()))?;
+                        let b = args.get(1).ok_or_else(|| Ice("insert arity".into()))?;
+                        let sv = self.cur_move;
+                        self.cur_move = false;
+                        let i = self.emit_expr(a)?;
+                        self.cur_move = self.moves(&elem_ty);
+                        let x = self.mat_str(b)?;
+                        self.cur_move = sv;
+                        self.consume(&x);
+                        format!(
+                            "vvec_{}_insert({}, (int64_t)({}), {})",
+                            iname, rptr, i, x
+                        )
+                    }
+                    "map2_inplace" => {
+                        let f = args.first().ok_or_else(|| Ice("map2_inplace arity".into()))?;
+                        let fsym = self.functional_sym(f, 1, std::slice::from_ref(&elem_ty))?;
+                        format!("vmap_inplace_{}({}, {})", iname, rptr, fsym)
+                    }
+                    "retain" => {
+                        let pred = args.first().ok_or_else(|| Ice("retain arity".into()))?;
+                        let fsym =
+                            self.functional_sym(pred, 1, std::slice::from_ref(&elem_ty))?;
+                        format!("vfilter_inplace_{}({}, {})", iname, rptr, fsym)
                     }
                     "shuffle" => {
                         let a = args.first().ok_or_else(|| Ice("shuffle arity".into()))?;
@@ -7714,6 +9276,11 @@ return varrayd_{diname}_zeros(shape);\n\
             parts.push(v);
         }
         self.cur_move = saved;
+        // Phase 8.2 `foreign "C"`: call the C symbol directly.
+        if self.checked.foreign_decls.iter().any(|f| f.name == name) {
+            let sym = self.checked.foreign_decls.iter().find(|f| f.name == name).and_then(|f| f.symbol.clone()).unwrap_or_else(|| name.to_string());
+            return Ok(format!("{}({})", sym, parts.join(", ")));
+        }
         let (cmod, cname, cpts) =
             winner.ok_or_else(|| Ice(format!("unknown function {}", name)))?;
         let call = format!(
@@ -7925,6 +9492,10 @@ return varrayd_{diname}_zeros(shape);\n\
                     .push_str(&format!("v_drop_{}(&{});\n", dname(n), lval));
             }
             Ty::Generic { base, args } => {
+                if base == "Bytes" {
+                    self.out.push_str(&format!("vstr_free(&{});\n", lval));
+                    return;
+                }
                 let iname = ctype_inst(base, args);
                 let iname = iname.strip_prefix('V').unwrap_or(&iname);
                 self.out
@@ -7951,6 +9522,24 @@ return varrayd_{diname}_zeros(shape);\n\
 
 fn mangle(name: &str) -> String {
     format!("v_{}", name.replace('_', "__"))
+}
+
+/// Phase 7 SIMD predicates.
+fn is_simd_ty(ty: &Ty) -> bool {
+    matches!(ty, Ty::Generic { base, args } if args.is_empty() && (base == "F64x4" || base == "I32x8"))
+}
+
+fn simd_name(ty: &Ty) -> &'static str {
+    match ty {
+        Ty::Generic { base, .. } if base == "I32x8" => "vi32x8",
+        _ => "vf64x4",
+    }
+}
+
+/// C name for a `global` item. A distinct `g_` prefix keeps globals from
+/// colliding with mangled locals (`v_...`).
+fn global_cname(name: &str) -> String {
+    format!("g_{}", name.replace('_', "__"))
 }
 
 /// C name for a function in a module: entry keeps `v_name`; others get
@@ -8044,7 +9633,13 @@ fn expr_place(e: &Expr) -> Option<Place> {
 /// reference-typed variable slot (resolved by the caller passing `arrow`).
 fn place_lvalue(place: &Place, gen: &Gen) -> String {
     match place {
-        Place::Var(n, _) => mangle(n),
+        Place::Var(n, _) => {
+            if gen.is_global(n) {
+                global_cname(n)
+            } else {
+                mangle(n)
+            }
+        }
         Place::Field { base, field, .. } => {
             let b = place_lvalue(base, gen);
             // Arrow when the immediate base slot holds a reference.
@@ -8070,6 +9665,268 @@ fn place_has_index(p: &Place) -> bool {
         Place::Field { base, .. } => place_has_index(base),
         Place::Deref { inner, .. } => place_has_index(inner),
         Place::Var(_, _) => false,
+    }
+}
+
+/// Root source name of a place (`v` for `v`, `v.f`, `v[i]`, `*v`).
+fn place_root_var(p: &Place) -> Option<String> {
+    match p {
+        Place::Var(n, _) => Some(n.clone()),
+        Place::Field { base, .. } => place_root_var(base),
+        Place::Deref { inner, .. } => place_root_var(inner),
+        Place::Index { base, .. } => place_root_var(base),
+    }
+}
+
+/// Root source name of a place-like expression (`v`, `v.f`, `*v`).
+fn expr_root_var(e: &Expr) -> Option<String> {
+    expr_place(e).and_then(|p| place_root_var(&p))
+}
+
+/// Builtin methods that never mutate their receiver. Every other method is
+/// treated as mutating so the bounds-elision proof stays conservative.
+fn method_is_readonly(m: &str) -> bool {
+    matches!(
+        m,
+        "len"
+            | "capacity"
+            | "get"
+            | "get2"
+            | "clone"
+            | "slice"
+            | "add"
+            | "mul"
+            | "dot"
+            | "order"
+            | "binary_search"
+            | "chunks"
+            | "windows"
+            | "indices"
+            | "sample"
+            | "cast"
+            | "keys"
+            | "contains"
+    )
+}
+
+/// Argument positions that hand `root` itself to a callee (bare move/borrow).
+fn arg_aliases_root(e: &Expr, root: &str) -> bool {
+    match &e.kind {
+        ExprKind::Var(n) => n == root,
+        ExprKind::AddrOf { expr, .. } => expr_root_var(expr).as_deref() == Some(root),
+        _ => false,
+    }
+}
+
+/// Conservative "this expression might mutate `root`" scan. Reads such as
+/// `root[i]` and `root.len()` are allowed; writes, in-place verbs, moves, and
+/// borrows handed to unknown callees are not.
+fn expr_can_mutate(e: &Expr, root: &str) -> bool {
+    match &e.kind {
+        ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Str(_)
+        | ExprKind::Var(_) => false,
+        ExprKind::Call { args, .. } => args
+            .iter()
+            .any(|a| arg_aliases_root(a, root) || expr_can_mutate(a, root)),
+        ExprKind::AssocCall(c) => c
+            .args
+            .iter()
+            .any(|a| arg_aliases_root(a, root) || expr_can_mutate(a, root)),
+        ExprKind::Variant { args, .. } => args
+            .iter()
+            .any(|a| arg_aliases_root(a, root) || expr_can_mutate(a, root)),
+        ExprKind::Binary { lhs, rhs, .. } => {
+            expr_can_mutate(lhs, root) || expr_can_mutate(rhs, root)
+        }
+        ExprKind::Unary { expr, .. } => expr_can_mutate(expr, root),
+        ExprKind::Assign { target, value, .. } => {
+            // Writing an element (`v[i] = ...`) does not change `v.len`, so
+            // it keeps the proof valid; writing the vector itself does not.
+            let target_mut = match target {
+                Place::Index {
+                    base: pbase,
+                    indices,
+                    ..
+                } => {
+                    place_root_var(pbase).as_deref() == Some(root)
+                        && indices.iter().any(|i| expr_can_mutate(i, root))
+                }
+                _ => place_root_var(target).as_deref() == Some(root),
+            };
+            target_mut || expr_can_mutate(value, root)
+        }
+        ExprKind::If {
+            cond,
+            then_b,
+            else_b,
+        } => {
+            expr_can_mutate(cond, root)
+                || block_can_mutate(then_b, root)
+                || else_b.as_ref().is_some_and(|b| block_can_mutate(b, root))
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            expr_can_mutate(scrutinee, root)
+                || arms.iter().any(|a| {
+                    a.guard
+                        .as_ref()
+                        .is_some_and(|g| expr_can_mutate(g, root))
+                        || block_can_mutate(&a.body, root)
+                })
+        }
+        ExprKind::Loop { body } => block_can_mutate(body, root),
+        ExprKind::Block(b) => block_can_mutate(b, root),
+        ExprKind::Try { expr } => expr_can_mutate(expr, root),
+        ExprKind::Cast { expr, .. }
+        | ExprKind::AsUnit { expr, .. }
+        | ExprKind::AddrOf { expr, .. }
+        | ExprKind::OptField { base: expr, .. } => expr_can_mutate(expr, root),
+        ExprKind::Field { base, .. } => expr_can_mutate(base, root),
+        ExprKind::StructLit { fields, .. } => fields
+            .iter()
+            .any(|(_, _, v)| arg_aliases_root(v, root) || expr_can_mutate(v, root)),
+        ExprKind::VecMacro { elems } => elems
+            .iter()
+            .any(|v| arg_aliases_root(v, root) || expr_can_mutate(v, root)),
+        ExprKind::VecRepeat { value, .. } => expr_can_mutate(value, root),
+        ExprKind::Method {
+            receiver,
+            method,
+            args,
+            ..
+        } => {
+            let recv_mut =
+                !method_is_readonly(method) && expr_root_var(receiver).as_deref() == Some(root);
+            recv_mut
+                || expr_can_mutate(receiver, root)
+                || args
+                    .iter()
+                    .any(|a| arg_aliases_root(a, root) || expr_can_mutate(a, root))
+        }
+        ExprKind::Index { base, indices } => {
+            expr_can_mutate(base, root) || indices.iter().any(|i| expr_can_mutate(i, root))
+        }
+        ExprKind::UnsafeBlock { body, .. } => block_can_mutate(body, root),
+        ExprKind::InlineAsm(_) | ExprKind::InlineForeign(_) => true,
+    }
+}
+
+fn block_can_mutate(b: &Block, root: &str) -> bool {
+    b.stmts.iter().any(|s| stmt_can_mutate(s, root))
+        || b.tail.as_ref().is_some_and(|e| expr_can_mutate(e, root))
+}
+
+fn stmt_can_mutate(s: &Stmt, root: &str) -> bool {
+    match s {
+        Stmt::Val { init, .. } | Stmt::Var { init, .. } => expr_can_mutate(init, root),
+        Stmt::Expr { expr, .. } => expr_can_mutate(expr, root),
+        Stmt::If {
+            cond,
+            then_b,
+            else_b,
+            ..
+        } => {
+            expr_can_mutate(cond, root)
+                || block_can_mutate(then_b, root)
+                || else_b.as_ref().is_some_and(|b| block_can_mutate(b, root))
+        }
+        Stmt::Match {
+            scrutinee, arms, ..
+        } => {
+            expr_can_mutate(scrutinee, root)
+                || arms.iter().any(|a| {
+                    a.guard
+                        .as_ref()
+                        .is_some_and(|g| expr_can_mutate(g, root))
+                        || block_can_mutate(&a.body, root)
+                })
+        }
+        Stmt::LetElse {
+            scrutinee, else_b, ..
+        } => expr_can_mutate(scrutinee, root) || block_can_mutate(else_b, root),
+        Stmt::While { cond, body, .. } => {
+            expr_can_mutate(cond, root) || block_can_mutate(body, root)
+        }
+        Stmt::For { iter, body, .. } => {
+            let hdr = match iter {
+                ForIter::Range { lo, hi, .. } => {
+                    expr_can_mutate(lo, root) || expr_can_mutate(hi, root)
+                }
+                ForIter::Each { vec } => expr_can_mutate(vec, root),
+            };
+            hdr || block_can_mutate(body, root)
+        }
+        Stmt::Loop { body, .. } => block_can_mutate(body, root),
+        Stmt::Break { value, .. } | Stmt::Return { value, .. } => {
+            value.as_ref().is_some_and(|e| expr_can_mutate(e, root))
+        }
+        Stmt::Continue { .. } => false,
+    }
+}
+
+/// Whether the block directly assigns `name` (used to reject a mutated loop
+/// variable, which would invalidate the range proof).
+fn block_assigns_var(b: &Block, name: &str) -> bool {
+    b.stmts.iter().any(|s| match s {
+        Stmt::Expr { expr, .. } => matches!(
+            &expr.kind,
+            ExprKind::Assign { target, .. } if place_root_var(target).as_deref() == Some(name)
+        ),
+        Stmt::If {
+            then_b, else_b, ..
+        } => {
+            block_assigns_var(then_b, name)
+                || else_b.as_ref().is_some_and(|b| block_assigns_var(b, name))
+        }
+        Stmt::Match { arms, .. } => arms.iter().any(|a| block_assigns_var(&a.body, name)),
+        Stmt::LetElse { else_b, .. } => block_assigns_var(else_b, name),
+        Stmt::While { body, .. } => block_assigns_var(body, name),
+        Stmt::For { body, .. } => block_assigns_var(body, name),
+        Stmt::Loop { body, .. } => block_assigns_var(body, name),
+        _ => false,
+    })
+}
+
+/// Whether a pattern binds `name` (shadowing an outer variable of that name).
+fn pat_binds(p: &Pat, name: &str) -> bool {
+    match p {
+        Pat::Bind(n, _) => n == name,
+        Pat::Variant { sub, .. } => sub.iter().any(|p| pat_binds(p, name)),
+        Pat::Struct { fields, .. } => fields
+            .iter()
+            .any(|(f, p)| p.as_ref().map_or(f == name, |p| pat_binds(p, name))),
+        Pat::Or(ps) => ps.iter().any(|p| pat_binds(p, name)),
+        _ => false,
+    }
+}
+
+/// Whether the block re-binds or directly assigns `name`. Shadowing would
+/// make a name-based bounds proof unsound, so reject it.
+fn block_shadows_or_assigns(b: &Block, name: &str) -> bool {
+    b.stmts.iter().any(|s| stmt_shadows_or_assigns(s, name))
+}
+
+fn stmt_shadows_or_assigns(s: &Stmt, name: &str) -> bool {
+    match s {
+        Stmt::Val { name: n, .. } | Stmt::Var { name: n, .. } => n == name,
+        Stmt::If {
+            then_b, else_b, ..
+        } => {
+            block_shadows_or_assigns(then_b, name)
+                || else_b.as_ref().is_some_and(|b| block_shadows_or_assigns(b, name))
+        }
+        Stmt::Match { arms, .. } => arms
+            .iter()
+            .any(|a| pat_binds(&a.pat, name) || block_shadows_or_assigns(&a.body, name)),
+        Stmt::LetElse { pat, else_b, .. } => {
+            pat_binds(pat, name) || block_shadows_or_assigns(else_b, name)
+        }
+        Stmt::While { body, .. } => block_shadows_or_assigns(body, name),
+        Stmt::For { var, body, .. } => var == name || block_shadows_or_assigns(body, name),
+        Stmt::Loop { body, .. } => block_shadows_or_assigns(body, name),
+        _ => false,
     }
 }
 
@@ -8116,7 +9973,8 @@ fn ctype_arg(ty: &Ty) -> String {
         Ty::Bool => "Bool".to_string(),
         Ty::Str => "String".to_string(),
         Ty::Unit => "Unit".to_string(),
-        Ty::Named(n) => format!("unresolved_{}", n),
+        // Should be resolved by sema; fallback to name for robustness.
+        Ty::Named(n) => n.replace([':', '.'], "_"),
         // Qualified names sanitize like `ctype_name` (C idents).
         Ty::Struct(n) | Ty::Enum(n) => n.replace([':', '.'], "_"),
         Ty::Generic { base, args } => ctype_inst(base, args)

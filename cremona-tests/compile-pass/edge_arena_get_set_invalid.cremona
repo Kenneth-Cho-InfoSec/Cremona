@@ -1,0 +1,7 @@
+fun main() {
+    var a = Arena<Int64>::new();
+    val idx = a.alloc(1);
+    val _ = a.free(idx);
+    match (a.get(idx)) { Some(v) -> println(v), None -> println(-1), }
+    println(a.set(idx, 9));
+}

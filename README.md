@@ -105,6 +105,11 @@ structs, enums, `Option<T>`, `Result<T, E>`, `Vec<T>`, `Mat`, `Factor`,
 printable types (`[1, 2]`, `Some(7)`/`None`, `Ok(1)`/`Err(e)`); `print`
 remains as a deprecated alias (warns `W1002`).
 
+Numeric literals take their type from context (`val n: Int64 = 1`); write
+`1 as Int64` for an explicit conversion. The legacy suffixes `1i64`, `1i32`,
+and `2.5f64` still parse but warn `W1006` and are removed in the next minor
+release; `cremona fix` rewrites them automatically.
+
 `StringIndex` is an ordered, string-keyed index, not a general `Map<K,V>`.
 Keys are unique strings, insertion order is preserved, and `get` returns
 `Option<Int64>`. Deletion, non-string keys, map literals, `idx[key]`, printing

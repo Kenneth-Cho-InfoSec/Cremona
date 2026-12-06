@@ -81,6 +81,14 @@ fn check_unit(prog: &Program, files: Vec<Source>) -> Result<Checked, Vec<Diagnos
         return Err(diags);
     }
     checked.files = files;
+    checked.unsafe_sites = crate::audit::walk_program(&checked.program);
+    if std::env::var_os("CREMONA_DENY_UNSAFE").is_some() && !checked.unsafe_sites.is_empty() {
+        diags.extend(crate::audit::deny_diagnostics(&checked.unsafe_sites));
+        return Err(diags);
+    }
+    // Parse-time warnings (numeric suffix deprecation, W1006) ride on the
+    // program; surface them through the normal warning channel.
+    checked.warnings.extend(prog.warnings.iter().cloned());
     // `mode exp` denies warnings: the same codes surface as errors
     // (fixture-safe: the harness matches codes only).
     if checked.program.mode == crate::ast::Mode::Exp && !checked.warnings.is_empty() {
@@ -168,8 +176,18 @@ pub fn front_end_file(entry: &std::path::Path) -> Result<Checked, FileDiags> {
         });
     }
     checked.files = files;
+    checked.unsafe_sites = crate::audit::walk_program(&checked.program);
+    if std::env::var_os("CREMONA_DENY_UNSAFE").is_some() && !checked.unsafe_sites.is_empty() {
+        derrs.extend(crate::audit::deny_diagnostics(&checked.unsafe_sites));
+        return Err(FileDiags {
+            files: std::mem::take(&mut checked.files),
+            diags: derrs,
+        });
+    }
     checked.dep_locks = krate.deps.clone();
     checked.edges = krate.edges.clone();
+    // Parse-time warnings (numeric suffix deprecation, W1006).
+    checked.warnings.extend(prog.warnings.iter().cloned());
     // `mode exp` denies warnings (same as the single-source tail above).
     if checked.program.mode == crate::ast::Mode::Exp && !checked.warnings.is_empty() {
         for w in &mut checked.warnings {

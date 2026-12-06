@@ -1,0 +1,16 @@
+// Canonical `0..v.len()` loops: the loop guard already proves the index is in
+// bounds, so codegen omits the redundant per-element check. A loop that can
+// shrink the vector must keep it (see bounds_elision_guard.cremona).
+fun main() {
+    var v: Vec<Int64> = vec![10, 20, 30, 40];
+    var sum: Int64 = 0;
+    for (i in 0..v.len()) {
+        sum = sum + v[i];
+    }
+    println(sum);
+
+    for (j in 0..v.len()) {
+        v[j] = v[j] * 2;
+    }
+    println(v);
+}

@@ -1,0 +1,52 @@
+#!/usr/bin/env cremona
+// =====================================================================
+// Cremona script-mode showcase (no `fun main`).
+// Top-level statements run directly; `return n;` sets the exit status;
+// `?` propagates through the synthesized Result main.
+// Run with:  cremona run examples/showcase_script.cremona
+// =====================================================================
+
+fun parse_positive(s: String): Result<Int64, String> {
+    val n = match (s.clone().parse_int()) {
+        Some(v) -> v,
+        None -> -1 as Int64,
+    };
+    if (n <= 0) {
+        return Err("not positive: " + s);
+    }
+    return Ok(n);
+}
+
+fun double_positive(s: String): Result<Int64, String> {
+    val n = parse_positive(s)?;   // propagate Err to the caller
+    return Ok(n * (2 as Int64));
+}
+
+val greeting = "script mode";
+println("hello from $greeting");
+
+// Script arguments come from `args` (after `--`).
+println("args: " + to_string(args.len()));
+println(args);
+
+// Top-level loop and vector.
+var total = 0;
+for (i in 1..=5) {
+    total += i;
+}
+println("sum(1..=5) = " + to_string(total));
+
+// `?` propagation and explicit Result handling.
+let Ok(value) = double_positive("21") else {
+    println("unexpected failure");
+    return 1;
+};
+println("doubled = " + to_string(value));
+
+// A failing branch returns a non-zero exit status.
+let Ok(_bad) = parse_positive("nope") else {
+    println("parse failed as expected");
+    return 0;
+};
+
+return 2;

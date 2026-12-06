@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
 use crate::ast::Program;
@@ -71,8 +71,11 @@ impl Crate {
         let mut funs = vec![];
         let mut structs = vec![];
         let mut enums = vec![];
+        let mut globals = vec![];
+        let mut foreign_decls = vec![];
         let mut foreign_items = vec![];
         let mut imports = vec![];
+        let mut warnings = vec![];
         // Joint span is the entry's (entry-first diagnostics like E0603
         // attribute there).
         let span = self
@@ -84,15 +87,27 @@ impl Crate {
             funs.extend(u.program.funs.iter().cloned());
             structs.extend(u.program.structs.iter().cloned());
             enums.extend(u.program.enums.iter().cloned());
+            globals.extend(u.program.globals.iter().cloned());
+            foreign_decls.extend(u.program.foreign_decls.iter().cloned());
             foreign_items.extend(u.program.foreign_items.iter().cloned());
             imports.extend(u.program.imports.iter().cloned());
+            warnings.extend(
+                u.program
+                    .warnings
+                    .iter()
+                    .cloned()
+                    .map(|d| d.with_file(u.display.clone())),
+            );
         }
         Program {
             module: None,
+            warnings,
             imports,
             funs,
             structs,
             enums,
+            globals,
+            foreign_decls,
             foreign_items,
             // Script synthesis already ran per unit in `load_unit`
             // (entry `top` became `main`; anything else errored).
@@ -562,6 +577,13 @@ impl Loader {
             }
         }
         program.enums = kept_enums;
+        let mut kept_globals = vec![];
+        for g in program.globals.drain(..) {
+            if self.cfg_on(&g.cfg, display) {
+                kept_globals.push(g);
+            }
+        }
+        program.globals = kept_globals;
         let mut kept_foreign = vec![];
         for fi in program.foreign_items.drain(..) {
             if self.cfg_on(&fi.cfg, display) {
@@ -656,6 +678,9 @@ impl Loader {
         }
         for d in program.enums.iter_mut() {
             d.module = module.clone();
+        }
+        for g in program.globals.iter_mut() {
+            g.module = module.clone();
         }
         for i in program.imports.iter_mut() {
             i.from = module.clone();
@@ -1127,7 +1152,7 @@ fn scan_expr(e: &crate::ast::Expr, saw_try: &mut bool, saw_ret_val: &mut bool) {
                 scan_expr(a, saw_try, saw_ret_val);
             }
         }
-        UnsafeBlock(b) => {
+        UnsafeBlock { body: b, .. } => {
             for s in &b.stmts {
                 scan_stmt(s, saw_try, saw_ret_val);
             }
@@ -1190,6 +1215,10 @@ pub fn renumber(prog: &mut Program) {
     }
     for d in &mut prog.enums {
         d.id = bump(&mut next);
+    }
+    for g in &mut prog.globals {
+        g.id = bump(&mut next);
+        renumber_expr(&mut g.init, &mut next);
     }
     for fi in &mut prog.foreign_items {
         fi.id = bump(&mut next);
@@ -1361,7 +1390,7 @@ fn renumber_expr(e: &mut crate::ast::Expr, next: &mut crate::ast::NodeId) {
                 renumber_expr(fe, next);
             }
         }
-        UnsafeBlock(b) => renumber_block(b, next),
+        UnsafeBlock { body, .. } => renumber_block(body, next),
         InlineAsm(asm) => {
             for op in &mut asm.operands {
                 match op {
@@ -1404,8 +1433,3 @@ fn renumber_expr(e: &mut crate::ast::Expr, next: &mut crate::ast::NodeId) {
     }
 }
 
-/// Modules referenced anywhere in the crate (entry `""` + dependencies).
-#[allow(dead_code)]
-pub fn module_set(krate: &Crate) -> HashSet<String> {
-    krate.units.iter().map(|u| u.module.clone()).collect()
-}

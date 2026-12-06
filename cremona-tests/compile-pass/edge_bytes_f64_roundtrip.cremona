@@ -1,0 +1,5 @@
+fun main() {
+    val b = Bytes::from_string("12345678");
+    val _ = b.write_u64_le(0, 0);
+    match (b.f64_le(0)) { Some(v) -> println(v), None -> println(-1.0), }
+}

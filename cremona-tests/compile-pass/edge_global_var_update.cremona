@@ -1,0 +1,2 @@
+global var G: Int64 = 1;
+fun main() { G = G + 1; println(G); }

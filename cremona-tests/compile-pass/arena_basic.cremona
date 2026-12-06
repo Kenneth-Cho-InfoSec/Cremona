@@ -1,0 +1,22 @@
+fun inc(x: Int64): Int64 { return x + 1; }
+
+fun main() {
+    var a = Arena<Int64>::new();
+    val i = a.alloc(10);
+    val j = a.alloc(20);
+    println(a.len());
+    println(a.get(i));
+    println(a.is_valid(i));
+    println(a.set(i, 11));
+    println(a.update(j, inc));
+    println(a.get(j));
+    println(a.iter());
+    println(a.free(i));
+    println(a.is_valid(i));
+    val k = a.alloc(99);
+    println(k.generation());
+    println(a.get(i));
+    println(a.get(k));
+    a.clear();
+    println(a.len());
+}

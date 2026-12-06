@@ -1,0 +1,7 @@
+fun show(o: Option<Int64>): Int64 { match (o) { Some(v) -> v, None -> (0-1) as Int64, } }
+fun main() {
+    val b = Bytes::from_string("12345678");
+    val _w1 = b.write_u32_le(305419896, 0);
+    val _w2 = b.write_u32_le(0, 4);
+    println(show(b.u64_le(0)));
+}

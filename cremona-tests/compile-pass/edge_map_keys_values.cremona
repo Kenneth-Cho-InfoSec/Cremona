@@ -1,0 +1,9 @@
+fun main() {
+    var m: Map<String,Int64> = Map<String,Int64>::new();
+    val r1 = m.insert("b", 2);
+    val r2 = m.insert("a", 1);
+    val ks = m.keys();
+    val vs = m.values();
+    println(ks.len());
+    println(vs.len());
+}

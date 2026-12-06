@@ -1,0 +1,7 @@
+struct P { x: Int64, y: Int64 }
+fun main() {
+    var m: Map<String,P> = Map<String,P>::new();
+    val _ins1 = m.insert("p", P { x: 3, y: 4 });
+    match (m.get("p")) { Some(v) -> println(v.x + v.y), None -> println(-1), }
+    println(m.contains("p"));
+}

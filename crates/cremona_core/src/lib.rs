@@ -1,4 +1,5 @@
 pub mod ast;
+pub mod audit;
 pub mod codegen;
 pub mod diag;
 pub mod foreign;

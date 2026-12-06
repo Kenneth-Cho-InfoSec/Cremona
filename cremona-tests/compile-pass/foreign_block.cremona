@@ -1,0 +1,9 @@
+// Phase 8.2 declarative `foreign "C" { fun ...; }`: type-checked calls,
+// `extern` prototype emitted, no body, no `unsafe`.
+foreign "C" {
+    fun getpid(): Int32;
+}
+
+fun main() {
+    println(getpid() >= 0);
+}

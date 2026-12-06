@@ -231,20 +231,16 @@ fun parse_bool_value(s: String): Option<Bool> {
 
 fun require_int_value(s: String): Result<Int64, String> {
     val p = s.parse_int();
-    val ok = match (p) { Some(v) -> true, None -> false, };
-    if (!ok) {
-        return Err("lazy: bad int filter value: " + s);
-    }
+    val ok = match (p) { Some(_) -> true, None -> false, };
+    if (!ok) { return Err("lazy: bad int filter value: " + s); }
     val v = match (s.parse_int()) { Some(x) -> x, None -> 0 as Int64, };
     return Ok(v);
 }
 
 fun require_float_value(s: String): Result<Float64, String> {
     val p = s.parse_float();
-    val ok = match (p) { Some(v) -> true, None -> false, };
-    if (!ok) {
-        return Err("lazy: bad float filter value: " + s);
-    }
+    val ok = match (p) { Some(_) -> true, None -> false, };
+    if (!ok) { return Err("lazy: bad float filter value: " + s); }
     val v = match (s.parse_float()) { Some(x) -> x, None -> 0.0, };
     return Ok(v);
 }

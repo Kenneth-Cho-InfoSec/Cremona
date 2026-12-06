@@ -1,0 +1,6 @@
+fun show(o: Option<Int64>): Int64 { match (o) { Some(v) -> v, None -> (0-1) as Int64, } }
+fun main() {
+    val b = Bytes::from_string("A");
+    println(show(b.get(0)));
+    println(show(b.get(1)));
+}

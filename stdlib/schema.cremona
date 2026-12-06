@@ -21,12 +21,9 @@ pub fun parse_int_col(col: Vec<String>): Vec<Missing<Int64>> {
         if (is_na(&cell)) {
             out.push(Missing);
         } else {
-            val v = match (cell.parse_int()) { Some(x) -> x, None -> 0 as Int64, };
-            val ok = match (cell.parse_int()) { Some(_) -> true, None -> false, };
-            if (ok) {
-                out.push(Missing::Present(v));
-            } else {
-                out.push(Missing);
+            match (cell.parse_int()) {
+                Some(v) -> out.push(Missing::Present(v)),
+                None -> out.push(Missing),
             }
         }
         i = i + (1 as Int64);

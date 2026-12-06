@@ -1,3 +1,4 @@
+use crate::diag::Diagnostic;
 use crate::source::Span;
 
 pub type NodeId = u32;
@@ -5,6 +6,11 @@ pub type NodeId = u32;
 #[derive(Debug, Clone)]
 pub struct Program {
     pub module: Option<String>,
+    /// Non-fatal diagnostics produced while parsing (currently numeric
+    /// literal suffix deprecations). Surfaced through `Checked.warnings`
+    /// by the pipeline; never fail compilation unless `mode exp` denies
+    /// warnings.
+    pub warnings: Vec<Diagnostic>,
     /// `import` declarations in source order (Phase H). In file mode the
     /// resolver stamps `from` with the importing module; single-source mode
     /// rejects non-empty imports (E0701 — imports need file compilation).
@@ -12,6 +18,11 @@ pub struct Program {
     pub funs: Vec<FunDecl>,
     pub structs: Vec<StructDecl>,
     pub enums: Vec<EnumDecl>,
+    /// `global val` / `global var` items (safe globals; entry module only in
+    /// this release). Initialized once by `main` before the body runs.
+    pub globals: Vec<GlobalDecl>,
+    /// `foreign "C" { ... }` declarations.
+    pub foreign_decls: Vec<ForeignDecl>,
     pub foreign_items: Vec<ForeignItem>,
     /// Script mode: top-level statements of the entry file (empty for
     /// classic `fun main` programs and for imported modules). The resolver
@@ -70,6 +81,8 @@ pub enum Item {
     Enum(EnumDecl),
     Import(ImportDecl),
     Foreign(ForeignItem),
+    Global(GlobalDecl),
+    ForeignDecl(ForeignDecl),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -79,6 +92,23 @@ pub enum ForeignLang {
 }
 
 /// Top-level `unsafe rust { ... }` or `unsafe kotlin { ... }` helper block.
+/// Phase 8.2 `foreign "C" { fun name(params) -> T; }`.
+#[derive(Debug, Clone)]
+pub struct ForeignDecl {
+    pub id: NodeId,
+    pub abi: String,
+    pub name: String,
+    pub name_span: Span,
+    pub params: Vec<Param>,
+    pub ret: Ty,
+    pub ret_span: Span,
+    pub symbol: Option<String>,
+    pub safety: Option<String>,
+    pub span: Span,
+    pub module: String,
+    pub cfg: Vec<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct ForeignItem {
     pub id: NodeId,
@@ -87,6 +117,8 @@ pub struct ForeignItem {
     pub span: Span,
     pub module: String,
     pub cfg: Vec<String>,
+    /// `safety "..."` clause (None keeps the bare form, W1007).
+    pub safety: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +160,8 @@ pub struct InlineAsm {
     pub operands: Vec<AsmOperand>,
     pub clobbers: Vec<String>,
     pub options: AsmOptions,
+    /// `safety "..."` clause (None keeps the bare form, W1007).
+    pub safety: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -145,6 +179,8 @@ pub struct InlineForeign {
     pub ret: Ty,
     pub ret_span: Span,
     pub body: String,
+    /// `safety "..."` clause (None keeps the bare form, W1007).
+    pub safety: Option<String>,
 }
 
 /// A struct declaration: named fields, tuple form, or unit (`struct Empty;`).
@@ -242,6 +278,24 @@ pub struct Param {
     pub span: Span,
     pub ty: Ty,
     pub unit: Option<UnitExpr>,
+}
+
+/// `global val NAME: T = init;` / `global var NAME: T = init;`.
+/// Globals are initialized once, before `main`'s body, in declaration order.
+#[derive(Debug, Clone)]
+pub struct GlobalDecl {
+    pub id: NodeId,
+    pub name: String,
+    pub name_span: Span,
+    pub ty: Ty,
+    pub unit: Option<UnitExpr>,
+    pub init: Expr,
+    pub mutable: bool,
+    pub span: Span,
+    /// Owning module (entry only in this release; stamped by the resolver).
+    pub module: String,
+    pub is_pub: bool,
+    pub cfg: Vec<String>,
 }
 
 /// A units-of-measure expression after `@` (`m/s^2`, `kg*m`, `(km/h)`).
@@ -563,6 +617,10 @@ pub enum ExprKind {
         expr: Box<Expr>,
         target: Ty,
         target_span: Span,
+        /// True when the cast came from numeric-suffix sugar (`1i64`), not
+        /// from an explicit `as`. Suppresses the needless-cast lint (W1003)
+        /// — the suffix itself is reported as deprecated (W1006) instead.
+        from_suffix: bool,
     },
     /// `expr as @unit` — assert/convert dimension, keeping the type.
     AsUnit {
@@ -627,7 +685,12 @@ pub enum ExprKind {
         args: Vec<Expr>,
     },
     /// `unsafe { ... }` block.
-    UnsafeBlock(Block),
+    UnsafeBlock {
+        body: Block,
+        /// Required `safety "why this is sound"` text. `None` keeps the
+        /// bare form parsing (W1007; `mode exp` denies it).
+        safety: Option<String>,
+    },
     /// `unsafe asm("...", ...)` inline assembly.
     InlineAsm(Box<InlineAsm>),
     /// `unsafe rust(...) -> T { ... }` / `unsafe kotlin(...) -> T { ... }`.

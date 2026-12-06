@@ -24,14 +24,10 @@ import std::typed_frame::tf_new;
 fun schema_kind_ok(kind: String): Bool {
     kind == "int" || kind == "float" || kind == "bool" || kind == "string" || kind == "factor"
 }
-
 fun table_column(t: &CsvTable, c: Int64): Vec<String> {
     var out: Vec<String> = vec![];
     var r = 0 as Int64;
-    while (r < t.rows.len()) {
-        out.push(t.rows[r][c].clone());
-        r = r + (1 as Int64);
-    }
+    while (r < t.rows.len()) { out.push(t.rows[r][c].clone()); r = r + (1 as Int64); }
     return out;
 }
 

@@ -1,0 +1,6 @@
+fun main() {
+    var v = vec![10, 20, 30];
+    v.swap(0, 2);
+    println(v[0]);
+    println(v[2]);
+}

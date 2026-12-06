@@ -1,0 +1,8 @@
+fun main() {
+    var a = Arena<Int64>::new();
+    val idx = a.alloc(42);
+    println(a.is_valid(idx));
+    println(a.free(idx));
+    println(a.is_valid(idx));
+    println(a.free(idx));
+}

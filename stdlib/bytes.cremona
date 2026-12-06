@@ -296,3 +296,21 @@ pub fun bytes_put_f64_le(out: &mut Vec<Int64>, v: Float64): Result<Bool, String>
 pub fun bytes_finish(out: Vec<Int64>): Result<String, String> {
     return bytes_to_string(out);
 }
+
+
+// ByteWriter: safe mutable byte builder; materialize with `bw_to_bytes`.
+pub struct ByteWriter { buf: Vec<Int64> }
+pub fun bw_new(): ByteWriter { val buf: Vec<Int64> = vec![]; return ByteWriter { buf: buf }; }
+pub fun bw_len(w: &ByteWriter): Int64 { return (*w).buf.len(); }
+pub fun bw_clear(w: &mut ByteWriter) { (*w).buf.clear(); }
+fun bw_byte(v: Int64): Int64 { val m: Int64 = 256; return ((v % m) + m) % m; }
+pub fun bw_push_u8(w: &mut ByteWriter, v: Int64) { (*w).buf.push(bw_byte(v)); }
+pub fun bw_push_u16_le(w: &mut ByteWriter, v: Int64) {
+    val m: Int64 = 65536; val x = ((v % m) + m) % m;
+    (*w).buf.push(bw_byte(x)); (*w).buf.push(bw_byte(x / 256));
+}
+pub fun bw_push_u32_le(w: &mut ByteWriter, v: Int64) {
+    val m: Int64 = 4294967296; val x = ((v % m) + m) % m;
+    (*w).buf.push(bw_byte(x)); (*w).buf.push(bw_byte(x / 256)); (*w).buf.push(bw_byte(x / 65536)); (*w).buf.push(bw_byte(x / 16777216));
+}
+pub fun bw_to_bytes(w: &ByteWriter): Bytes { return Bytes::from_vec(&(*w).buf); }

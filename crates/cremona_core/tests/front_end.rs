@@ -1106,7 +1106,42 @@ fn sugar_let_else_nodiv_rejected() {
 
 #[test]
 fn sugar_suffix_pins_types() {
-    check_ok("val x = 1i64\nval y: Int64 = x\nval a = 5i32\nval f = 2.5f64\nprintln(y)\nprintln(a)\nprintln(f)\n");
+    // Suffixes still pin the type but now warn (W1006, deprecation).
+    let s = src(
+        "val x = 1i64\nval y: Int64 = x\nval a = 5i32\nval f = 2.5f64\nprintln(y)\nprintln(a)\nprintln(f)\n",
+    );
+    let checked = match pipeline::front_end(&s) {
+        Ok(c) => c,
+        Err(ds) => panic!(
+            "expected well-formed, got:\n{}",
+            pipeline::render_diags(&s, &ds)
+        ),
+    };
+    let codes: Vec<&str> = checked.warnings.iter().map(|d| d.code).collect();
+    assert_eq!(codes, vec!["W1006", "W1006", "W1006"]);
+    assert!(checked.warnings.iter().all(|d| d.warning));
+}
+
+#[test]
+fn sugar_suffix_exp_mode_denies() {
+    // `mode exp` promotes the deprecation warning to an error code.
+    assert_eq!(
+        check_codes("mode exp;\nfun main() {\nval x = 1i64\nprintln(x)\n}\n"),
+        vec!["W1006"]
+    );
+}
+
+#[test]
+fn explicit_as_has_no_suffix_warning() {
+    let s = src("val x = 1 as Int64\nval f = 2.5\n");
+    let checked = match pipeline::front_end(&s) {
+        Ok(c) => c,
+        Err(ds) => panic!(
+            "expected well-formed, got:\n{}",
+            pipeline::render_diags(&s, &ds)
+        ),
+    };
+    assert!(checked.warnings.is_empty());
 }
 
 #[test]

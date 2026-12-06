@@ -1,0 +1,9 @@
+import std::bytes::bw_new;
+import std::bytes::bw_len;
+import std::bytes::bw_to_bytes;
+fun main() {
+    val w = bw_new();
+    println(bw_len(&w));
+    val b = bw_to_bytes(&w);
+    println(b.len());
+}

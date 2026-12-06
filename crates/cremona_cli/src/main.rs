@@ -3,7 +3,7 @@ use std::process::Command;
 
 use cremona_core::{codegen, pipeline};
 
-const VERSION: &str = "0.6.0";
+const VERSION: &str = "0.7.0";
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -28,6 +28,9 @@ fn run(args: Vec<String>) -> i32 {
     let hermetic = args[..dash].contains(&"--hermetic".to_string());
     if hermetic {
         std::env::set_var("CREMONA_HERMETIC", "1");
+    }
+    if args[..dash].contains(&"--deny-unsafe".to_string()) {
+        std::env::set_var("CREMONA_DENY_UNSAFE", "1");
     }
     if args[..dash].contains(&"--allow-stdlib-shadow".to_string()) {
         std::env::set_var("CREMONA_ALLOW_STDLIB_SHADOW", "1");
@@ -54,6 +57,8 @@ fn run(args: Vec<String>) -> i32 {
     };
     match args[0].as_str() {
         "check" => cmd_check(get_path(&args)),
+        "unsafe-audit" => cmd_unsafe_audit(get_path(&args), args.iter().any(|a| a == "--json")),
+        "explain" => cmd_explain(args.get(1).map(|s| s.as_str())),
         "build" => cmd_build(
             get_path(&args),
             default_exe(get_path(&args)),
@@ -167,6 +172,9 @@ fn print_help() {
     println!("    cremona new <name>            scaffold a new single-dir project");
     println!("    cremona run --watch <file>    re-run on file change");
     println!("    cremona fmt <file>            normalize whitespace and trailing newline");
+    println!("    cremona unsafe-audit <file> [--json]  list unsafe sites + safety clauses");
+    println!("    cremona explain <code>       explain a diagnostic code (e.g. E0302)");
+    println!("    --deny-unsafe                reject any unsafe construct (E0012)");
     println!("    cremona fix <file>            auto-apply machine-applicable lints");
     println!("    cremona tree <file>           show the import dependency tree");
     println!("    cremona metadata <file>      print crate metadata as JSON");
@@ -192,6 +200,38 @@ fn print_help() {
     println!("`run` exits with the compiled program's status on success.");
 }
 
+/// `cremona explain <code>`: short, actionable description of a diagnostic.
+fn cmd_explain(code: Option<&str>) -> i32 {
+    let code = match code {
+        Some(c) => c.trim().to_ascii_uppercase(),
+        None => {
+            eprintln!("error: missing <code>");
+            eprintln!("e.g. `cremona explain E0302`");
+            return 2;
+        }
+    };
+    let text = match code.as_str() {
+        "E0011" => "`unsafe` requires a `safety \"...\"` clause explaining why it is sound.\nAdd one, or remove the unsafe construct in favour of a safe API.",
+        "E0012" => "`--deny-unsafe` (or CREMONA_DENY_UNSAFE) rejected an unsafe construct.\nMove the unsafe code behind a typed standard-library seam.",
+        "E0201" => "Type mismatch: the value's type does not match what the operation expects.\nCheck the annotation, argument types, and numeric widths.",
+        "E0205" => "Assignment to an immutable binding (`val`).\nDeclare it `var`, or build a new value instead of mutating.",
+        "E0301" => "Use of a moved or borrowed value.\nOwned values move on assignment/return; re-borrow (`&x`) or clone before reuse.",
+        "E0302" => "Conflicting borrows: a place is used while a live borrow overlaps it.\nFor two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)` instead of `&mut v[i]` twice.",
+        "E0303" => "Cannot borrow this expression: only place expressions (variables, fields, derefs, indices) have addresses.\nBind the value to a local first.",
+        "E0401" => "Unknown name, field, method, or associated function.\nCheck spelling and that the item is `pub` and imported.",
+        "E0701" => "Module/import resolution failed (missing module, path, or non-empty imports in single-file mode).\nCompile the entry file so imports resolve on disk.",
+        "W1006" => "Numeric literal suffixes (`1i64`) are deprecated.\nUse an `Int64`/`Float64` annotation or context instead.",
+        "W1007" => "Bare `unsafe` without a `safety` clause.\nAdd `safety \"...\"`; `mode exp` promotes this to E0011.",
+        _ => {
+            eprintln!("error: unknown diagnostic code `{}`", code);
+            eprintln!("try one of: E0011 E0012 E0201 E0205 E0301 E0302 E0303 E0401 E0701 W1006 W1007");
+            return 2;
+        }
+    };
+    println!("{}: {}", code, text);
+    0
+}
+
 /// Print non-fatal warnings (if any) to stderr; compilation succeeded.
 fn emit_warnings(checked: &cremona_core::sema::Checked) {
     use cremona_core::source::Source;
@@ -212,6 +252,73 @@ fn cmd_check(path: &str) -> i32 {
             emit_warnings(&checked);
             println!("ok: {} is well-formed", path);
             0
+        }
+        Err(fd) => {
+            eprintln!("{}", fd.render());
+            1
+        }
+    }
+}
+
+/// `cremona unsafe-audit <file> [--json]`: list every `unsafe` construct and
+/// its `safety` clause. Exit 1 if any site is undocumented.
+fn cmd_unsafe_audit(path: &str, json: bool) -> i32 {
+    match pipeline::front_end_file(Path::new(path)) {
+        Ok(checked) => {
+            let sites = &checked.unsafe_sites;
+            let src = checked.files.first();
+            let mut undocumented = 0usize;
+            if json {
+                let mut rows = Vec::new();
+                for s in sites {
+                    let (line, col) = src
+                        .map(|x| x.line_col(s.span.start))
+                        .unwrap_or((0, 0));
+                    if !s.documented() {
+                        undocumented += 1;
+                    }
+                    rows.push(format!(
+                        "{{\"kind\":\"{}\",\"line\":{},\"col\":{},\"documented\":{},\"safety\":{}}}",
+                        s.kind.as_str(),
+                        line,
+                        col,
+                        s.documented(),
+                        match &s.safety {
+                            Some(t) => format!("\"{}\"", t.replace('"', "\\\"")),
+                            None => "null".to_string(),
+                        }
+                    ));
+                }
+                println!("[{}]", rows.join(","));
+            } else {
+                for s in sites {
+                    let (line, col) = src
+                        .map(|x| x.line_col(s.span.start))
+                        .unwrap_or((0, 0));
+                    if !s.documented() {
+                        undocumented += 1;
+                    }
+                    match &s.safety {
+                        Some(t) => println!(
+                            "{}:{}:{} {} (safety: \"{}\")",
+                            path,
+                            line,
+                            col,
+                            s.kind.as_str(),
+                            t
+                        ),
+                        None => println!(
+                            "{}:{}:{} {} (MISSING safety clause)",
+                            path,
+                            line,
+                            col,
+                            s.kind.as_str()
+                        ),
+                    }
+                }
+                println!("{} unsafe site(s), {} undocumented", sites.len(), undocumented);
+            }
+            if undocumented > 0 { 1 } else { 0 }
         }
         Err(fd) => {
             eprintln!("{}", fd.render());
@@ -1435,13 +1542,18 @@ fn fix_rule(code: &str, text: &str, span: (usize, usize)) -> Option<(usize, usiz
         "W1005" if got.starts_with(".clone") && text.get(b..b + 2).is_some_and(|t| t == "()") => {
             Some((a, b + 2, String::new()))
         }
+        // Numeric suffix deprecation: rewrite the suffix token only.
+        "W1006" if got == "i64" => Some((a, b, " as Int64".to_string())),
+        "W1006" if got == "i32" => Some((a, b, " as Int32".to_string())),
+        // `f64` on a float is a no-op: drop it.
+        "W1006" if got == "f64" => Some((a, b, String::new())),
         _ => None,
     }
 }
 
 /// Auto-apply machine-applicable lints (cargo-fix lesson): W1002, W1003,
-/// W1005 only (never E-codes, never ambiguous ties). Fixpoint of 3 passes;
-/// files rewrite only when every applied rule asserted.
+/// W1005, W1006 only (never E-codes, never ambiguous ties). Fixpoint of 3
+/// passes; files rewrite only when every applied rule asserted.
 fn cmd_fix(path: &str, verbose: bool) -> i32 {
     let mut fixed = 0u32;
     for _ in 0..3 {

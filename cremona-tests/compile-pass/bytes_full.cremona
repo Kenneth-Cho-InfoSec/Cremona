@@ -1,0 +1,27 @@
+fun main() {
+    val b = Bytes::from_string("abcdefgh");
+    println(b.len());
+    match (b.u8(0)) { Some(v) -> println(v), None -> println(-1), }
+    match (b.u16_le(0)) { Some(v) -> println(v), None -> println(-1), }
+    match (b.u64_le(0)) { Some(v) -> println(v), None -> println(-1), }
+    println(b.slice(1, 4).len());
+
+    match (b.to_string()) {
+        Ok(s) -> println(s),
+        Err(e) -> println(e),
+    }
+    val s = "hello";
+    println(s.char_len());
+    val cs = s.chars();
+    println(cs.len());
+    println(cs[0]);
+    println(s.char_slice(0, 2));
+
+    val iv: Vec<Int32> = vec![1, 2, 3];
+    val by = iv.to_bytes_le();
+    println(by.len());
+    match (Vec<Int32>::from_bytes_le(&by)) {
+        Ok(back) -> println(back[2]),
+        Err(e) -> println(e),
+    }
+}

@@ -1,0 +1,5 @@
+global val label: String = "hi";
+
+fun main() {
+    println(label);
+}

@@ -121,6 +121,9 @@ Blocked: see the external blockers in `09_completion_status.md`. Unresolved: bac
 ## Known limitations (honest)
 - Multi-file programs via entry-dir imports (`module a.b;` + `import a::b::x`); entry file needs no `module` decl.
 - `println` is the output builtin (primitives + `Vec`/`Option`/`Result`); `print` is a deprecated alias (W1002).
+- Numeric literal suffixes (`1i64`, `5i32`, `2.5f64`) are deprecated (W1006)
+  and are removed in the next minor release; `cremona fix` rewrites them to
+  `as` casts / plain literals. Prefer `1 as Int64` or a typed binding.
 - Statement-`if` without `else` as a value still requires `else` (spec rule, tested).
 - No cross-compilation; target = x86_64 Linux dev machine.
 - The checkout is a local git repository, but no CI runner or hosted workflow

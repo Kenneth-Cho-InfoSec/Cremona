@@ -1,0 +1,6 @@
+fun main() {
+    var m: Map<String,Vec<Int64>> = Map<String,Vec<Int64>>::new();
+    val _ins1 = m.insert("a", vec![9, 8]);
+    match (m.remove("a")) { Some(v) -> { println(v.len()); println(v[0]); }, None -> println(-1), }
+    println(m.len());
+}

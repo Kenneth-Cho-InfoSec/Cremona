@@ -1,0 +1,13 @@
+fun main() {
+    var m: Map<Int64, Int64> = Map<Int64,Int64>::new();
+    val _a = m.insert(10, 100);
+    val _b = m.insert(20, 200);
+    println(m.len());
+    println(m.get_or_insert(10, 0));
+    println(m.get_or_insert(30, 300));
+    println(m.len());
+    match (m.get(20)) { Some(v) -> println(v), None -> println(-1), }
+    println(m.contains(30));
+    match (m.remove(10)) { Some(v) -> println(v), None -> println(-1), }
+    println(m.len());
+}

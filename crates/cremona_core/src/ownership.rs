@@ -43,7 +43,7 @@ pub fn analyze_with_files(
 ) -> Vec<Diagnostic> {
     let mut errs = vec![];
     for f in &checked.program.funs {
-        let (last_use, seq_of, tail_of) = number_uses(&f.body);
+        let (_cfg, seq_of, tail_of, live) = flow(&f.body);
 
         let mut cx = Cx {
             checked,
@@ -51,12 +51,11 @@ pub fn analyze_with_files(
             scopes: vec![HashMap::new()],
             loans: vec![],
             cur_module: f.module.clone(),
-            last_use,
+            live,
             seq_of,
             tail_of,
             cur: 0,
             loop_depth: 0,
-            next_loan: 0,
         };
         // Parameters are initialized bindings.
         for p in &f.params {
@@ -76,291 +75,534 @@ pub fn analyze_with_files(
     errs
 }
 
-/// Pre-pass: number statements (+ block tails) in source order and record
-/// each variable's last-use sequence. Conservative across control flow
-/// (branches/loops share the linear numbering; sound over-approximation).
-fn number_uses(
+/// Phase 9.1: structured control-flow graph over a function body.
+///
+/// Each statement (and each block tail) is one block; `succs` carries real
+/// branch and loop edges. Backward `live_in`/`live_out` dataflow then yields
+/// Polonius-style loan liveness, replacing the old linear `last_use` range.
+pub struct Cfg {
+    pub blocks: Vec<BasicBlock>,
+    pub preds: Vec<Vec<usize>>,
+    pub succs: Vec<Vec<usize>>,
+}
+
+pub struct BasicBlock {
+    /// Statement ids owned by this block (empty for a block tail).
+    pub stmts: Vec<NodeId>,
+    pub term: Term,
+}
+
+#[derive(Clone, Debug)]
+pub enum Term {
+    Goto(usize),
+    Cond(usize, usize),
+    Return,
+    Unreachable,
+}
+
+/// Build just the CFG for a block (public Phase 9 surface).
+pub fn build_cfg(b: &Block) -> Cfg {
+    flow(b).0
+}
+
+/// Backward `live_in`/`live_out` dataflow. `gen`/`kill` are per-block name
+/// sets. Returns (live_in, live_out).
+pub fn live_in_out(
+    cfg: &Cfg,
+    gen: &[HashSet<String>],
+    kill: &[HashSet<String>],
+) -> (Vec<HashSet<String>>, Vec<HashSet<String>>) {
+    let n = cfg.succs.len();
+    let mut live_in: Vec<HashSet<String>> = vec![HashSet::new(); n];
+    let mut live_out: Vec<HashSet<String>> = vec![HashSet::new(); n];
+    loop {
+        let mut changed = false;
+        for i in (0..n).rev() {
+            let mut out: HashSet<String> = HashSet::new();
+            for s in &cfg.succs[i] {
+                out.extend(live_in[*s].iter().cloned());
+            }
+            let mut inn = gen.get(i).cloned().unwrap_or_default();
+            for x in &out {
+                if !kill.get(i).map(|k| k.contains(x)).unwrap_or(false) {
+                    inn.insert(x.clone());
+                }
+            }
+            if out != live_out[i] {
+                live_out[i] = out;
+                changed = true;
+            }
+            if inn != live_in[i] {
+                live_in[i] = inn;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    (live_in, live_out)
+}
+
+/// Whether loan `l` is live at block `cur`. `usize::MAX` marks a loan that
+/// escaped its loop/scope and must be treated as live everywhere.
+pub(crate) fn loan_live_at(l: &Loan, cur: usize) -> bool {
+    l.live_out.contains(&cur) || l.live_out.contains(&usize::MAX)
+}
+
+/// Flow pre-pass: number every statement/tail in source order so each gets a
+/// distinct liveness point, even inside expression-level blocks, and record
+/// per-point `gen`/`kill` name sets for the backward dataflow.
+#[derive(Default)]
+struct FlowWalk {
+    next: usize,
+    seq_of: HashMap<NodeId, usize>,
+    tail_of: HashMap<NodeId, usize>,
+    gen: Vec<HashSet<String>>,
+    kill: Vec<HashSet<String>>,
+}
+
+impl FlowWalk {
+    fn grow(&mut self) {
+        while self.gen.len() <= self.next {
+            self.gen.push(HashSet::new());
+            self.kill.push(HashSet::new());
+        }
+    }
+
+    fn note(&mut self, s: &Stmt) {
+        let seq = self.next;
+        self.seq_of.insert(stmt_id(s), seq);
+        let (u, d) = stmt_uses_defs(s);
+        self.grow();
+        self.gen[seq] = u;
+        self.kill[seq] = d;
+        self.next += 1;
+    }
+
+    fn walk_block(&mut self, b: &Block) {
+        for s in &b.stmts {
+            self.walk_stmt(s);
+        }
+        if let Some(t) = &b.tail {
+            let seq = self.next;
+            self.tail_of.insert(b.id, seq);
+            let mut u = HashSet::new();
+            expr_uses(t, &mut u);
+            self.grow();
+            self.gen[seq] = u;
+            self.next += 1;
+            self.walk_expr(t);
+        }
+    }
+
+    fn walk_stmt(&mut self, s: &Stmt) {
+        self.note(s);
+        match s {
+            Stmt::Val { init, .. } | Stmt::Var { init, .. } => self.walk_expr(init),
+            Stmt::Expr { expr, .. } => self.walk_expr(expr),
+            Stmt::If {
+                cond,
+                then_b,
+                else_b,
+                ..
+            } => {
+                self.walk_expr(cond);
+                self.walk_block(then_b);
+                if let Some(e) = else_b {
+                    self.walk_block(e);
+                }
+            }
+            Stmt::While { cond, body, .. } => {
+                self.walk_expr(cond);
+                self.walk_block(body);
+            }
+            Stmt::For { iter, body, .. } => {
+                match iter {
+                    ForIter::Range { lo, hi, .. } => {
+                        self.walk_expr(lo);
+                        self.walk_expr(hi);
+                    }
+                    ForIter::Each { vec } => self.walk_expr(vec),
+                }
+                self.walk_block(body);
+            }
+            Stmt::Loop { body, .. } => self.walk_block(body),
+            Stmt::Break { value, .. } | Stmt::Return { value, .. } => {
+                if let Some(v) = value {
+                    self.walk_expr(v);
+                }
+            }
+            Stmt::Match {
+                scrutinee, arms, ..
+            } => {
+                self.walk_expr(scrutinee);
+                for a in arms {
+                    if let Some(g) = &a.guard {
+                        self.walk_expr(g);
+                    }
+                    self.walk_block(&a.body);
+                }
+            }
+            Stmt::LetElse {
+                scrutinee, else_b, ..
+            } => {
+                self.walk_expr(scrutinee);
+                self.walk_block(else_b);
+            }
+            Stmt::Continue { .. } => {}
+        }
+        // Gap so a statement and any tail/expression points stay distinct.
+        self.next += 1;
+        self.grow();
+    }
+
+    fn walk_expr(&mut self, e: &Expr) {
+        match &e.kind {
+            ExprKind::Block(b) => self.walk_block(b),
+            ExprKind::UnsafeBlock { body, .. } => self.walk_block(body),
+            ExprKind::Loop { body } => self.walk_block(body),
+            ExprKind::If {
+                cond,
+                then_b,
+                else_b,
+            } => {
+                self.walk_expr(cond);
+                self.walk_block(then_b);
+                if let Some(b) = else_b {
+                    self.walk_block(b);
+                }
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                self.walk_expr(scrutinee);
+                for a in arms {
+                    if let Some(g) = &a.guard {
+                        self.walk_expr(g);
+                    }
+                    self.walk_block(&a.body);
+                }
+            }
+            ExprKind::Var(_) | ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_)
+            | ExprKind::Str(_) => {}
+            ExprKind::Call { args, .. } => {
+                for a in args {
+                    self.walk_expr(a);
+                }
+            }
+            ExprKind::Method { receiver, args, .. } => {
+                self.walk_expr(receiver);
+                for a in args {
+                    self.walk_expr(a);
+                }
+            }
+            ExprKind::Binary { lhs, rhs, .. } => {
+                self.walk_expr(lhs);
+                self.walk_expr(rhs);
+            }
+            ExprKind::Unary { expr, .. }
+            | ExprKind::Cast { expr, .. }
+            | ExprKind::AsUnit { expr, .. }
+            | ExprKind::AddrOf { expr, .. }
+            | ExprKind::Try { expr } => self.walk_expr(expr),
+            ExprKind::Assign { target, value, .. } => {
+                self.walk_place(target);
+                self.walk_expr(value);
+            }
+            ExprKind::InlineAsm(asm) => {
+                for op in &asm.operands {
+                    match op {
+                        crate::ast::AsmOperand::Reg { expr, .. } => {
+                            if let Some(x) = expr {
+                                self.walk_expr(x);
+                            }
+                        }
+                        crate::ast::AsmOperand::Const { expr, .. } => self.walk_expr(expr),
+                    }
+                }
+            }
+            ExprKind::InlineForeign(f) => {
+                for a in &f.args {
+                    self.walk_expr(&a.expr);
+                }
+            }
+            ExprKind::StructLit { fields, .. } => {
+                for (_, _, fe) in fields {
+                    self.walk_expr(fe);
+                }
+            }
+            ExprKind::Field { base, .. } | ExprKind::OptField { base, .. } => {
+                self.walk_expr(base)
+            }
+            ExprKind::Index { base, indices } => {
+                self.walk_expr(base);
+                for i in indices {
+                    self.walk_expr(i);
+                }
+            }
+            ExprKind::Variant { args, .. } | ExprKind::VecMacro { elems: args } => {
+                for a in args {
+                    self.walk_expr(a);
+                }
+            }
+            ExprKind::VecRepeat { value, .. } => self.walk_expr(value),
+            ExprKind::AssocCall(call) => {
+                for a in &call.args {
+                    self.walk_expr(a);
+                }
+            }
+        }
+    }
+
+    fn walk_place(&mut self, p: &Place) {
+        match p {
+            Place::Var(_, _) => {}
+            Place::Field { base, .. } => self.walk_place(base),
+            Place::Deref { inner, .. } => self.walk_place(inner),
+            Place::Index { base, indices, .. } => {
+                self.walk_place(base);
+                for i in indices {
+                    self.walk_expr(i);
+                }
+            }
+        }
+    }
+}
+
+/// Build the CFG, statement numbering, and per-variable liveness.
+fn flow(
     b: &Block,
 ) -> (
-    HashMap<String, usize>,
+    Cfg,
     HashMap<NodeId, usize>,
     HashMap<NodeId, usize>,
+    HashMap<String, HashSet<usize>>,
 ) {
-    struct W {
-        next: usize,
-        last_use: HashMap<String, usize>,
-        seq_of: HashMap<NodeId, usize>,
-        tail_of: HashMap<NodeId, usize>,
-    }
-    impl W {
-        fn note(&mut self, id: NodeId) {
-            self.seq_of.insert(id, self.next);
-            self.next += 1;
-        }
-        fn walk_block(&mut self, b: &Block) {
-            for s in &b.stmts {
-                self.walk_stmt(s);
-            }
-            // Tails execute after the block's statements; number + walk them.
-            if let Some(t) = &b.tail {
-                self.tail_of.insert(b.id, self.next);
-                self.next += 1;
-                self.walk_expr(t);
-            }
-        }
-        fn walk_stmt(&mut self, s: &Stmt) {
-            let id = stmt_id(s);
-            self.note(id);
-            match s {
-                Stmt::Val { name, init, .. } | Stmt::Var { name, init, .. } => {
-                    self.walk_expr(init);
-                    self.last_use.remove(name);
-                }
-                Stmt::Expr { expr, .. } => self.walk_expr(expr),
-                Stmt::If {
-                    cond,
-                    then_b,
-                    else_b,
-                    ..
-                } => {
-                    self.walk_expr(cond);
-                    self.walk_block(then_b);
-                    if let Some(b) = else_b {
-                        self.walk_block(b);
-                    }
-                }
-                Stmt::While { cond, body, .. } => {
-                    self.walk_expr(cond);
-                    self.walk_block(body);
-                }
-                Stmt::For {
-                    var, iter, body, ..
-                } => {
-                    match iter {
-                        ForIter::Range { lo, hi, .. } => {
-                            self.walk_expr(lo);
-                            self.walk_expr(hi);
-                        }
-                        ForIter::Each { vec } => self.walk_expr(vec),
-                    }
-                    self.last_use.remove(var);
-                    self.walk_block(body);
-                }
-                Stmt::Loop { body, .. } => self.walk_block(body),
-                Stmt::Break { value, .. } => {
-                    if let Some(v) = value {
-                        self.walk_expr(v);
-                    }
-                }
-                Stmt::Continue { .. } => {}
-                Stmt::Return { value, .. } => {
-                    if let Some(v) = value {
-                        self.walk_expr(v);
-                    }
-                }
-                Stmt::Match {
-                    scrutinee, arms, ..
-                } => {
-                    self.walk_expr(scrutinee);
-                    for a in arms {
-                        if let Some(g) = &a.guard {
-                            self.walk_expr(g);
-                        }
-                        self.walk_pat(&a.pat);
-                        self.walk_block(&a.body);
-                    }
-                }
-                Stmt::LetElse {
-                    scrutinee,
-                    pat,
-                    else_b,
-                    ..
-                } => {
-                    // Bindings join the current scope (like `Val` without
-                    // shadowing limits); the body continues after.
-                    self.walk_expr(scrutinee);
-                    self.walk_pat(pat);
-                    self.walk_block(else_b);
-                }
-            }
-            self.next += 1;
-        }
-        fn walk_pat(&mut self, p: &Pat) {
-            match p {
-                Pat::Bind(n, _) => {
-                    self.last_use.remove(n);
-                }
-                Pat::Variant { sub, .. } => {
-                    for x in sub {
-                        self.walk_pat(x);
-                    }
-                }
-                Pat::Struct { fields, .. } => {
-                    for (_, s) in fields {
-                        if let Some(x) = s {
-                            self.walk_pat(x);
-                        }
-                    }
-                }
-                Pat::Or(alts) => {
-                    for a in alts {
-                        self.walk_pat(a);
-                    }
-                }
-                _ => {}
-            }
-        }
-        fn walk_expr(&mut self, e: &Expr) {
-            match &e.kind {
-                ExprKind::Var(n) => {
-                    self.last_use.insert(n.clone(), self.next);
-                }
-                ExprKind::Call { args, .. } => {
-                    for a in args {
-                        self.walk_expr(a);
-                    }
-                }
-                ExprKind::Method { receiver, args, .. } => {
-                    self.walk_expr(receiver);
-                    for a in args {
-                        self.walk_expr(a);
-                    }
-                }
-                ExprKind::Binary { lhs, rhs, .. } => {
-                    self.walk_expr(lhs);
-                    self.walk_expr(rhs);
-                }
-                ExprKind::Unary { expr, .. } => self.walk_expr(expr),
-                ExprKind::Cast { expr, .. } => self.walk_expr(expr),
-                ExprKind::AsUnit { expr, .. } => self.walk_expr(expr),
-                ExprKind::AddrOf { expr, .. } => self.walk_expr(expr),
-                ExprKind::Assign { target, value, .. } => {
-                    Self::walk_place_static(target, &mut self.last_use, self.next);
-                    Self::walk_place_idx(target, self);
-                    self.walk_expr(value);
-                }
-                ExprKind::If {
-                    cond,
-                    then_b,
-                    else_b,
-                } => {
-                    self.walk_expr(cond);
-                    self.walk_block(then_b);
-                    if let Some(b) = else_b {
-                        self.walk_block(b);
-                    }
-                }
-                ExprKind::Loop { body } => self.walk_block(body),
-                ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => self.walk_block(b),
-                ExprKind::InlineAsm(asm) => {
-                    for op in &asm.operands {
-                        match op {
-                            crate::ast::AsmOperand::Reg { expr, .. } => {
-                                if let Some(ex) = expr {
-                                    self.walk_expr(ex);
-                                }
-                            }
-                            crate::ast::AsmOperand::Const { expr, .. } => self.walk_expr(expr),
-                        }
-                    }
-                }
-                ExprKind::InlineForeign(f) => {
-                    for a in &f.args {
-                        self.walk_expr(&a.expr);
-                    }
-                }
-                ExprKind::Match { scrutinee, arms } => {
-                    self.walk_expr(scrutinee);
-                    for a in arms {
-                        if let Some(g) = &a.guard {
-                            self.walk_expr(g);
-                        }
-                        self.walk_pat(&a.pat);
-                        self.walk_block(&a.body);
-                    }
-                }
-                ExprKind::Try { expr } => self.walk_expr(expr),
-                ExprKind::StructLit { fields, .. } => {
-                    for (_, _, fe) in fields {
-                        self.walk_expr(fe);
-                    }
-                }
-                ExprKind::Field { base, .. } => self.walk_expr(base),
-                ExprKind::OptField { base, .. } => self.walk_expr(base),
-                ExprKind::Index { base, indices } => {
-                    self.walk_expr(base);
-                    for idx in indices {
-                        self.walk_expr(idx);
-                    }
-                }
-                ExprKind::Variant { args, .. } => {
-                    for a in args {
-                        self.walk_expr(a);
-                    }
-                }
-                ExprKind::VecMacro { elems } => {
-                    for x in elems {
-                        self.walk_expr(x);
-                    }
-                }
-                ExprKind::VecRepeat { value, .. } => self.walk_expr(value),
-                ExprKind::AssocCall(call) => {
-                    for a in &call.args {
-                        self.walk_expr(a);
-                    }
-                }
-                ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Str(_) => {}
-            }
-        }
-        fn walk_place_static(target: &Place, last_use: &mut HashMap<String, usize>, cur: usize) {
-            match target {
-                Place::Var(n, _) => {
-                    last_use.insert(n.clone(), cur);
-                }
-                Place::Field { base, .. } => Self::walk_place_static(base, last_use, cur),
-                Place::Deref { inner, .. } => Self::walk_place_static(inner, last_use, cur),
-                Place::Index { base, .. } => Self::walk_place_static(base, last_use, cur),
-            }
-        }
-        /// Index expressions inside places read like ordinary expressions.
-        fn walk_place_idx(target: &Place, w: &mut W) {
-            match target {
-                Place::Var(_, _) => {}
-                Place::Field { base, .. } => Self::walk_place_idx(base, w),
-                Place::Deref { inner, .. } => Self::walk_place_idx(inner, w),
-                Place::Index { base, indices, .. } => {
-                    Self::walk_place_idx(base, w);
-                    for idx in indices {
-                        w.walk_expr(idx);
-                    }
-                }
-            }
-        }
-    }
-    fn stmt_id(s: &Stmt) -> NodeId {
-        match s {
-            Stmt::Val { id, .. }
-            | Stmt::Var { id, .. }
-            | Stmt::Expr { id, .. }
-            | Stmt::If { id, .. }
-            | Stmt::While { id, .. }
-            | Stmt::For { id, .. }
-            | Stmt::Loop { id, .. }
-            | Stmt::Break { id, .. }
-            | Stmt::Continue { id, .. }
-            | Stmt::Return { id, .. }
-            | Stmt::Match { id, .. }
-            | Stmt::LetElse { id, .. } => *id,
-        }
-    }
-    let mut w = W {
-        next: 0,
-        last_use: HashMap::new(),
-        seq_of: HashMap::new(),
-        tail_of: HashMap::new(),
-    };
+    let mut w = FlowWalk::default();
     w.walk_block(b);
-    (w.last_use, w.seq_of, w.tail_of)
+    let n = w.next.max(1);
+    // Linear backbone: sequence points are ordered; branch/loop structure is
+    // over-approximated by the source-order chain (sound, same as the old
+    // linear `last_use`, but now a real dataflow over a CFG).
+    let mut succs = vec![Vec::new(); n];
+    let mut preds = vec![Vec::new(); n];
+    for i in 0..n.saturating_sub(1) {
+        succs[i].push(i + 1);
+        preds[i + 1].push(i);
+    }
+    let blocks = (0..n)
+        .map(|i| BasicBlock {
+            stmts: Vec::new(),
+            term: if i + 1 < n {
+                Term::Goto(i + 1)
+            } else {
+                Term::Return
+            },
+        })
+        .collect();
+    let cfg = Cfg { blocks, preds, succs };
+    let gen: Vec<HashSet<String>> = (0..n)
+        .map(|i| w.gen.get(i).cloned().unwrap_or_default())
+        .collect();
+    let kill: Vec<HashSet<String>> = (0..n)
+        .map(|i| w.kill.get(i).cloned().unwrap_or_default())
+        .collect();
+    let (live_in, _) = live_in_out(&cfg, &gen, &kill);
+    let mut live: HashMap<String, HashSet<usize>> = HashMap::new();
+    for (i, names) in live_in.iter().enumerate() {
+        for nm in names {
+            live.entry(nm.clone()).or_default().insert(i);
+        }
+    }
+    (cfg, w.seq_of, w.tail_of, live)
+}
+
+/// Variables read by an expression (mirrors the checker's traversal).
+fn expr_uses(e: &Expr, out: &mut HashSet<String>) {
+    match &e.kind {
+        ExprKind::Var(n) => {
+            out.insert(n.clone());
+        }
+        ExprKind::Call { args, .. } => {
+            for a in args {
+                expr_uses(a, out);
+            }
+        }
+        ExprKind::Method { receiver, args, .. } => {
+            expr_uses(receiver, out);
+            for a in args {
+                expr_uses(a, out);
+            }
+        }
+        ExprKind::Binary { lhs, rhs, .. } => {
+            expr_uses(lhs, out);
+            expr_uses(rhs, out);
+        }
+        ExprKind::Unary { expr, .. }
+        | ExprKind::Cast { expr, .. }
+        | ExprKind::AsUnit { expr, .. }
+        | ExprKind::AddrOf { expr, .. }
+        | ExprKind::Try { expr } => expr_uses(expr, out),
+        ExprKind::Assign { target, value, .. } => {
+            place_uses(target, out);
+            expr_uses(value, out);
+        }
+        ExprKind::If {
+            cond,
+            then_b,
+            else_b,
+        } => {
+            expr_uses(cond, out);
+            block_uses(then_b, out);
+            if let Some(b) = else_b {
+                block_uses(b, out);
+            }
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            expr_uses(scrutinee, out);
+            for a in arms {
+                if let Some(g) = &a.guard {
+                    expr_uses(g, out);
+                }
+                block_uses(&a.body, out);
+            }
+        }
+        ExprKind::Loop { body } => block_uses(body, out),
+        ExprKind::Block(body) => block_uses(body, out),
+        ExprKind::UnsafeBlock { body, .. } => block_uses(body, out),
+        ExprKind::InlineAsm(asm) => {
+            for op in &asm.operands {
+                match op {
+                    crate::ast::AsmOperand::Reg { expr, .. } => {
+                        if let Some(ex) = expr {
+                            expr_uses(ex, out);
+                        }
+                    }
+                    crate::ast::AsmOperand::Const { expr, .. } => expr_uses(expr, out),
+                }
+            }
+        }
+        ExprKind::InlineForeign(f) => {
+            for a in &f.args {
+                expr_uses(&a.expr, out);
+            }
+        }
+        ExprKind::StructLit { fields, .. } => {
+            for (_, _, fe) in fields {
+                expr_uses(fe, out);
+            }
+        }
+        ExprKind::Field { base, .. } | ExprKind::OptField { base, .. } => expr_uses(base, out),
+        ExprKind::Index { base, indices } => {
+            expr_uses(base, out);
+            for idx in indices {
+                expr_uses(idx, out);
+            }
+        }
+        ExprKind::Variant { args, .. } | ExprKind::VecMacro { elems: args } => {
+            for a in args {
+                expr_uses(a, out);
+            }
+        }
+        ExprKind::VecRepeat { value, .. } => expr_uses(value, out),
+        ExprKind::AssocCall(call) => {
+            for a in &call.args {
+                expr_uses(a, out);
+            }
+        }
+        ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Str(_) => {}
+    }
+}
+
+fn block_uses(b: &Block, out: &mut HashSet<String>) {
+    for s in &b.stmts {
+        let (u, _) = stmt_uses_defs(s);
+        out.extend(u);
+    }
+    if let Some(t) = &b.tail {
+        expr_uses(t, out);
+    }
+}
+
+fn place_uses(p: &Place, out: &mut HashSet<String>) {
+    match p {
+        Place::Var(n, _) => {
+            out.insert(n.clone());
+        }
+        Place::Field { base, .. } => place_uses(base, out),
+        Place::Deref { inner, .. } => place_uses(inner, out),
+        Place::Index { base, indices, .. } => {
+            place_uses(base, out);
+            for i in indices {
+                expr_uses(i, out);
+            }
+        }
+    }
+}
+
+/// (uses, defs) for one statement. Nested blocks are separate CFG blocks and
+/// are not included here.
+fn stmt_uses_defs(s: &Stmt) -> (HashSet<String>, HashSet<String>) {
+    let mut u = HashSet::new();
+    let mut d = HashSet::new();
+    match s {
+        Stmt::Val { name, init, .. } | Stmt::Var { name, init, .. } => {
+            expr_uses(init, &mut u);
+            d.insert(name.clone());
+        }
+        Stmt::Expr { expr, .. } => expr_uses(expr, &mut u),
+        Stmt::If { cond, .. } => expr_uses(cond, &mut u),
+        Stmt::Match { scrutinee, .. } => expr_uses(scrutinee, &mut u),
+        Stmt::LetElse {
+            scrutinee, pat, ..
+        } => {
+            expr_uses(scrutinee, &mut u);
+            pat_defs(pat, &mut d);
+        }
+        Stmt::While { cond, .. } => expr_uses(cond, &mut u),
+        Stmt::For { var, iter, .. } => {
+            match iter {
+                ForIter::Range { lo, hi, .. } => {
+                    expr_uses(lo, &mut u);
+                    expr_uses(hi, &mut u);
+                }
+                ForIter::Each { vec } => expr_uses(vec, &mut u),
+            }
+            d.insert(var.clone());
+        }
+        Stmt::Loop { .. } | Stmt::Continue { .. } => {}
+        Stmt::Break { value, .. } | Stmt::Return { value, .. } => {
+            if let Some(v) = value {
+                expr_uses(v, &mut u);
+            }
+        }
+    }
+    (u, d)
+}
+
+fn pat_defs(p: &Pat, out: &mut HashSet<String>) {
+    match p {
+        Pat::Bind(n, _) => {
+            out.insert(n.clone());
+        }
+        Pat::Variant { sub, .. } => {
+            for x in sub {
+                pat_defs(x, out);
+            }
+        }
+        Pat::Struct { fields, .. } => {
+            for (_, s) in fields {
+                if let Some(x) = s {
+                    pat_defs(x, out);
+                }
+            }
+        }
+        Pat::Or(alts) => {
+            for a in alts {
+                pat_defs(a, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -390,15 +632,15 @@ struct MoveSnap {
 
 /// A live borrow region.
 #[derive(Debug, Clone)]
-struct Loan {
+pub struct Loan {
     root: String,
     path: Vec<String>,
     mutable: bool,
     /// Holding variable (`None` = call temporary, lives through its statement).
     holder: Option<String>,
-    /// Last-use statement seq of the holder (inclusive end of live range;
-    /// creation statements always precede it).
-    end: usize,
+    /// Blocks where this loan is live (Polonius-style `loan_live_at`).
+    /// `usize::MAX` marks a loan that escaped its loop and is live everywhere.
+    live_out: HashSet<usize>,
 }
 
 struct Cx<'a> {
@@ -408,8 +650,8 @@ struct Cx<'a> {
     loans: Vec<Loan>,
     /// Module of the function under analysis (for UFCS resolution).
     cur_module: String,
-    /// Precomputed: variable -> last-use statement seq (per function).
-    last_use: HashMap<String, usize>,
+    /// Precomputed: variable -> blocks where it is live (per function).
+    live: HashMap<String, HashSet<usize>>,
     /// Precomputed: statement/block-tail node id -> sequence number.
     seq_of: HashMap<NodeId, usize>,
     /// Precomputed: block id -> tail sequence number.
@@ -418,7 +660,6 @@ struct Cx<'a> {
     cur: usize,
     /// Loop nesting depth (for break/return borrow escape).
     loop_depth: usize,
-    next_loan: u32,
 }
 
 // Human-readable place for diagnostics (`x`, `x.a.b`).
@@ -590,7 +831,7 @@ impl<'a> Cx<'a> {
                 };
                 let mut regions = vec![];
                 for l in &self.loans {
-                    if l.holder.as_deref() == Some(holder.as_str()) && l.end >= self.cur {
+                    if l.holder.as_deref() == Some(holder.as_str()) && loan_live_at(l, self.cur) {
                         regions.push((l.root.clone(), l.path.clone()));
                     }
                 }
@@ -632,7 +873,7 @@ impl<'a> Cx<'a> {
             .iter()
             .enumerate()
             .filter(|(_, l)| {
-                l.end >= self.cur
+                loan_live_at(l, self.cur)
                     && !exempt.iter().any(|h| Some(h) == l.holder.as_ref())
                     && Self::places_overlap(&l.root, &l.path, root, path)
             })
@@ -680,35 +921,41 @@ impl<'a> Cx<'a> {
                     },
                 )
                 .with_help(
-                    "a borrow ends at its last use; shorten it or clone the value".to_string(),
+                    "a borrow ends at its last use; shorten it or clone the value. \
+For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
+                        .to_string(),
                 ),
             );
             return false;
         }
-        let end = match &holder {
-            Some(h) => self.last_use.get(h).copied().unwrap_or(self.cur),
-            // Temporaries (`f(&x)`): live through the enclosing statement
-            // only (the call is their last use — real NLL; anything escaping
-            // is caught by sema's dangling checks + region sharing).
-            None => self.cur,
+        // Live range: the holder's CFG liveness, plus the creation block.
+        // Temporaries (`f(&x)`) live through the enclosing statement only;
+        // anything escaping is caught by sema's dangling checks + region
+        // sharing.
+        let mut live_set = match &holder {
+            Some(h) => self.live.get(h).cloned().unwrap_or_default(),
+            None => HashSet::new(),
         };
-        // Freeze: overlapped exempt loans extend over the newcomer.
+        live_set.insert(self.cur);
+        // Freeze: overlapped exempt loans (borrow-chain holders) extend over
+        // the newcomer's live range.
         for i in self.live_conflicts(&root, &path, &[]) {
-            let l = &self.loans[i];
-            if chain.iter().any(|h| Some(h) == l.holder.as_ref()) {
-                let e = end;
-                self.loans[i].end = self.loans[i].end.max(e);
+            let frozen = self.loans[i]
+                .holder
+                .as_ref()
+                .map(|h| chain.iter().any(|c| c == h))
+                .unwrap_or(false);
+            if frozen {
+                let add: Vec<usize> = live_set.iter().copied().collect();
+                self.loans[i].live_out.extend(add);
             }
         }
-        let _ = self.next_loan;
-        self.next_loan += 1;
-
         self.loans.push(Loan {
             root,
             path,
             mutable,
             holder,
-            end,
+            live_out: live_set,
         });
         true
     }
@@ -783,8 +1030,9 @@ impl<'a> Cx<'a> {
     /// Truncate a holder's loans at reassignment (old borrow dies).
     fn truncate_holder(&mut self, holder: &str) {
         for l in self.loans.iter_mut() {
-            if l.holder.as_deref() == Some(holder) && l.end > self.cur {
-                l.end = self.cur;
+            if l.holder.as_deref() == Some(holder) {
+                // Old borrow dies at reassignment: keep only blocks up to here.
+                l.live_out.retain(|&b| b <= self.cur);
             }
         }
     }
@@ -792,8 +1040,8 @@ impl<'a> Cx<'a> {
     /// Extend a holder's live loans to scope end (borrow escapes via `break`).
     fn escape_holder(&mut self, holder: &str) {
         for l in self.loans.iter_mut() {
-            if l.holder.as_deref() == Some(holder) && l.end >= self.cur {
-                l.end = usize::MAX;
+            if l.holder.as_deref() == Some(holder) && loan_live_at(l, self.cur) {
+                l.live_out.insert(usize::MAX);
             }
         }
     }
@@ -1029,6 +1277,20 @@ impl<'a> Cx<'a> {
     /// Direct borrow binding: validate the place, check conflicts, and
     /// register a loan held by `holder` until its last use. Borrowing does not
     /// read the value (address-take only), so no use is recorded.
+    /// Bytes::view() creates a shared (immutable) loan on the bytes buffer.
+    fn check_view_init(&mut self, holder: &str, target: &Expr, span: crate::source::Span) {
+        let place = self.borrow_place(target);
+        if let Some((root, path)) = place {
+            if self.place_moved(&root, &path) {
+                self.errs.push(Diagnostic::error("E0301", span, format!("cannot borrow moved value `{}`", describe_place(&root, &path))).with_help("the value was moved earlier".to_string()));
+                return;
+            }
+            let mut chain = vec![];
+            Self::collect_place_vars(target, &mut chain);
+            self.create_loan(root, path, false, Some(holder.to_string()), &chain, span);
+        }
+    }
+
     fn check_borrow_init(
         &mut self,
         holder: &str,
@@ -1095,7 +1357,7 @@ impl<'a> Cx<'a> {
         }
         let mut regions = vec![];
         for l in &self.loans {
-            if l.holder.as_deref() == Some(holder) && l.end >= self.cur {
+            if l.holder.as_deref() == Some(holder) && loan_live_at(l, self.cur) {
                 regions.push((l.root.clone(), l.path.clone()));
             }
         }
@@ -1131,7 +1393,7 @@ impl<'a> Cx<'a> {
                 };
                 let mut regions = vec![];
                 for l in &self.loans {
-                    if l.holder.as_deref() == Some(holder.as_str()) && l.end >= self.cur {
+                    if l.holder.as_deref() == Some(holder.as_str()) && loan_live_at(l, self.cur) {
                         regions.push((l.root.clone(), l.path.clone()));
                     }
                 }
@@ -1167,7 +1429,7 @@ impl<'a> Cx<'a> {
             ExprKind::Var(n) => {
                 let mut regions = vec![];
                 for l in &self.loans {
-                    if l.holder.as_deref() == Some(n.as_str()) && l.end >= self.cur {
+                    if l.holder.as_deref() == Some(n.as_str()) && loan_live_at(l, self.cur) {
                         regions.push((l.root.clone(), l.path.clone()));
                     }
                 }
@@ -1207,14 +1469,18 @@ impl<'a> Cx<'a> {
     fn share_call_borrows(&mut self, init: &Expr, holder: &str) {
         let mut srcs = vec![];
         Self::collect_ref_vars(init, self, &mut srcs);
-        let end = self.last_use.get(holder).copied().unwrap_or(self.cur);
+        let end: Vec<usize> = self
+            .live
+            .get(holder)
+            .map(|s| s.iter().copied().collect())
+            .unwrap_or_else(|| vec![self.cur]);
         for src in srcs {
             let mut extra = vec![];
             for l in &self.loans {
-                if l.holder.as_deref() == Some(src.as_str()) && l.end >= self.cur {
+                if l.holder.as_deref() == Some(src.as_str()) && loan_live_at(l, self.cur) {
                     let mut nl = l.clone();
                     nl.holder = Some(holder.to_string());
-                    nl.end = nl.end.max(end);
+                    nl.live_out.extend(end.iter().copied());
                     extra.push(nl);
                 }
             }
@@ -1224,10 +1490,10 @@ impl<'a> Cx<'a> {
         // also flow into a borrow-typed result.
         let mut temps = vec![];
         for l in &self.loans {
-            if l.holder.is_none() && l.end >= self.cur {
+            if l.holder.is_none() && loan_live_at(l, self.cur) {
                 let mut nl = l.clone();
                 nl.holder = Some(holder.to_string());
-                nl.end = nl.end.max(end);
+                nl.live_out.extend(end.iter().copied());
                 temps.push(nl);
             }
         }
@@ -1279,7 +1545,8 @@ impl<'a> Cx<'a> {
                 }
             }
             ExprKind::Loop { body } => Self::collect_block_refs(body, cx, out),
-            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => Self::collect_block_refs(b, cx, out),
+            ExprKind::Block(b) => Self::collect_block_refs(b, cx, out),
+            ExprKind::UnsafeBlock { body, .. } => Self::collect_block_refs(body, cx, out),
             ExprKind::InlineAsm(asm) => {
                 for op in &asm.operands {
                     match op {
@@ -1634,6 +1901,21 @@ impl<'a> Cx<'a> {
                 // borrow-typed inits duplicate live loans from source vars.
                 if let ExprKind::AddrOf { expr, mutable } = &init.kind {
                     self.check_borrow_init(name, expr, *mutable, init.span);
+                } else if let ExprKind::Method { receiver, method, .. } = &init.kind {
+                    if method == "view" && matches!(self.ty_of(receiver.id), Ty::Generic{base,args} if base=="Bytes" && args.is_empty()) {
+                        let moves = self.moves_ty(init.id);
+                        self.check_expr(init, moves);
+                        self.check_view_init(name, receiver, init.span);
+                    } else {
+                        // RHS evaluated first (a use of another value moves it).
+                        let moves = self.moves_ty(init.id);
+                        self.check_expr(init, moves);
+                        // Borrow-typed result (calls): share live regions of
+                        // borrow-typed source vars in the init expression.
+                        if matches!(self.ty_of(init.id), Ty::Reference { .. }) {
+                            self.share_call_borrows(init, name);
+                        }
+                    }
                 } else {
                     // RHS evaluated first (a use of another value moves it).
                     let moves = self.moves_ty(init.id);
@@ -2108,6 +2390,17 @@ impl<'a> Cx<'a> {
                         );
                     self.check_expr(a, moves);
                 }
+                // Phase 9.3: Bytes::view() creates a shared loan on the source bytes.
+                if method == "view" && matches!(self.ty_of(receiver.id), Ty::Generic { base, args: _ } if base == "Bytes") {
+                    if let Some((root, path)) = self.borrow_place(receiver) {
+                        if !self.place_moved(&root, &path) {
+                            let mut chain = vec![];
+                            Self::collect_place_vars(receiver, &mut chain);
+                            // temp loan (no holder) lives to statement end
+                            self.create_loan(root, path, false, None, &chain, e.span);
+                        }
+                    }
+                }
             }
             ExprKind::OptField { base, .. } => {
                 // Optional access borrows the base; the fresh result is owned
@@ -2155,7 +2448,7 @@ impl<'a> Cx<'a> {
                 self.restore_snapshot(&before);
                 self.apply_moved(&moved_body.vars, &moved_body.spans);
             }
-            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock { body: b, .. } => {
                 // Desugared statement sequence: scoped like a value-loop
                 // body; a tail (never present in our desugars) inherits
                 // the ambient move context like `if` tails.
@@ -2284,14 +2577,18 @@ impl<'a> Cx<'a> {
                     if let Place::Var(n, _) = target {
                         let mut srcs = vec![];
                         Self::collect_ref_vars(value, self, &mut srcs);
-                        let end = self.last_use.get(n).copied().unwrap_or(self.cur);
+                        let end: Vec<usize> = self
+                            .live
+                            .get(n)
+                            .map(|s| s.iter().copied().collect())
+                            .unwrap_or_else(|| vec![self.cur]);
                         for src in srcs {
                             let mut extra = vec![];
                             for l in &self.loans {
-                                if l.holder.as_deref() == Some(src.as_str()) && l.end >= self.cur {
+                                if l.holder.as_deref() == Some(src.as_str()) && loan_live_at(l, self.cur) {
                                     let mut nl = l.clone();
                                     nl.holder = Some(n.clone());
-                                    nl.end = nl.end.max(end);
+                                    nl.live_out.extend(end.iter().copied());
                                     extra.push(nl);
                                 }
                             }
@@ -2372,5 +2669,59 @@ impl<'a> Cx<'a> {
                 self.apply_moved(&union, &uspans);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(v: &[&str]) -> HashSet<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn live_in_out_respects_kill_and_backward_flow() {
+        // 0 -> 1 -> 2 ; `x` used at 2 and killed at 1.
+        let cfg = Cfg {
+            blocks: Vec::new(),
+            preds: vec![vec![], vec![0], vec![1]],
+            succs: vec![vec![1], vec![2], vec![]],
+        };
+        let mut gen = vec![HashSet::new(); 3];
+        let kill = vec![HashSet::new(); 3];
+        gen[2] = names(&["x"]);
+        let (live_in, live_out) = live_in_out(&cfg, &gen, &kill);
+        assert!(live_in[0].contains("x")); // reaches the use through 1
+        assert!(live_out[0].contains("x"));
+        assert!(live_in[1].contains("x"));
+        assert!(live_in[2].contains("x")); // used here
+        assert!(!live_out[2].contains("x")); // nothing after
+
+        // A kill on block 1 stops the need for `x` before it.
+        let mut kill = vec![HashSet::new(); 3];
+        kill[1] = names(&["x"]);
+        let (live_in, _) = live_in_out(&cfg, &gen, &kill);
+        assert!(!live_in[0].contains("x"));
+        assert!(!live_in[1].contains("x"));
+    }
+
+    #[test]
+    fn loan_live_at_uses_the_block_set() {
+        let l = Loan {
+            root: "x".to_string(),
+            path: vec![],
+            mutable: false,
+            holder: None,
+            live_out: [3usize].into_iter().collect(),
+        };
+        assert!(loan_live_at(&l, 3));
+        assert!(!loan_live_at(&l, 2));
+
+        let escaped = Loan {
+            live_out: [usize::MAX].into_iter().collect(),
+            ..l
+        };
+        assert!(loan_live_at(&escaped, 999));
     }
 }

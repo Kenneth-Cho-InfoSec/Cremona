@@ -1,0 +1,6 @@
+fun main() {
+    val b = Bytes::from_string("abcdef");
+    val v = b.view(1, 5); // bcde
+    val v2 = v.slice(1, 3); // cd
+    match (v2.to_string()) { Ok(s) -> println(s), Err(_) -> println("err"), }
+}

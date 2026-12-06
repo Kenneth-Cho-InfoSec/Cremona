@@ -1,0 +1,9 @@
+// `unsafe` gains a required-by-convention `safety "..."` clause stating why
+// the operation is sound. Bare `unsafe` still parses but earns W1007; `mode
+// exp` denies that warning. `cremona unsafe-audit` lists every site.
+fun main() {
+    val p = unsafe safety "no user pointer; reads a literal we own" {
+        7
+    };
+    println(p);
+}

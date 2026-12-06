@@ -1,0 +1,6 @@
+fun main() {
+    val a = F64x4::splat(1.0);
+    val b = I32x8::splat(1);
+    println(a.sum() as Int64);
+    println(b.sum() as Int64);
+}

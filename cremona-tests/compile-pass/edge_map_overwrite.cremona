@@ -1,0 +1,8 @@
+fun main() {
+    var m: Map<String,Int64> = Map<String,Int64>::new();
+    val _ins1 = m.insert("a", 1);
+    val old = m.insert("a", 2);
+    match (old) { Some(v) -> println(v), None -> println(-1), }
+    match (m.get("a")) { Some(v) -> println(v), None -> println(-1), }
+    println(m.len());
+}

@@ -1,0 +1,5 @@
+mode exp;
+fun main() {
+    val x = 1i64;
+    println(x);
+}

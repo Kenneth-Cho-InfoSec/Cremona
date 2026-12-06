@@ -55,40 +55,17 @@ pub fun time_to_string(t: Time): String {
 }
 
 fun two_digits(s: String, start: Int64): Option<Int64> {
-    if (start < (0 as Int64) || start + (2 as Int64) > s.len()) {
-        return None;
-    }
-    val d = s.slice(start, start + (2 as Int64));
-    val v = match (d.parse_int()) { Some(x) -> x, None -> 0 as Int64, };
-    val ok = match (d.parse_int()) { Some(_) -> true, None -> false, };
-    if (!ok) {
-        return None;
-    }
-    return Some(v);
+    if (start < (0 as Int64) || start + (2 as Int64) > s.len()) { return None; }
+    return s.slice(start, start + (2 as Int64)).parse_int();
 }
 
 pub fun time_parse(s: String): Option<Time> {
-    if (s.len() != (8 as Int64)) {
-        return None;
-    }
-    if (s.slice(2 as Int64, 3 as Int64) != ":") {
-        return None;
-    }
-    if (s.slice(5 as Int64, 6 as Int64) != ":") {
-        return None;
-    }
-    val ho = two_digits(s.clone(), 0 as Int64);
-    val mio = two_digits(s.clone(), 3 as Int64);
-    val so = two_digits(s.clone(), 6 as Int64);
-    val h = match (ho) { Some(x) -> x, None -> 0 as Int64, };
-    val h_ok = match (ho) { Some(_) -> true, None -> false, };
-    val mi = match (mio) { Some(x) -> x, None -> 0 as Int64, };
-    val mi_ok = match (mio) { Some(_) -> true, None -> false, };
-    val ss = match (so) { Some(x) -> x, None -> 0 as Int64, };
-    val ss_ok = match (so) { Some(_) -> true, None -> false, };
-    if (!h_ok || !mi_ok || !ss_ok) {
-        return None;
-    }
+    if (s.len() != (8 as Int64)) { return None; }
+    if (s.slice(2 as Int64, 3 as Int64) != ":") { return None; }
+    if (s.slice(5 as Int64, 6 as Int64) != ":") { return None; }
+    let Some(h) = two_digits(s.clone(), 0 as Int64) else { return None; };
+    let Some(mi) = two_digits(s.clone(), 3 as Int64) else { return None; };
+    let Some(ss) = two_digits(s.clone(), 6 as Int64) else { return None; };
     return time_from_hms(h, mi, ss);
 }
 
@@ -137,4 +114,18 @@ pub fun time_minus(t: Time, d: Duration): Time {
 
 pub fun time_diff(a: Time, b: Time): Duration {
     return Duration { nanos: euc_mod(a.nanos - b.nanos, day_nanos()) };
+}
+
+// --- OS time (safe wrappers; host clock / sleep side effect) ---
+
+pub fun now_unix(): Int64 {
+    return sys_time_unix();
+}
+
+pub fun monotonic_ns(): Int64 {
+    return sys_monotonic_ns();
+}
+
+pub fun sleep_ms(ms: Int64): Int64 {
+    return sys_sleep_ms(ms);
 }

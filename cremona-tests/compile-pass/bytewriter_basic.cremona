@@ -1,0 +1,20 @@
+import std::bytes::bw_new;
+import std::bytes::bw_push_u8;
+import std::bytes::bw_push_u16_le;
+import std::bytes::bw_push_u32_le;
+import std::bytes::bw_to_bytes;
+import std::bytes::bw_len;
+
+fun main() {
+    var w = bw_new();
+    bw_push_u8(&mut w, 65);
+    bw_push_u8(&mut w, 66);
+    bw_push_u16_le(&mut w, 513);
+    bw_push_u32_le(&mut w, 67305985);
+    println(bw_len(&w));
+    val b = bw_to_bytes(&w);
+    println(b.len());
+    match (b.u8(0)) { Some(v) -> println(v), None -> println(-1), }
+    match (b.u16_le(2)) { Some(v) -> println(v), None -> println(-1), }
+    match (b.u32_le(4)) { Some(v) -> println(v), None -> println(-1), }
+}

@@ -1,0 +1,12 @@
+fun go(): Int32 {
+val a = 1 as Int64
+val b = 5
+val c = 2.5
+println(a)
+println(b)
+println(c)
+return 0
+}
+fun main() {
+println(go())
+}

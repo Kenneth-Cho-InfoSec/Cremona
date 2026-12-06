@@ -1,0 +1,5 @@
+import std::os::os_name;
+fun main() {
+    val n = os_name();
+    if (n.len() > 0) { println("ok"); } else { println("bad"); }
+}

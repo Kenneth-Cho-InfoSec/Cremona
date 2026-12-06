@@ -1,0 +1,2 @@
+global val G: Int64 = 7;
+fun main() { println(G); }

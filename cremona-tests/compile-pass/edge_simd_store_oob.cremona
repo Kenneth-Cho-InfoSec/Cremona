@@ -1,0 +1,6 @@
+fun main() {
+    var v = vec![0.0, 0.0, 0.0];
+    val x = F64x4::splat(1.0);
+    println(x.store(&mut v, 0));
+    println(x.store(&mut v, 1));
+}

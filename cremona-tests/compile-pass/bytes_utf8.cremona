@@ -1,0 +1,15 @@
+fun main() {
+    // invalid UTF-8: continuation byte alone
+    val b = Bytes::from_string("a");
+    val _w = b.write_u8(255, 0);
+    match (b.to_string()) {
+        Ok(s) -> println(s),
+        Err(e) -> println(e),
+    }
+    // valid UTF-8 roundtrip
+    val ok = Bytes::from_string("hello");
+    match (String::from_bytes(&ok)) {
+        Ok(s) -> println(s),
+        Err(e) -> println(e),
+    }
+}

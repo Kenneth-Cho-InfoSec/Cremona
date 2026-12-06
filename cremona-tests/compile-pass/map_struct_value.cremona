@@ -1,0 +1,11 @@
+struct PairN { a: Int64, b: Int64 }
+
+fun main() {
+    var m: Map<String, PairN> = Map<String,PairN>::new();
+    val _ = m.insert("x", PairN { a: 1, b: 2 });
+    match (m.get("x")) { Some(v) -> println(v.a + v.b), None -> println(-1), }
+    val p = m.get_or_insert("y", PairN { a: 10, b: 20 });
+    println(p.a);
+    match (m.take("x")) { Some(v) -> println(v.b), None -> println(-1), }
+    println(m.len());
+}

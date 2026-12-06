@@ -58,6 +58,9 @@ unsuffixed literals can adopt (Rust precedent; sound; no mode change).
    the other side is `Int32|Int64|Float64`, coerce the LITERAL side to the
    other's type instead of erroring. Suffixed literals (`1i32` → Cast node,
    Batch C1) keep erroring on mismatch (explicit means explicit).
+   **Deprecated (0.6.0):** numeric suffixes now warn `W1006` and are removed
+   in the next minor release; prefer `1 as Int32` or a typed binding.
+   `cremona fix` rewrites them.
    - Dimension behavior unchanged: pinned literal takes the other side's dim
      via the existing `set_dim` paths in those arms.
    - Update the help text on the remaining error to mention pinning:

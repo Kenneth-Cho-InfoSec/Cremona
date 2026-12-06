@@ -1,0 +1,21 @@
+// std::graph: adjacency-list graph with arena handles (no raw/Rc pointers).
+module std.graph;
+
+pub struct Graph { adj: Arena<Vec<Int64>> }
+
+pub fun graph_new(): Graph { return Graph { adj: Arena<Vec<Int64>>::new() }; }
+pub fun add_node(g: &mut Graph): Idx<Vec<Int64>> { return g.adj.alloc(vec![]); }
+
+pub fun add_edge(g: &mut Graph, a: Idx<Vec<Int64>>, b: Idx<Vec<Int64>>) {
+    match (g.adj.get(a)) {
+        Some(nb) -> { var copy = nb; copy.push(b.slot()); val _ok = g.adj.set(a, copy); },
+        None -> {},
+    }
+}
+
+pub fun neighbors(g: &Graph, a: Idx<Vec<Int64>>): Vec<Int64> {
+    match (g.adj.get(a)) {
+        Some(nb) -> nb,
+        None -> { var e: Vec<Int64> = vec![]; e },
+    }
+}

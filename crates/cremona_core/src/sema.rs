@@ -44,6 +44,13 @@ struct LoopCtx {
     plain_break: bool,
 }
 
+/// One resolved `global` item visible to codegen.
+#[derive(Debug, Clone)]
+pub struct GlobalInfo {
+    pub ty: Ty,
+    pub mutable: bool,
+}
+
 /// Typechecked program: AST + type of every Expr/Stmt/Block/Fun node.
 pub struct Checked {
     pub program: Program,
@@ -59,6 +66,8 @@ pub struct Checked {
     pub structs: HashMap<String, StructDef>,
     /// Resolved enum definitions by name.
     pub enums: HashMap<String, EnumDef>,
+    /// Resolved `global` items by unqualified name (entry module only).
+    pub globals: HashMap<String, GlobalInfo>,
     /// Builtin generic instantiations by mangled key: (base, arg types).
     /// Only Option/Result resolve in Phase D (`Vec` waits for Phase F).
     pub generic_insts: HashMap<String, (String, Vec<Ty>)>,
@@ -91,6 +100,11 @@ pub struct Checked {
     pub fun_kernels: Vec<(String, Vec<Ty>)>,
     /// NodeId -> (resolved capture types, resolved return type) for `InlineForeign`.
     pub foreign_sigs: HashMap<NodeId, (Vec<Ty>, Ty)>,
+    /// Phase 8.2 `foreign "C"` declarations.
+    pub foreign_decls: Vec<ForeignDecl>,
+    /// Every `unsafe` construct found in the program (filled by the pipeline
+    /// so the CLI audit and `--deny-unsafe` share one traversal).
+    pub unsafe_sites: Vec<crate::audit::UnsafeSite>,
 }
 
 /// Structural Copy analysis: an ADT is Copy iff all its fields/payloads are.
@@ -117,6 +131,11 @@ fn is_foreign_abi_ret_ty(ty: &Ty) -> bool {
     )
 }
 
+/// Phase 7: portable SIMD value types.
+pub fn is_simd(ty: &Ty) -> bool {
+    matches!(ty, Ty::Generic { base, args } if args.is_empty() && (base == "F64x4" || base == "I32x8"))
+}
+
 pub fn ty_has_error(ty: &Ty) -> bool {
     match ty {
         Ty::Error => true,
@@ -135,12 +154,23 @@ pub fn is_copy_ty(
         Ty::Str | Ty::Named(_) => false,
         // `Vec` owns a heap buffer: copying the header would alias it.
         Ty::Generic { base, .. } if base == "Vec" => false,
+        // `Bytes` owns its byte buffer.
+        Ty::Generic { base, .. } if base == "Bytes" => false,
+        // `BytesView` is a non-owning pointer+len borrow view; Copy, no drop.
+        Ty::Generic { base, .. } if base == "BytesView" => true,
+        // `Arena` owns slot data + generation + liveness buffers.
+        Ty::Generic { base, .. } if base == "Arena" => false,
+        // `Idx` is a plain slot + generation handle: Copy.
+        Ty::Generic { base, .. } if base == "Idx" => true,
+        // Phase 7 SIMD: plain value structs, Copy.
+        Ty::Generic { base, .. } if base == "F64x4" || base == "I32x8" => true,
         // `Mat` owns its data buffer (see layout in codegen).
         Ty::Generic { base, .. } if base == "Mat" => false,
         // `Factor` owns level/code buffers (see layout in codegen).
         Ty::Generic { base, .. } if base == "Factor" => false,
         // `StringIndex` owns key and bucket buffers (see layout in codegen).
         Ty::Generic { base, .. } if base == "StringIndex" => false,
+        Ty::Generic { base, .. } if base == "Map" => false,
         // `ArrayD` and `Array<T, N>` own their data buffers (see layout in
         // codegen).
         Ty::Generic { base, .. } if base == "ArrayD" || array_rank(base).is_some() => false,
@@ -190,6 +220,7 @@ pub fn check_with_files(
         expected: None,
         structs: HashMap::new(),
         enums: HashMap::new(),
+        globals: HashMap::new(),
         generic_insts: HashMap::new(),
         fun_kernels: vec![],
         foreign_sigs: HashMap::new(),
@@ -203,6 +234,7 @@ pub fn check_with_files(
         is_in_insts: std::collections::HashSet::new(),
         dims: HashMap::new(),
         param_dims: HashMap::new(),
+        foreign_decls: prog.foreign_decls.clone(),
     };
     // Builtin `ShapeError` for Vec kernels (user redefinition is E0401).
     cx.structs.insert(
@@ -293,6 +325,8 @@ pub fn check_with_files(
     cx.resolve_adts(&mut prog);
     // Phase 3: resolve function signatures.
     cx.resolve_sigs(&mut prog);
+    // Phase 3b: resolve globals (entry module only; Copy types).
+    cx.resolve_globals(&mut prog);
     // Phase 4: check function bodies (non-entry `main`s were rejected at
     // registration; skipping keeps them out of the linked TU).
     for i in 0..prog.funs.len() {
@@ -312,6 +346,7 @@ pub fn check_with_files(
     let enums2 = cx.enums.clone();
     let insts2 = cx.generic_insts.clone();
     let pdims2 = cx.param_dims.clone();
+    let foreign_decls = prog.foreign_decls.clone();
     (
         Some(Checked {
             program: prog,
@@ -321,6 +356,7 @@ pub fn check_with_files(
             fun_names: names2,
             structs: structs2,
             enums: enums2,
+            globals: cx.globals,
             generic_insts: insts2,
             warnings: cx.warns,
             // Pipeline stamps owning sources after (sema never sees text).
@@ -332,8 +368,10 @@ pub fn check_with_files(
             is_in_insts: cx.is_in_insts.clone(),
             fun_kernels: cx.fun_kernels,
             foreign_sigs: cx.foreign_sigs,
+            foreign_decls,
             dims: cx.dims,
             param_dims: pdims2,
+            unsafe_sites: vec![],
         }),
         vec![],
     )
@@ -362,6 +400,7 @@ struct Cx {
     expected: Option<Ty>,
     structs: HashMap<String, StructDef>,
     enums: HashMap<String, EnumDef>,
+    globals: HashMap<String, GlobalInfo>,
     generic_insts: HashMap<String, (String, Vec<Ty>)>,
     /// Module whose items are being registered/checked ("" for the entry).
     cur_module: String,
@@ -384,6 +423,8 @@ struct Cx {
     /// Stage-1 functional kernels (see `Checked::fun_kernels`).
     fun_kernels: Vec<(String, Vec<Ty>)>,
     foreign_sigs: HashMap<NodeId, (Vec<Ty>, Ty)>,
+    /// Phase 8.2 `foreign "C"` declarations.
+    foreign_decls: Vec<ForeignDecl>,
     /// NodeId -> resolved dimension (units of measure; absent =
     /// dimensionless). Exported via `Checked::dims` for scale conversions.
     dims: HashMap<NodeId, Dim>,
@@ -441,6 +482,8 @@ fn is_builtin_type_name(name: &str) -> bool {
             | "Mat"
             | "Factor"
             | "StringIndex"
+            | "Bytes"
+            | "Map"
             | "ArrayD"
             | "Array"
             | "Array1"
@@ -545,7 +588,7 @@ fn expr_tree_has_return(e: &Expr) -> bool {
                 })
         }
         ExprKind::Loop { body, .. } => block_tree_has_return(body),
-        ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => block_tree_has_return(b),
+        ExprKind::Block(b) | ExprKind::UnsafeBlock { body: b, .. } => block_tree_has_return(b),
         ExprKind::InlineAsm(_) | ExprKind::InlineForeign(_) => false,
         ExprKind::StructLit { fields, .. } => {
             fields.iter().any(|(_, _, f)| expr_tree_has_return(f))
@@ -737,11 +780,14 @@ impl Cx {
     fn check_place(&mut self, target: &Place) -> Option<(Ty, bool, Dim)> {
         match target {
             Place::Var(name, span) => match self.lookup(name).cloned() {
-                None => {
-                    self.err("E0401", *span, format!("unknown variable `{}`", name), None);
-                    None
-                }
                 Some(l) => Some((l.ty, l.mutable, l.dim)),
+                None => match self.globals.get(name).cloned() {
+                    Some(g) => Some((g.ty, g.mutable, Dim::dimensionless())),
+                    None => {
+                        self.err("E0401", *span, format!("unknown variable `{}`", name), None);
+                        None
+                    }
+                },
             },
             Place::Field { base, field, span } => {
                 let (bt, bmut, _) = self.check_place(base)?;
@@ -1193,7 +1239,11 @@ impl Cx {
                 || base == "Mat"
                 || base == "Factor"
                 || base == "StringIndex"
+                || base == "Map"
                 || base == "ArrayD"
+                || base == "Arena"
+                || base == "Idx"
+                || base == "Pair"
                 || array_rank(base).is_some()
             {
                 for a in args {
@@ -1210,6 +1260,13 @@ impl Cx {
                         base: "Option".to_string(),
                         args: vec![Ty::Int64],
                     });
+                }
+                if base == "Map" && args.len() == 2 {
+                    let k = args[0].clone();
+                    let v = args[1].clone();
+                    self.record_ty(&Ty::Generic { base: "Option".to_string(), args: vec![v.clone()] });
+                    self.record_ty(&Ty::Generic { base: "Vec".to_string(), args: vec![k] });
+                    self.record_ty(&Ty::Generic { base: "Vec".to_string(), args: vec![v] });
                 }
                 // The Mat kernel block references the `Vec<Float64>` layout
                 // for `outer`, `diag`, `col`, and several Result-gated
@@ -1234,6 +1291,13 @@ impl Cx {
                 if array_rank(base).is_some() && args.len() == 1 {
                     self.record_ty(&Ty::Generic {
                         base: "ArrayD".to_string(),
+                        args: args.clone(),
+                    });
+                }
+                // Arena get() is always emitted, so Option<T> must exist.
+                if base == "Arena" && args.len() == 1 {
+                    self.record_ty(&Ty::Generic {
+                        base: "Option".to_string(),
                         args: args.clone(),
                     });
                 }
@@ -1320,13 +1384,47 @@ impl Cx {
                     | ("Mat", 0)
                     | ("Factor", 0)
                     | ("StringIndex", 0)
-                    | ("ArrayD", 1) => {
+                    | ("Bytes", 0)
+                    | ("BytesView", 0)
+                    | ("ArrayD", 1)
+                    | ("Arena", 1)
+                    | ("Idx", 1)
+                    | ("Pair", 1)
+                    | ("F64x4", 0)
+                    | ("I32x8", 0) => {
                         let t = Ty::Generic {
                             base: base.clone(),
                             args: resolved,
                         };
                         self.record_ty(&t);
                         t
+                    }
+                    ("Map", 2) => {
+                        // Phase 3 (this release): keys String or Int64.
+                        let k = &resolved[0];
+                        if !matches!(k, Ty::Str | Ty::Int64) {
+                            self.err(
+                                "E0201",
+                                span,
+                                format!("`Map` keys must be String or Int64, found {}", k.name()),
+                                Some("use an `Idx<T>`/`Arena<T>` handle for structural keys".into()),
+                            );
+                            return Ty::Error;
+                        }
+                        // Map<String/Int64, V> for any non-ref value type.
+                        if matches!(k, Ty::Str | Ty::Int64) && !has_ref(&resolved[1]) && !ty_has_error(&resolved[1]) {
+                            let t = Ty::Generic { base: "Map".to_string(), args: resolved.clone() };
+                            self.record_ty(&t);
+                            t
+                        } else {
+                            self.err(
+                                "E0201",
+                                span,
+                                format!("`Map<{},{}>` is not supported (keys: String/Int64; values: Int32/Int64/Float64/Bool/String)", k.name(), resolved[1].name()),
+                                Some("use `Arena<T>`+`Idx<T>` for structural keys".into()),
+                            );
+                            Ty::Error
+                        }
                     }
                     _ if array_rank(base).is_some() && resolved.len() == 1 => {
                         let t = Ty::Generic {
@@ -1350,7 +1448,14 @@ impl Cx {
             Ty::Named(n) => match n.as_str() {
                 // Bare `Mat`/`Rng` annotations (parser only makes Generics
                 // with `<...>`; these arity-0 builtins never take args).
-                "Mat" | "Rng" | "Factor" | "StringIndex" => {
+                "Mat" | "Rng" | "Factor" | "StringIndex" | "Bytes" | "F64x4" | "I32x8" => {
+                    if n == "StringIndex" {
+                        self.warn(
+                            "W1008",
+                            span,
+                            "`StringIndex` is deprecated; use `Map<String,Int64>`",
+                        );
+                    }
                     let t = Ty::Generic {
                         base: n.clone(),
                         args: vec![],
@@ -1481,6 +1586,8 @@ impl Cx {
     fn nominal_deps(ty: &Ty, deps: &mut Vec<(String, Span)>) {
         match ty {
             Ty::Struct(n) | Ty::Enum(n) => deps.push((n.clone(), Span::empty(0))),
+            // `Idx<T>` stores a slot+generation, not a `T`: it breaks cycles.
+            Ty::Generic { base, .. } if base == "Idx" => {}
             Ty::Generic { args, .. } => {
                 for a in args {
                     Self::nominal_deps(a, deps);
@@ -1557,6 +1664,124 @@ impl Cx {
                 );
             }
         }
+        // Phase 8 ABI-safety hardening for declarative foreign decls.
+        for fd in &mut prog.foreign_decls {
+            let m = fd.module.clone();
+            self.set_mod(&m);
+            if fd.abi != "C" {
+                self.err("E0201", fd.name_span, format!("unsupported foreign ABI `{}` (only \"C\" is supported)", fd.abi), None);
+            }
+            for p in &mut fd.params {
+                let r = p.ty.clone();
+                p.ty = self.resolve_ty(&r, p.span);
+                if !ty_has_error(&p.ty) && !is_foreign_abi_param_ty(&p.ty) {
+                    self.err("E0803", p.span, format!("unsupported foreign parameter type `{}` (supported: Int32, Int64, Float64, Bool, &String)", p.ty.display()), None);
+                }
+            }
+            let r = fd.ret.clone();
+            fd.ret = self.resolve_ty(&r, fd.ret_span);
+            if !ty_has_error(&fd.ret) && !is_foreign_abi_ret_ty(&fd.ret) {
+                self.err("E0803", fd.ret_span, format!("unsupported foreign return type `{}` (supported: Int32, Int64, Float64, Bool, ())", fd.ret.display()), None);
+            }
+        }
+        // Keep the sema copy in sync with resolved types.
+        self.foreign_decls = prog.foreign_decls.clone();
+    }
+
+    /// Resolve `global` items: declared types first (so initializers can
+    /// reference peers), then check each initializer against its type.
+    /// This release supports entry-module globals of Copy types only; owned
+    /// globals would need clone-on-read/destroy-on-write semantics.
+    fn resolve_globals(&mut self, prog: &mut Program) {
+        for g in &mut prog.globals {
+            let m = g.module.clone();
+            self.set_mod(&m);
+            if !g.module.is_empty() {
+                self.err(
+                    "E0201",
+                    g.name_span,
+                    "globals are only supported in the entry module in this release",
+                    Some("move the declaration to the entry file".into()),
+                );
+                continue;
+            }
+            let r = g.ty.clone();
+            g.ty = self.resolve_ty(&r, g.name_span);
+            if ty_has_error(&g.ty) {
+                self.globals.insert(
+                    g.name.clone(),
+                    GlobalInfo {
+                        ty: Ty::Error,
+                        mutable: g.mutable,
+                    },
+                );
+                continue;
+            }
+            if self.globals.contains_key(&g.name) {
+                self.err(
+                    "E0401",
+                    g.name_span,
+                    format!("duplicate global `{}`", g.name),
+                    None,
+                );
+                continue;
+            }
+            if !is_copy_ty(&g.ty, &self.structs, &self.enums) {
+                self.err(
+                    "E0201",
+                    g.name_span,
+                    format!(
+                        "global `{}` must have a copyable type, found {}",
+                        g.name,
+                        g.ty.name()
+                    ),
+                    Some(
+                        "only Int32/Int64/Float64/Bool globals are supported; pass owned values as parameters"
+                            .into(),
+                    ),
+                );
+                self.globals.insert(
+                    g.name.clone(),
+                    GlobalInfo {
+                        ty: Ty::Error,
+                        mutable: g.mutable,
+                    },
+                );
+                continue;
+            }
+            self.globals.insert(
+                g.name.clone(),
+                GlobalInfo {
+                    ty: g.ty.clone(),
+                    mutable: g.mutable,
+                },
+            );
+        }
+        for g in &mut prog.globals {
+            let m = g.module.clone();
+            self.set_mod(&m);
+            if !self.globals.contains_key(&g.name) || ty_has_error(&g.ty) {
+                continue;
+            }
+            let saved = self.expected.clone();
+            self.expected = Some(g.ty.clone());
+            let it = self.check_expr(&g.init);
+            self.expected = saved;
+            if it != g.ty && !ty_has_error(&it) && !ty_has_error(&g.ty) {
+                self.err(
+                    "E0201",
+                    g.init.span,
+                    format!(
+                        "global `{}` initializer must be {}, found {}",
+                        g.name,
+                        g.ty.name(),
+                        it.name()
+                    ),
+                    None,
+                );
+            }
+        }
+        self.set_mod("");
     }
 
     /// Lifetime elision + well-formedness for one signature (0.1.0 rules):
@@ -1710,7 +1935,7 @@ impl Cx {
                         .map(|t| self.contains_local_borrow(t, params))
                         .unwrap_or(false)
             }
-            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock { body: b, .. } => {
                 b.stmts
                     .iter()
                     .any(|s| self.stmt_has_local_borrow(s, params))
@@ -2374,8 +2599,29 @@ impl Cx {
                 // Loop-variable type depends on the iteration form.
                 let vt = match iter {
                     ForIter::Range { lo, hi, .. } => {
-                        let lt = self.check_expr(lo);
-                        let rt = self.check_expr(hi);
+                        // Pin a bare integer literal bound to the other
+                        // bound's type so `0..v.len()` (Int64) is accepted.
+                        let saved = self.expected.clone();
+                        let lo_lit = matches!(&lo.kind, ExprKind::Int(_));
+                        let hi_lit = matches!(&hi.kind, ExprKind::Int(_));
+                        let (lt, rt) = if lo_lit && !hi_lit {
+                            let rt = self.check_expr(hi);
+                            if matches!(rt, Ty::Int32 | Ty::Int64) {
+                                self.expected = Some(rt.clone());
+                            }
+                            let lt = self.check_expr(lo);
+                            (lt, rt)
+                        } else if hi_lit && !lo_lit {
+                            let lt = self.check_expr(lo);
+                            if matches!(lt, Ty::Int32 | Ty::Int64) {
+                                self.expected = Some(lt.clone());
+                            }
+                            let rt = self.check_expr(hi);
+                            (lt, rt)
+                        } else {
+                            (self.check_expr(lo), self.check_expr(hi))
+                        };
+                        self.expected = saved;
                         if (lt != rt || !matches!(lt, Ty::Int32 | Ty::Int64))
                             && !ty_has_error(&lt)
                             && !ty_has_error(&rt)
@@ -2632,9 +2878,15 @@ impl Cx {
                         Ty::Error
                     }
                     None => {
-                        // function names are not first-class values in 0.1.0
-                        if self.fun_name_exists(name) {
+                        // Globals are module-level names; resolve them only
+                        // after locals (a local may shadow a global).
+                        if let Some(g) = self.globals.get(name).cloned() {
+                            self.set_dim(e.id, Dim::dimensionless());
+                            g.ty
+                        } else if self.fun_name_exists(name) {
+                            // function names are not first-class values in 0.1.0
                             self.err("E0800", e.span, format!("function `{}` used as a value (first-class functions deferred)", name), None);
+                            Ty::Error
                         } else {
                             self.err(
                                 "E0401",
@@ -2642,8 +2894,8 @@ impl Cx {
                                 format!("unknown variable `{}`", name),
                                 Some("declare it with `val`/`var` or check the spelling".into()),
                             );
+                            Ty::Error
                         }
-                        Ty::Error
                     }
                 }
             }
@@ -2659,41 +2911,36 @@ impl Cx {
                 let method = &call.method;
                 let method_span = &call.method_span;
                 let args = &call.args;
-                if base == "StringIndex" {
-                    let t = Ty::Generic {
-                        base: "StringIndex".to_string(),
-                        args: vec![],
-                    };
-                    if !type_args.is_empty() {
-                        self.err(
-                            "E0201",
-                            *base_span,
-                            format!(
-                                "`StringIndex` takes no type arguments, found {}",
-                                type_args.len()
-                            ),
-                            None,
-                        );
-                        return Ty::Error;
-                    }
+                if base == "StringIndex" || base == "Map" {
                     if method != "new" {
-                        self.err(
-                            "E0401",
-                            *method_span,
-                            format!("unknown associated function `{}`", method),
-                            Some("available: new".into()),
-                        );
+                        self.err("E0401", *method_span, format!("unknown associated function `{}`", method), Some("available: new".into()));
                         return Ty::Error;
                     }
                     if !args.is_empty() {
-                        self.err(
-                            "E0201",
-                            *method_span,
-                            format!("`new` takes no arguments, found {}", args.len()),
-                            None,
-                        );
+                        self.err("E0201", *method_span, format!("`new` takes no arguments, found {}", args.len()), None);
                         return Ty::Error;
                     }
+                    let t = if type_args.is_empty() {
+                        // Untyped Map::new() keeps legacy StringIndex type.
+                        Ty::Generic { base: "StringIndex".to_string(), args: vec![] }
+                    } else {
+                        // Generic Map<K,V>::new()
+                        if type_args.len() != 2 {
+                            self.err("E0201", *base_span, format!("`Map` needs exactly two type arguments, found {}", type_args.len()), None);
+                            return Ty::Error;
+                        }
+                        let k = self.resolve_ty(&type_args[0], *base_span);
+                        let v = self.resolve_ty(&type_args[1], *base_span);
+                        if !matches!(k, Ty::Str | Ty::Int64) {
+                            self.err("E0201", *base_span, format!("`Map` keys must be String or Int64, found {}", k.name()), None);
+                            return Ty::Error;
+                        }
+                        if has_ref(&v) {
+                            self.err("E0201", *base_span, format!("`Map` value type {} is not supported (no references in generic args)", v.name()), None);
+                            return Ty::Error;
+                        }
+                        Ty::Generic { base: "Map".to_string(), args: vec![k, v] }
+                    };
                     self.record_ty(&t);
                     return self.insert(e.id, t);
                 } else if base == "ArrayD" || array_rank(base).is_some() {
@@ -2879,6 +3126,177 @@ impl Cx {
                     };
                     self.insert(e.id, t.clone());
                     return t;
+                } else if base == "F64x4" || base == "I32x8" {
+                    let simd = Ty::Generic { base: base.clone(), args: vec![] };
+                    if method != "splat" {
+                        self.err("E0401", *method_span, format!("unknown associated function `{}::{}`", base, method), Some("available: splat".into()));
+                        return Ty::Error;
+                    }
+                    if args.len() != 1 {
+                        self.err("E0201", *method_span, format!("`{}::splat` takes exactly 1 argument", base), None);
+                        return simd;
+                    }
+                    let at = self.check_expr(&args[0]);
+                    let want = if base == "F64x4" { Ty::Float64 } else { Ty::Int32 };
+                    if at != want && !ty_has_error(&at) {
+                        self.err("E0201", args[0].span, format!("`{}::splat` expects {}, found {}", base, want.name(), at.name()), None);
+                    }
+                    self.insert(e.id, simd.clone());
+                    return simd;
+                } else if base == "Pair" {
+                    if method == "get2" {
+                        if args.len() != 3 {
+                            self.err("E0201", *method_span, "`Pair::get2` takes exactly 3 arguments", None);
+                            return Ty::Error;
+                        }
+                        let vt = self.check_expr(&args[0]);
+                        self.check_expr(&args[1]);
+                        self.check_expr(&args[2]);
+                        let elem = match &vt {
+                            Ty::Reference { inner, .. } => match inner.as_ref() {
+                                Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => args[0].clone(),
+                                _ => Ty::Unit,
+                            },
+                            Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => args[0].clone(),
+                            _ => Ty::Unit,
+                        };
+                        let pair = Ty::Generic { base: "Pair".to_string(), args: vec![elem.clone()] };
+                        self.record_ty(&pair);
+                        let opt = Ty::Generic { base: "Option".to_string(), args: vec![pair] };
+                        self.record_ty(&opt);
+                        self.insert(e.id, opt.clone());
+                        return opt;
+                    }
+                    if method != "new" {
+                        self.err("E0401", *method_span, format!("unknown associated function `Pair::{}`", method), Some("available: new".into()));
+                        return Ty::Error;
+                    }
+                    if args.len() != 2 {
+                        self.err("E0201", *method_span, "`Pair::new` takes exactly 2 arguments", None);
+                        return Ty::Error;
+                    }
+                    let a0 = self.check_expr(&args[0]);
+                    let a1 = self.check_expr(&args[1]);
+                    let elem = if !ty_has_error(&a0) { a0.clone() } else { a1.clone() };
+                    if a0 != elem && !ty_has_error(&a0) && !ty_has_error(&elem) {
+                        self.err("E0201", args[0].span, format!("`Pair::new` needs two equal types, found {} and {}", a0.name(), a1.name()), None);
+                    }
+                    if a1 != elem && !ty_has_error(&a1) && !ty_has_error(&elem) {
+                        self.err("E0201", args[1].span, format!("`Pair::new` needs two equal types, found {} and {}", a0.name(), a1.name()), None);
+                    }
+                    let t = Ty::Generic { base: "Pair".to_string(), args: vec![elem] };
+                    self.record_ty(&t);
+                    self.insert(e.id, t.clone());
+                    return t;
+                } else if base == "Bytes" {
+                    if method != "from_string" && method != "from_vec" {
+                        self.err("E0401", *method_span, format!("unknown associated function `Bytes::{}`", method), Some("available: from_string, from_vec".into()));
+                        return Ty::Error;
+                    }
+                    if !type_args.is_empty() {
+                        self.err("E0201", *base_span, "`Bytes` takes no type arguments", None);
+                    }
+                    if args.len() != 1 {
+                        self.err("E0201", *method_span, format!("`Bytes::{}` takes exactly 1 argument", method), None);
+                        return Ty::Generic { base: "Bytes".to_string(), args: vec![] };
+                    }
+                    let at = self.check_expr(&args[0]);
+                    if method == "from_string" {
+                        if at != Ty::Str && !ty_has_error(&at) {
+                            self.err("E0201", args[0].span, format!("`Bytes::from_string` expects a String, found {}", at.name()), None);
+                        }
+                    } else {
+                        let want = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Int64] };
+                        let ok = matches!(&at, Ty::Reference { inner, .. } if **inner == want) || at == want;
+                        if !ok && !ty_has_error(&at) {
+                            self.err("E0201", args[0].span, format!("`Bytes::from_vec` expects &Vec<Int64>, found {}", at.name()), Some("pass `&v`".into()));
+                        }
+                    }
+                    let t = Ty::Generic { base: "Bytes".to_string(), args: vec![] };
+                    self.insert(e.id, t.clone());
+                    return t;
+                } else if base == "Arena" {
+                    // `Arena<T>::new()`.
+                    if method != "new" {
+                        self.err(
+                            "E0401",
+                            *method_span,
+                            format!("unknown associated function `Arena::{}`", method),
+                            Some("available: new".into()),
+                        );
+                        return Ty::Error;
+                    }
+                    if !args.is_empty() {
+                        self.err(
+                            "E0201",
+                            *method_span,
+                            "`Arena::new` takes no arguments",
+                            None,
+                        );
+                    }
+                    if type_args.len() != 1 {
+                        self.err(
+                            "E0201",
+                            *base_span,
+                            format!(
+                                "`Arena` needs exactly one type argument, found {}",
+                                type_args.len()
+                            ),
+                            None,
+                        );
+                        return Ty::Error;
+                    }
+                    let elem = self.resolve_ty(&type_args[0], *base_span);
+                    let t = Ty::Generic {
+                        base: "Arena".to_string(),
+                        args: vec![elem.clone()],
+                    };
+                    // get() is always emitted for Arena<T>, so Option<T> must exist.
+                    self.record_ty(&Ty::Generic {
+                        base: "Option".to_string(),
+                        args: vec![elem],
+                    });
+                    self.record_ty(&t);
+                    self.insert(e.id, t.clone());
+                    return t;
+                } else if base == "String" {
+                    // Phase 4: `String::from_bytes(&Bytes) -> Result<String,String>`
+                    // validates UTF-8; never constructs an invalid String.
+                    if method != "from_bytes" {
+                        self.err(
+                            "E0401",
+                            *method_span,
+                            format!("unknown associated function `String::{}`", method),
+                            Some("available: from_bytes".into()),
+                        );
+                        return Ty::Error;
+                    }
+                    if !type_args.is_empty() {
+                        self.err("E0201", *base_span, "`String` takes no type arguments", None);
+                    }
+                    if args.len() != 1 {
+                        self.err("E0201", *method_span, "`String::from_bytes` takes exactly 1 argument", None);
+                    } else {
+                        let at = self.check_expr(&args[0]);
+                        let bytes_ty = Ty::Generic { base: "Bytes".to_string(), args: vec![] };
+                        let ok = matches!(&at, Ty::Reference { inner, .. } if **inner == bytes_ty)
+                            || at == bytes_ty;
+                        if !ok && !ty_has_error(&at) {
+                            self.err(
+                                "E0201",
+                                args[0].span,
+                                format!("`String::from_bytes` expects &Bytes, found {}", at.name()),
+                                Some("pass `&b`".into()),
+                            );
+                        }
+                    }
+                    let t = Ty::Generic {
+                        base: "Result".to_string(),
+                        args: vec![Ty::Str, Ty::Str],
+                    };
+                    self.record_ty(&t);
+                    self.insert(e.id, t.clone());
+                    return t;
                 } else if base != "Vec" {
                     self.err(
                         "E0401",
@@ -2903,12 +3321,50 @@ impl Cx {
                     );
                     return Ty::Error;
                 }
+                if method == "from_bytes_le" {
+                    // Phase 4.3: `Vec<T>::from_bytes_le(&Bytes)`.
+                    let elem = if type_args.len() == 1 { type_args[0].clone() } else { Ty::Error };
+                    if !matches!(elem, Ty::Int32 | Ty::Int64 | Ty::Float64) {
+                        self.err(
+                            "E0201",
+                            *base_span,
+                            format!("`Vec::from_bytes_le` needs a numeric element type, found Vec<{}>", elem.name()),
+                            None,
+                        );
+                        return Ty::Error;
+                    }
+                    if args.len() != 1 {
+                        self.err("E0201", *method_span, "`Vec::from_bytes_le` takes exactly 1 argument", None);
+                    } else {
+                        let at = self.check_expr(&args[0]);
+                        let bytes_ty = Ty::Generic { base: "Bytes".to_string(), args: vec![] };
+                        let ok = matches!(&at, Ty::Reference { inner, .. } if **inner == bytes_ty)
+                            || at == bytes_ty;
+                        if !ok && !ty_has_error(&at) {
+                            self.err(
+                                "E0201",
+                                args[0].span,
+                                format!("`Vec::from_bytes_le` expects &Bytes, found {}", at.name()),
+                                Some("pass `&b`".into()),
+                            );
+                        }
+                    }
+                    let vec_ty = Ty::Generic { base: "Vec".to_string(), args: vec![elem] };
+                    self.record_ty(&vec_ty);
+                    let t = Ty::Generic {
+                        base: "Result".to_string(),
+                        args: vec![vec_ty, Ty::Str],
+                    };
+                    self.record_ty(&t);
+                    self.insert(e.id, t.clone());
+                    return t;
+                }
                 if method != "with_capacity" {
                     self.err(
                         "E0401",
                         *method_span,
                         format!("unknown associated function `Vec::{}`", method),
-                        Some("available: with_capacity".into()),
+                        Some("available: with_capacity, from_bytes_le".into()),
                     );
                     return Ty::Error;
                 }
@@ -2935,10 +3391,12 @@ impl Cx {
                 }
                 let elem = type_args[0].clone();
                 self.record_vec_inst(&elem);
-                Ty::Generic {
+                let t = Ty::Generic {
                     base: "Vec".to_string(),
                     args: vec![elem],
-                }
+                };
+                self.insert(e.id, t.clone());
+                t
             }
             ExprKind::Binary { op, lhs, rhs } => {
                 // Comparisons infer a literal operand from the other side so
@@ -3242,7 +3700,7 @@ impl Cx {
                 self.set_dim(e.id, d);
                 t
             }
-            ExprKind::Block(b) | ExprKind::UnsafeBlock(b) => {
+            ExprKind::Block(b) | ExprKind::UnsafeBlock { body: b, .. } => {
                 // Desugared statement sequence (A3 multi-`println`, chained
                 // comparisons): check like a value block, take its type.
                 let (t, _) = self.check_block_expr(b);
@@ -3754,6 +4212,45 @@ impl Cx {
                     }
                 }
                 match rt {
+                    Ty::Generic { base, args } if base == "Pair" && args.len() == 1 => {
+                        let elem = args[0].clone();
+                        match method.as_str() {
+                            "first" | "second" => { if !call_args.is_empty() { self.err("E0201", *method_span, format!("`{}` takes no arguments", method), None); } elem }
+                            _ => { self.err("E0401", *method_span, format!("unknown method `{}` (available on Pair: first, second)", method), None); Ty::Error }
+                        }
+                    }
+                    Ty::Generic { base, args } if args.is_empty() && (base == "F64x4" || base == "I32x8") => {
+                        let t = self.check_simd_method(&base, e.span, method, *method_span, call_args);
+                        t
+                    }
+                    Ty::Generic { base, args } if base == "Bytes" && args.is_empty() => {
+                        let t = self.check_bytes_method(e.span, method, *method_span, call_args);
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args } if base == "BytesView" && args.is_empty() => {
+                        let t = self.check_bytesview_method(e.span, method, *method_span, call_args);
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args } if base == "Arena" && args.len() == 1 => {
+                        let elem = args[0].clone();
+                        let t = self.check_arena_method(
+                            e.span,
+                            &elem,
+                            method,
+                            *method_span,
+                            call_args,
+                        );
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args } if base == "Idx" && args.len() == 1 => {
+                        let elem = args[0].clone();
+                        let t =
+                            self.check_idx_method(e.span, &elem, method, *method_span, call_args);
+                        t
+                    }
                     Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
                         let elem = args[0].clone();
                         let t =
@@ -3791,6 +4288,13 @@ impl Cx {
                         self.record_ty(&t);
                         t
                     }
+                    Ty::Generic { base, args } if base == "Map" && args.len() == 2 => {
+                        let k = args[0].clone();
+                        let v = args[1].clone();
+                        let t = self.check_map_method(&k, &v, method, *method_span, call_args);
+                        self.record_ty(&t);
+                        t
+                    }
                     Ty::Str => {
                         let t = self.check_str_method(e.span, method, *method_span, call_args);
                         self.record_ty(&t);
@@ -3824,7 +4328,7 @@ impl Cx {
                                     "E0401",
                                     *method_span,
                                     format!(
-                                        "type {} has no methods (only `Vec`, `Mat`, `ArrayD`, `Array`, `Factor`, `StringIndex`, `String` and `Rng` have methods)",
+                                        "type {} has no methods",
                                         rt.name()
                                     ),
                                     None,
@@ -3835,7 +4339,12 @@ impl Cx {
                     }
                 }
             }
-            ExprKind::Cast { expr, target, .. } => {
+            ExprKind::Cast {
+                expr,
+                target,
+                from_suffix,
+                ..
+            } => {
                 let st = self.check_expr(expr);
                 if ty_has_error(&st) {
                     return Ty::Error;
@@ -3848,9 +4357,10 @@ impl Cx {
                         Some("supported: int<->int, int<->Float64 (float->int saturates)".into()),
                     );
                 }
-                if st == *target {
+                if st == *target && !*from_suffix {
                     // Span covers exactly the ` as T` suffix so `fix`
                     // deletes it verbatim (render points at the needless part).
+                    // Suffix sugar never reaches here: `1i64` reports W1006.
                     self.warn(
                         "W1003",
                         Span::new(expr.span.end, e.span.end),
@@ -3983,7 +4493,15 @@ impl Cx {
                             );
                         }
                         Some((_, _, fexpr)) => {
-                            let at = self.check_expr(fexpr);
+                            let saved = self.expected.clone();
+                            self.expected = Some(fty.clone());
+                            let at = match self.ctor_use(fexpr) {
+                                Some((cn, cargs)) => {
+                                    self.check_ctor_call(fexpr.id, fexpr.span, &cn, &cargs, Some(fty))
+                                }
+                                None => self.check_expr(fexpr),
+                            };
+                            self.expected = saved;
                             if at != *fty && !ty_has_error(&at) && !ty_has_error(fty) {
                                 self.err(
                                     "E0201",
@@ -4112,7 +4630,11 @@ impl Cx {
                             // `&mut` needs a mutable (`var`) root path.
                             let ok = match self.lookup(&root).cloned() {
                                 Some(l) => l.mutable,
-                                None => false,
+                                None => self
+                                    .globals
+                                    .get(&root)
+                                    .map(|g| g.mutable)
+                                    .unwrap_or(false),
                             };
                             if !ok {
                                 self.err(
@@ -5399,6 +5921,467 @@ impl Cx {
     /// `Vec` method resolution (0.1.0 subset; closures/slices deferred).
     /// Mutating methods take the vec by exclusive use and return the updated
     /// value (`v = v.push(x)`); reads never alias the buffer (get clones).
+    /// Check one integer-typed argument (Int32/Int64) and report `E0201`
+    /// otherwise. Shared by the `Vec` index/size methods.
+    fn check_int_arg(&mut self, e: &Expr, what: &str) {
+        let at = self.check_expr(e);
+        if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+            self.err(
+                "E0201",
+                e.span,
+                format!("`{}` expects an integer, found {}", what, at.name()),
+                None,
+            );
+        }
+    }
+
+    /// Check one argument against the receiver's element type. Pins bare
+    /// numeric literals to `elem` so `v.insert(0, 1)` works for `Vec<Int64>`.
+    fn check_elem_arg(&mut self, e: &Expr, elem: &Ty, what: &str) {
+        let saved = self.expected.clone();
+        self.expected = Some(elem.clone());
+        let at = self.check_expr(e);
+        self.expected = saved;
+        if at != *elem && !ty_has_error(&at) && !ty_has_error(elem) {
+            self.err(
+                "E0201",
+                e.span,
+                format!("`{}` expects {}, found {}", what, elem.name(), at.name()),
+                None,
+            );
+        }
+    }
+
+    /// `Arena<T>` methods (Phase 2). Handles are `Idx<T>`, not addresses.
+    fn check_arena_method(
+        &mut self,
+        span: Span,
+        elem: &Ty,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        let idx_ty = Ty::Generic {
+            base: "Idx".to_string(),
+            args: vec![elem.clone()],
+        };
+        let unit = Ty::Unit;
+        let _ = span;
+        let opt_of = |t: Ty| Ty::Generic {
+            base: "Option".to_string(),
+            args: vec![t],
+        };
+        let vec_of = |t: Ty| Ty::Generic {
+            base: "Vec".to_string(),
+            args: vec![t],
+        };
+        match method {
+            "alloc" => {
+                if args.len() != 1 {
+                    self.err("E0201", method_span, "`alloc` takes exactly 1 argument", None);
+                    return idx_ty;
+                }
+                self.check_elem_arg(&args[0], elem, "alloc");
+                self.record_ty(&idx_ty);
+                idx_ty
+            }
+            "get" => {
+                if args.len() != 1 {
+                    self.err("E0201", method_span, "`get` takes exactly 1 argument", None);
+                    return opt_of(elem.clone());
+                }
+                let at = self.check_expr(&args[0]);
+                if at != idx_ty && !ty_has_error(&at) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!("`get` expects {}, found {}", idx_ty.name(), at.name()),
+                        None,
+                    );
+                }
+                let t = opt_of(elem.clone());
+                self.record_ty(&t);
+                t
+            }
+            "set" => {
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`set` takes exactly 2 arguments", None);
+                    return Ty::Bool;
+                }
+                let at = self.check_expr(&args[0]);
+                if at != idx_ty && !ty_has_error(&at) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!("`set` expects {}, found {}", idx_ty.name(), at.name()),
+                        None,
+                    );
+                }
+                self.check_elem_arg(&args[1], elem, "set");
+                Ty::Bool
+            }
+            "free" | "is_valid" => {
+                let arity = 1;
+                if args.len() != arity {
+                    self.err(
+                        "E0201",
+                        method_span,
+                        format!("`{}` takes exactly 1 argument", method),
+                        None,
+                    );
+                    return Ty::Bool;
+                }
+                let at = self.check_expr(&args[0]);
+                if at != idx_ty && !ty_has_error(&at) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!("`{}` expects {}, found {}", method, idx_ty.name(), at.name()),
+                        None,
+                    );
+                }
+                Ty::Bool
+            }
+            "len" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, "`len` takes no arguments", None);
+                }
+                Ty::Int64
+            }
+            "clear" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, "`clear` takes no arguments", None);
+                }
+                unit
+            }
+            "iter" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, "`iter` takes no arguments", None);
+                }
+                let t = vec_of(elem.clone());
+                self.record_ty(&t);
+                t
+            }
+            "update" => {
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`update` takes exactly 2 arguments", None);
+                    return Ty::Bool;
+                }
+                let at = self.check_expr(&args[0]);
+                if at != idx_ty && !ty_has_error(&at) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!("`update` expects {}, found {}", idx_ty.name(), at.name()),
+                        None,
+                    );
+                }
+                let Some((ps, r)) =
+                    self.fun_value_sig(&args[1], "update", 1, std::slice::from_ref(elem))
+                else {
+                    return Ty::Error;
+                };
+                if ps.len() != 1 || ps[0] != *elem || r != *elem {
+                    self.err(
+                        "E0201",
+                        args[1].span,
+                        format!(
+                            "`update` needs a 1-argument {} -> {} function, found ({}) -> {}",
+                            elem.name(),
+                            elem.name(),
+                            ps.iter().map(|t| t.name()).collect::<Vec<_>>().join(", "),
+                            r.name()
+                        ),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                Ty::Bool
+            }
+            _ => {
+                self.err(
+                    "E0401",
+                    method_span,
+                    format!(
+                        "unknown method `{}` (available on Arena: alloc, get, set, update, free, is_valid, len, clear, iter)",
+                        method
+                    ),
+                    None,
+                );
+                Ty::Error
+            }
+        }
+    }
+
+    /// `Idx<T>` methods: plain slot/generation access.
+    fn check_idx_method(
+        &mut self,
+        _span: Span,
+        _elem: &Ty,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        match method {
+            "slot" | "generation" => {
+                if !args.is_empty() {
+                    self.err(
+                        "E0201",
+                        method_span,
+                        format!("`{}` takes no arguments", method),
+                        None,
+                    );
+                }
+                Ty::Int64
+            }
+            _ => {
+                self.err(
+                    "E0401",
+                    method_span,
+                    format!(
+                        "unknown method `{}` (available on Idx: slot, generation)",
+                        method
+                    ),
+                    None,
+                );
+                Ty::Error
+            }
+        }
+    }
+
+    fn expect_one_int_arg(&mut self, args: &[Expr], name: &str, method_span: Span) -> bool {
+        if args.len() != 1 { self.err("E0201", method_span, format!("`{}` takes exactly 1 argument", name), None); return false; }
+        let at = self.check_expr(&args[0]);
+        if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) { self.err("E0201", args[0].span, format!("`{}` expects an integer offset, found {}", name, at.name()), None); }
+        true
+    }
+    fn expect_int_args(&mut self, args: &[Expr], method_span: Span, name: &str) {
+        for a in args { let at = self.check_expr(a); if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) { self.err("E0201", a.span, format!("`{}` expects Int bounds, found {}", name, at.name()), None); } }
+        let _ = method_span;
+    }
+
+    /// `Bytes` methods (Phase 4): a non-Copy byte string with checked
+    /// little-endian readers. Nothing traps on malformed input except
+    /// `byte_at`, which mirrors `String::byte_at` (OOB trap); `le_*` return
+    /// `Option` when there aren't enough bytes.
+    fn check_bytes_method(
+        &mut self,
+        _span: Span,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        let opt = |t: Ty| Ty::Generic {
+            base: "Option".to_string(),
+            args: vec![t],
+        };
+
+        match method {
+            "len" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, "`len` takes no arguments", None);
+                }
+                Ty::Int64
+            }
+            "byte_at" => {
+                if !self.expect_one_int_arg(args, "byte_at", method_span) {
+                    return Ty::Int64;
+                }
+                Ty::Int64
+            }
+            // `get`/`u8` and the fixed-width checked LE readers.
+            "get" | "u8" | "u16_le" | "u32_le" | "u64_le" | "i32_le" | "i64_le" => {
+                if !self.expect_one_int_arg(args, method, method_span) {
+                    return opt(Ty::Int64);
+                }
+                opt(Ty::Int64)
+            }
+            "f32_le" | "f64_le" => {
+                if !self.expect_one_int_arg(args, method, method_span) {
+                    return opt(Ty::Float64);
+                }
+                opt(Ty::Float64)
+            }
+            "slice" => {
+                // `b.slice(lo, hi) -> Bytes` (half-open, clamped).
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`slice` takes exactly 2 arguments", None);
+                    return Ty::Generic { base: "Bytes".to_string(), args: vec![] };
+                }
+                self.expect_int_args(args, method_span, "slice");
+                Ty::Generic { base: "Bytes".to_string(), args: vec![] }
+            }
+            "view" => {
+                // `b.view(lo, hi) -> BytesView` (zero-copy, loan-tracked, clamped).
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`view` takes exactly 2 arguments (lo, hi)", None);
+                    return Ty::Generic { base: "BytesView".to_string(), args: vec![] };
+                }
+                for a in args {
+                    let at = self.check_expr(a);
+                    if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+                        self.err("E0201", a.span, format!("`view` expects Int bounds, found {}", at.name()), None);
+                    }
+                }
+                Ty::Generic { base: "BytesView".to_string(), args: vec![] }
+            }
+            "to_string" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, "`to_string` takes no arguments", None);
+                }
+                let t = Ty::Generic {
+                    base: "Result".to_string(),
+                    args: vec![Ty::Str, Ty::Str],
+                };
+                self.record_ty(&t);
+                t
+            }
+            "write_u8" | "write_u16_le" | "write_u32_le" | "write_u64_le" => {
+                // `b.write_u8(value, at) -> Bool`; bounds-checked, overwrites
+                // an existing byte/word (never grows the buffer).
+                if args.len() != 2 {
+                    self.err("E0201", method_span, format!("`{}` takes exactly 2 arguments", method), None);
+                    return Ty::Bool;
+                }
+                for a in args {
+                    let at = self.check_expr(a);
+                    if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+                        self.err("E0201", a.span, format!("`{}` expects integer arguments, found {}", method, at.name()), None);
+                    }
+                }
+                Ty::Bool
+            }
+            "le_u32" | "le_i32" | "le_f64" => {
+                // Legacy aliases kept for compatibility.
+                if !self.expect_one_int_arg(args, method, method_span) {
+                    return Ty::Unit;
+                }
+                let inner = if method == "le_f64" { Ty::Float64 } else { Ty::Int32 };
+                let t = opt(inner);
+                self.record_ty(&t);
+                t
+            }
+            _ => {
+                self.err(
+                    "E0401",
+                    method_span,
+                    format!(
+                        "unknown method `{}` (available on Bytes: len, get, u8, u16_le, u32_le, u64_le, i32_le, i64_le, f32_le, f64_le, slice, view, to_string, write_u8, write_u16_le, write_u32_le, write_u64_le)",
+                        method
+                    ),
+                    None,
+                );
+                Ty::Error
+            }
+        }
+    }
+
+    fn check_simd_method(
+        &mut self,
+        base: &str,
+        _span: Span,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        let elem = if base == "F64x4" { Ty::Float64 } else { Ty::Int32 };
+        let simd = Ty::Generic {
+            base: base.to_string(),
+            args: vec![],
+        };
+        let vec_of = |t: Ty| Ty::Generic {
+            base: "Vec".to_string(),
+            args: vec![t],
+        };
+        match method {
+            "load" => {
+                // `x.load(&v, at) -> Option<Self>`; bounds-checked.
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`load` takes exactly 2 arguments", None);
+                    return Ty::Error;
+                }
+                let vt = self.check_expr(&args[0]);
+                let want = vec_of(elem.clone());
+                let ok = matches!(&vt, Ty::Reference { inner, .. } if **inner == want);
+                if !ok && !ty_has_error(&vt) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!("`load` expects &Vec<{}>, found {}", elem.name(), vt.name()),
+                        Some("pass `&v`".into()),
+                    );
+                }
+                self.check_int_arg(&args[1], "load");
+                let opt = Ty::Generic {
+                    base: "Option".to_string(),
+                    args: vec![simd],
+                };
+                self.record_ty(&opt);
+                opt
+            }
+            "store" => {
+                // `x.store(&mut v, at) -> Bool`; bounds-checked.
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`store` takes exactly 2 arguments", None);
+                    return Ty::Error;
+                }
+                let vt = self.check_expr(&args[0]);
+                let want = vec_of(elem.clone());
+                let ok = matches!(&vt, Ty::Reference { mutable: true, inner, .. } if **inner == want);
+                if !ok && !ty_has_error(&vt) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!("`store` expects &mut Vec<{}>, found {}", elem.name(), vt.name()),
+                        Some("pass `&mut v`".into()),
+                    );
+                }
+                self.check_int_arg(&args[1], "store");
+                // Ensure Option<Self> inst exists so codegen emits load/store helpers.
+                let self_ty = Ty::Generic { base: base.to_string(), args: vec![] };
+                let opt = Ty::Generic { base: "Option".to_string(), args: vec![self_ty] };
+                self.record_ty(&opt);
+                Ty::Bool
+            }
+            "sum" | "min" | "max" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, format!("`{}` takes no arguments", method), None);
+                }
+                elem
+            }
+            _ => {
+                self.err(
+                    "E0401",
+                    method_span,
+                    format!(
+                        "unknown method `{}` (available on {}: load, store, sum, min, max)",
+                        method, base
+                    ),
+                    None,
+                );
+                Ty::Error
+            }
+        }
+    }
+
+    /// `BytesView` methods (Phase 4/9.3): zero-copy, non-owning view into Bytes.
+    fn check_bytesview_method(&mut self, _span: Span, method: &str, method_span: Span, args: &[Expr]) -> Ty {
+        let opt = |t: Ty| Ty::Generic { base: "Option".to_string(), args: vec![t] };
+        match method {
+            "len" => { if !args.is_empty() { self.err("E0201", method_span, "`len` takes no arguments", None); } Ty::Int64 }
+            "get" | "u8" | "u16_le" | "u32_le" | "u64_le" | "i32_le" | "i64_le" => { if !self.expect_one_int_arg(args, method, method_span) { return opt(Ty::Int64); } opt(Ty::Int64) }
+            "f32_le" | "f64_le" => { if !self.expect_one_int_arg(args, method, method_span) { return opt(Ty::Float64); } opt(Ty::Float64) }
+            "slice" => {
+                if args.len() != 2 { self.err("E0201", method_span, "`slice` takes exactly 2 arguments", None); return Ty::Generic { base: "BytesView".into(), args: vec![] }; }
+                self.expect_int_args(args, method_span, "slice");
+                Ty::Generic { base: "BytesView".into(), args: vec![] }
+            }
+            "to_bytes" => { if !args.is_empty() { self.err("E0201", method_span, "`to_bytes` takes no arguments", None); } Ty::Generic { base: "Bytes".into(), args: vec![] } }
+            "to_string" => { if !args.is_empty() { self.err("E0201", method_span, "`to_string` takes no arguments", None); } let t = Ty::Generic { base: "Result".into(), args: vec![Ty::Str, Ty::Str] }; self.record_ty(&t); t }
+            _ => { self.err("E0401", method_span, format!("unknown method `{}` (available on BytesView: len, get, u8, u16_le, u32_le, u64_le, i32_le, i64_le, f32_le, f64_le, slice, to_bytes, to_string)", method), None); Ty::Error }
+        }
+    }
+
     fn check_vec_method(
         &mut self,
         span: Span,
@@ -5542,7 +6525,13 @@ impl Cx {
                     Some((cn, cargs)) => {
                         self.check_ctor_call(args[0].id, args[0].span, &cn, &cargs, Some(elem))
                     }
-                    None => self.check_expr(&args[0]),
+                    None => {
+                        let saved = self.expected.clone();
+                        self.expected = Some(elem.clone());
+                        let t = self.check_expr(&args[0]);
+                        self.expected = saved;
+                        t
+                    }
                 };
                 if at != *elem && !ty_has_error(&at) && !ty_has_error(elem) {
                     self.err(
@@ -5916,11 +6905,291 @@ impl Cx {
                 self.record_fun_kernel("map_inplace", vec![elem.clone()]);
                 Ty::Unit
             }
+            "swap" => {
+                // `v.swap(i, j)` — bounds-checked, no aliasing.
+                if args.len() != 2 {
+                    self.err("E0201", span, "`swap` takes exactly 2 arguments", None);
+                    return Ty::Unit;
+                }
+                self.check_int_arg(&args[0], "swap");
+                self.check_int_arg(&args[1], "swap");
+                Ty::Unit
+            }
+            "map2_inplace" => {
+                // Phase 9: `v.map2_inplace(f)` — transform each element in
+                // place with a named `T -> T`; disjoint (no aliasing).
+                if args.len() != 1 {
+                    self.err("E0201", span, "`map2_inplace` takes exactly 1 argument", None);
+                    return Ty::Unit;
+                }
+                let Some((ps, r)) =
+                    self.fun_value_sig(&args[0], "map2_inplace", 1, std::slice::from_ref(elem))
+                else {
+                    return Ty::Error;
+                };
+                if ps.iter().any(ty_has_error) || ty_has_error(&r) {
+                    return Ty::Error;
+                }
+                if ps.len() != 1 || ps[0] != *elem || r != *elem {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!(
+                            "`map2_inplace` needs a 1-argument {} -> {} function, found ({}) -> {}",
+                            elem.name(),
+                            elem.name(),
+                            ps.iter().map(|t| t.name()).collect::<Vec<_>>().join(", "),
+                            r.name()
+                        ),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                self.record_fun_kernel("map_inplace", vec![elem.clone()]);
+                Ty::Unit
+            }
+            "set2" => {
+                // `v.set2(i, j, a, b)` — write two slots; Copy elements only
+                // (owned elements would need two independent moves).
+                if args.len() != 4 {
+                    self.err("E0201", span, "`set2` takes exactly 4 arguments", None);
+                    return Ty::Unit;
+                }
+                self.check_int_arg(&args[0], "set2");
+                self.check_int_arg(&args[1], "set2");
+                if !is_copy_ty(elem, &self.structs, &self.enums) {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!(
+                            "`set2` requires a copyable element type, found Vec<{}>",
+                            elem.name()
+                        ),
+                        Some("use `swap` or `insert` for owned elements".into()),
+                    );
+                } else {
+                    self.check_elem_arg(&args[2], elem, "set2");
+                    self.check_elem_arg(&args[3], elem, "set2");
+                }
+                Ty::Unit
+            }
+            "get2" => {
+                // `v.get2(i, j) -> Option<Vec<T>>` — two owned copies.
+                if args.len() != 2 {
+                    self.err("E0201", span, "`get2` takes exactly 2 arguments", None);
+                    return opt_of(vec_of(elem.clone()));
+                }
+                self.check_int_arg(&args[0], "get2");
+                self.check_int_arg(&args[1], "get2");
+                let t = opt_of(vec_of(elem.clone()));
+                self.record_ty(&t);
+                t
+            }
+            "extend_from_slice" => {
+                // `v.extend_from_slice(&other)` — clone/copy each element.
+                if args.len() != 1 {
+                    self.err(
+                        "E0201",
+                        span,
+                        "`extend_from_slice` takes exactly 1 argument",
+                        None,
+                    );
+                    return Ty::Unit;
+                }
+                let at = self.check_expr(&args[0]);
+                let inner = Box::new(vec_of(elem.clone()));
+                let ok = matches!(&at, Ty::Reference { inner: i, .. } if **i == *inner);
+                if !ok && !ty_has_error(&at) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!(
+                            "`extend_from_slice` expects &Vec<{}>, found {}",
+                            elem.name(),
+                            at.name()
+                        ),
+                        Some("pass `&other`".into()),
+                    );
+                }
+                Ty::Unit
+            }
+            "to_bytes_le" => {
+                // Phase 4.3: numeric vectors -> owned little-endian `Bytes`.
+                if !matches!(elem, Ty::Int32 | Ty::Int64 | Ty::Float64) {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!("`to_bytes_le` needs a numeric element type, found Vec<{}>", elem.name()),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                if !args.is_empty() {
+                    self.err("E0201", span, "`to_bytes_le` takes no arguments", None);
+                }
+                Ty::Generic { base: "Bytes".to_string(), args: vec![] }
+            }
+            "from_bytes_le" => {
+                // Phase 4.3: `Bytes` -> `Result<Vec<T>, String>` (length must be
+                // a multiple of the element width).
+                if !matches!(elem, Ty::Int32 | Ty::Int64 | Ty::Float64) {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!("`from_bytes_le` needs a numeric element type, found Vec<{}>", elem.name()),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                if args.len() != 1 {
+                    self.err("E0201", span, "`from_bytes_le` takes exactly 1 argument", None);
+                } else {
+                    let at = self.check_expr(&args[0]);
+                    let bytes_ty = Ty::Generic { base: "Bytes".to_string(), args: vec![] };
+                    let ok = matches!(&at, Ty::Reference { inner, .. } if **inner == bytes_ty)
+                        || at == bytes_ty;
+                    if !ok && !ty_has_error(&at) {
+                        self.err(
+                            "E0201",
+                            args[0].span,
+                            format!("`from_bytes_le` expects &Bytes, found {}", at.name()),
+                            Some("pass `&b`".into()),
+                        );
+                    }
+                }
+                let t = Ty::Generic {
+                    base: "Result".to_string(),
+                    args: vec![vec_of(elem.clone()), Ty::Str],
+                };
+                self.record_ty(&t);
+                t
+            }
+            "truncate" => {
+                if args.len() != 1 {
+                    self.err("E0201", span, "`truncate` takes exactly 1 argument", None);
+                    return Ty::Unit;
+                }
+                self.check_int_arg(&args[0], "truncate");
+                Ty::Unit
+            }
+            "clear" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, "`clear` takes no arguments", None);
+                }
+                Ty::Unit
+            }
+            "insert" => {
+                if args.len() != 2 {
+                    self.err("E0201", span, "`insert` takes exactly 2 arguments", None);
+                    return Ty::Unit;
+                }
+                self.check_int_arg(&args[0], "insert");
+                self.check_elem_arg(&args[1], elem, "insert");
+                Ty::Unit
+            }
+            "remove" | "swap_remove" => {
+                if args.len() != 1 {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!("`{}` takes exactly 1 argument", method),
+                        None,
+                    );
+                    return elem.clone();
+                }
+                self.check_int_arg(&args[0], method);
+                elem.clone()
+            }
+            "indices" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, "`indices` takes no arguments", None);
+                }
+                self.record_vec_inst(&Ty::Int64);
+                vec_of(Ty::Int64)
+            }
+            "chunks" | "windows" => {
+                if args.len() != 1 {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!("`{}` takes exactly 1 argument", method),
+                        None,
+                    );
+                    return vec_of(vec_of(elem.clone()));
+                }
+                self.check_int_arg(&args[0], method);
+                let t = vec_of(vec_of(elem.clone()));
+                self.record_ty(&t);
+                t
+            }
+            "binary_search" => {
+                if args.len() != 1 {
+                    self.err(
+                        "E0201",
+                        span,
+                        "`binary_search` takes exactly 1 argument",
+                        None,
+                    );
+                    return opt_of(Ty::Int64);
+                }
+                self.check_elem_arg(&args[0], elem, "binary_search");
+                match elem {
+                    Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool | Ty::Str => {}
+                    other => {
+                        if !ty_has_error(other) {
+                            self.err(
+                                "E0201",
+                                span,
+                                format!(
+                                    "`binary_search` needs Int32/Int64/Float64/Bool/String elements, found Vec<{}>",
+                                    other.name()
+                                ),
+                                None,
+                            );
+                        }
+                    }
+                }
+                let t = opt_of(Ty::Int64);
+                self.record_ty(&t);
+                t
+            }
+            "retain" => {
+                // Same compaction kernel as `filter_inplace`; the predicate
+                // is a named Bool function (closures are deferred).
+                if args.len() != 1 {
+                    self.err("E0201", span, "`retain` takes exactly 1 argument", None);
+                    return Ty::Unit;
+                }
+                let Some((ps, r)) =
+                    self.fun_value_sig(&args[0], "retain", 1, std::slice::from_ref(elem))
+                else {
+                    return Ty::Error;
+                };
+                if ps.iter().any(ty_has_error) || ty_has_error(&r) {
+                    return Ty::Error;
+                }
+                if ps.len() != 1 || ps[0] != *elem || r != Ty::Bool {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!(
+                            "`retain` needs a 1-argument Bool function over {}, found ({}) -> {}",
+                            elem.name(),
+                            ps.iter().map(|t| t.name()).collect::<Vec<_>>().join(", "),
+                            r.name()
+                        ),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                self.record_fun_kernel("filter_inplace", vec![elem.clone()]);
+                Ty::Unit
+            }
             _ => {
                 self.err(
                     "E0401",
                     method_span,
-                    format!("unknown method `{}` (available on Vec: len, capacity, reserve, resize, fill, copy_from, push, pop, get, clone, cast, add_scalar, add, mul, dot, shuffle, sample, sort, order, slice, reverse_inplace, filter_inplace, map_inplace)", method),
+                    format!("unknown method `{}` (available on Vec: len, capacity, reserve, resize, fill, copy_from, push, pop, get, get2, set2, swap, map2_inplace, clone, cast, add_scalar, add, mul, dot, shuffle, sample, sort, order, slice, reverse_inplace, filter_inplace, map_inplace, extend_from_slice, truncate, clear, insert, remove, swap_remove, indices, chunks, windows, binary_search, retain)", method),
                     Some("map/filter/mask take closures or slices (deferred)".into()),
                 );
                 Ty::Error
@@ -6802,6 +8071,70 @@ impl Cx {
 
     /// `StringIndex` methods: length, membership, lookup, insertion, key
     /// snapshot, and deep clone. Keys are `String` and positions are `Int64`.
+    fn check_map_method(&mut self, k: &Ty, v: &Ty, method: &str, method_span: Span, args: &[Expr]) -> Ty {
+        let _map_ty = Ty::Generic { base: "Map".to_string(), args: vec![k.clone(), v.clone()] };
+        let opt_v = || Ty::Generic { base: "Option".to_string(), args: vec![v.clone()] };
+        let vec_k = || Ty::Generic { base: "Vec".to_string(), args: vec![k.clone()] };
+        let vec_v = || Ty::Generic { base: "Vec".to_string(), args: vec![v.clone()] };
+        let check_key = |this: &mut Self, e: &Expr, name: &str| {
+            let saved = this.expected.replace(k.clone());
+            let at = this.check_expr(e);
+            this.expected = saved;
+            if at != *k && !ty_has_error(&at) {
+                this.err("E0201", e.span, format!("`{}` expects key {}, found {}", name, k.name(), at.name()), None);
+            }
+        };
+        let check_val = |this: &mut Self, e: &Expr, name: &str| {
+            let saved = this.expected.replace(v.clone());
+            let at = this.check_expr(e);
+            this.expected = saved;
+            if at != *v && !ty_has_error(&at) {
+                this.err("E0201", e.span, format!("`{}` expects value {}, found {}", name, v.name(), at.name()), None);
+            }
+        };
+        match method {
+            "len" => { if !args.is_empty() { self.err("E0201", method_span, "`len` takes no arguments", None); } Ty::Int64 }
+            "contains" => {
+                if args.len() != 1 { self.err("E0201", method_span, "`contains` takes exactly 1 argument", None); return Ty::Bool; }
+                check_key(self, &args[0], "contains"); Ty::Bool
+            }
+            "get" => {
+                if args.len() != 1 { self.err("E0201", method_span, "`get` takes exactly 1 argument", None); let t=opt_v(); self.record_ty(&t); return t; }
+                check_key(self, &args[0], "get"); let t=opt_v(); self.record_ty(&t); t
+            }
+            "get_or_insert" => {
+                if args.len() != 2 { self.err("E0201", method_span, "`get_or_insert` takes exactly 2 arguments", None); return v.clone(); }
+                check_key(self, &args[0], "get_or_insert"); check_val(self, &args[1], "get_or_insert"); v.clone()
+            }
+            "insert" => {
+                if args.len() != 2 { self.err("E0201", method_span, "`insert` takes exactly 2 arguments", None); let t=opt_v(); self.record_ty(&t); return t; }
+                check_key(self, &args[0], "insert"); check_val(self, &args[1], "insert"); let t=opt_v(); self.record_ty(&t); t
+            }
+            "remove" | "take" => {
+                if args.len() != 1 { self.err("E0201", method_span, format!("`{}` takes exactly 1 argument", method), None); let t=opt_v(); self.record_ty(&t); return t; }
+                check_key(self, &args[0], method); let t=opt_v(); self.record_ty(&t); t
+            }
+            "keys" => { if !args.is_empty() { self.err("E0201", method_span, "`keys` takes no arguments", None); } let t=vec_k(); self.record_ty(&t); t }
+            "values" => { if !args.is_empty() { self.err("E0201", method_span, "`values` takes no arguments", None); } let t=vec_v(); self.record_ty(&t); t }
+            "clear" => { if !args.is_empty() { self.err("E0201", method_span, "`clear` takes no arguments", None); } Ty::Unit }
+            "update" => {
+                if args.len() != 2 { self.err("E0201", method_span, "`update` takes exactly 2 arguments (key, f)", None); return Ty::Bool; }
+                check_key(self, &args[0], "update");
+                let Some((ps, r)) = self.fun_value_sig(&args[1], "update", 1, std::slice::from_ref(v)) else {
+                    return Ty::Bool;
+                };
+                if ps.len() != 1 || ps[0] != *v || r != *v {
+                    self.err("E0201", args[1].span, format!("`update` needs a 1-argument {} -> {} function", v.name(), v.name()), None);
+                }
+                Ty::Bool
+            }
+            _ => {
+                self.err("E0401", method_span, format!("unknown method `{}` (available on Map: len, contains, get, get_or_insert, insert, remove, take, keys, values, clear, update)", method), None);
+                Ty::Error
+            }
+        }
+    }
+
     fn check_string_index_method(&mut self, method: &str, method_span: Span, args: &[Expr]) -> Ty {
         let idx_ty = || Ty::Generic {
             base: "StringIndex".to_string(),
@@ -7023,6 +8356,49 @@ impl Cx {
                 }
                 Ty::Str
             }
+            "bytes" => {
+                // Phase 4: copy the bytes into an owned `Bytes`.
+                if !args.is_empty() {
+                    self.err("E0201", span, "`bytes` takes no arguments", None);
+                }
+                Ty::Generic { base: "Bytes".to_string(), args: vec![] }
+            }
+            "chars" => {
+                // Phase 4 / item 10: Unicode scalar values as `Int64`s.
+                if !args.is_empty() {
+                    self.err("E0201", span, "`chars` takes no arguments", None);
+                }
+                let t = Ty::Generic {
+                    base: "Vec".to_string(),
+                    args: vec![Ty::Int64],
+                };
+                self.record_ty(&t);
+                t
+            }
+            "char_len" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, "`char_len` takes no arguments", None);
+                }
+                Ty::Int64
+            }
+            "char_slice" => {
+                if args.len() != 2 {
+                    self.err("E0201", span, "`char_slice` takes exactly 2 arguments", None);
+                    return Ty::Str;
+                }
+                for a in args {
+                    let at = self.check_expr(a);
+                    if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+                        self.err(
+                            "E0201",
+                            a.span,
+                            format!("`char_slice` expects Int bounds, found {}", at.name()),
+                            None,
+                        );
+                    }
+                }
+                Ty::Str
+            }
             "parse_int" | "parse_float" => {
                 if !args.is_empty() {
                     self.err(
@@ -7047,7 +8423,7 @@ impl Cx {
                     "E0401",
                     method_span,
                     format!(
-                        "unknown method `{}` (available on String: split, trim, clone, len, nchars, to_upper, to_lower, byte_at, slice, parse_int, parse_float)",
+                        "unknown method `{}` (available on String: split, trim, clone, len, nchars, bytes, chars, char_len, char_slice, to_upper, to_lower, byte_at, slice, parse_int, parse_float)",
                         method
                     ),
                     None,
@@ -7403,6 +8779,36 @@ impl Cx {
             };
             self.record_ty(&ot);
             return ot;
+        }
+        if name == "sys_time_unix" {
+            if !args.is_empty() { self.err("E0201", span, "`sys_time_unix` takes no arguments", None); return Ty::Error; }
+            return Ty::Int64;
+        }
+        if name == "sys_monotonic_ns" {
+            if !args.is_empty() { self.err("E0201", span, "`sys_monotonic_ns` takes no arguments", None); return Ty::Error; }
+            return Ty::Int64;
+        }
+        if name == "sys_sleep_ms" {
+            if self.mode == Mode::Exp {
+                self.err("E0401", span, "`sys_sleep_ms` needs imp mode (`mode exp` is hermetic)", Some("drop `mode exp;` or avoid sleeping".into()));
+                return Ty::Error;
+            }
+            if args.len() != 1 { self.err("E0201", span, "`sys_sleep_ms` takes exactly 1 argument", None); return Ty::Error; }
+            let at = self.check_expr(&args[0]);
+            if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+                self.err("E0201", args[0].span, format!("`sys_sleep_ms` expects an integer ms value, found {}", at.name()), None);
+            }
+            return Ty::Int64;
+        }
+        if name == "sys_os_name" || name == "sys_os_arch" || name == "sys_cpu_count" || name == "sys_home_dir" || name == "sys_temp_dir" {
+            if hermetic() {
+                self.err("E0401", span, format!("`{}` is denied in hermetic runs (host metadata is an input)", name), Some("drop `--hermetic` or thread the value as a parameter".into()));
+                return Ty::Error;
+            }
+            if !args.is_empty() { self.err("E0201", span, format!("`{}` takes no arguments", name), None); return Ty::Error; }
+            if name == "sys_cpu_count" { return Ty::Int64; }
+            self.record_ty(&Ty::Str);
+            return Ty::Str;
         }
         if name == "sys_cwd" {
             if hermetic() {
@@ -8095,6 +9501,20 @@ impl Cx {
         if overloads.len() > 1 {
             return self.check_overload_call(id, span, name, args, &overloads);
         }
+        // Phase 8.2 `foreign "C"` call: type-check against the declaration.
+        if let Some(fd) = self.foreign_decls.iter().find(|f| f.name == name).cloned() {
+            if args.len() != fd.params.len() {
+                self.err("E0201", span, format!("`{}` takes {} argument(s), found {}", name, fd.params.len(), args.len()), None);
+            }
+            for (a, p) in args.iter().zip(fd.params.iter()) {
+                let at = self.check_expr(a);
+                if at != p.ty && !ty_has_error(&at) && !ty_has_error(&p.ty) {
+                    self.err("E0201", a.span, format!("argument expects {}, found {}", p.ty.name(), at.name()), None);
+                }
+            }
+            self.insert(id, fd.ret.clone());
+            return fd.ret.clone();
+        }
         let fid_opt = self.resolve_fun(name, args.len());
         let (fid, pt, rt) = match fid_opt.and_then(|fid| self.sigs.get(&fid).map(|s| (fid, s))) {
             Some((fid, s)) => (fid, s.0.clone(), s.1.clone()),
@@ -8501,6 +9921,12 @@ impl Cx {
             BinOp::Add if *lt == Ty::Str && *rt == Ty::Str => {
                 self.set_dim(id, Dim::dimensionless());
                 Ty::Str
+            }
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div
+                if lt == rt && is_simd(lt) =>
+            {
+                self.set_dim(id, Dim::dimensionless());
+                lt.clone()
             }
             BinOp::Add | BinOp::Sub | BinOp::Rem => {
                 if lt == rt && matches!(lt, Ty::Int32 | Ty::Int64 | Ty::Float64) {

@@ -26,9 +26,15 @@ pub struct Parser {
     /// destructuring): drained into the enclosing statement list right
     /// after the returned statement, so bindings join the same scope.
     pending: Vec<Stmt>,
+    pending_items: Vec<Item>,
     /// Struct literals forbidden here (condition/scrutinee positions where
     /// `{` opens a block — Rust's rule; parens re-allow, see LParen arm).
     no_struct: u32,
+    /// Non-fatal parse-time warnings (numeric suffix deprecation, W1006).
+    /// Carried on the parsed `Program` and surfaced by the pipeline.
+    warns: Vec<Diagnostic>,
+    /// Entry mode (imp/exp/auto), used to promote W1007 to E0011.
+    mode: crate::ast::Mode,
 }
 
 impl Parser {
@@ -41,7 +47,10 @@ impl Parser {
             depth: 0,
             tmp: 0,
             pending: vec![],
+            pending_items: vec![],
             no_struct: 0,
+            warns: vec![],
+            mode: crate::ast::Mode::Auto,
         }
     }
 
@@ -83,6 +92,7 @@ impl Parser {
             if self.expect_semi("mode header").is_none() {
                 return (None, self.errs);
             }
+            self.mode = mode;
             let _ = mspan;
             self.skip_nls();
         }
@@ -135,6 +145,8 @@ impl Parser {
         let mut funs = vec![];
         let mut structs = vec![];
         let mut enums = vec![];
+        let mut globals = vec![];
+        let mut foreign_decls = vec![];
         let mut foreign_items = vec![];
         let mut imports = vec![];
         let mut top = vec![];
@@ -156,6 +168,13 @@ impl Parser {
                 Some(Item::Fun(f)) => funs.push(f),
                 Some(Item::Struct(d)) => structs.push(d),
                 Some(Item::Enum(d)) => enums.push(d),
+                Some(Item::Global(g)) => globals.push(g),
+                Some(Item::ForeignDecl(fd)) => {
+                    foreign_decls.push(fd);
+                    while let Some(extra) = self.pending_items.pop() {
+                        if let Item::ForeignDecl(fd) = extra { foreign_decls.push(fd); }
+                    }
+                }
                 Some(Item::Foreign(fi)) => foreign_items.push(fi),
                 Some(Item::Import(i)) => imports.push(i),
                 None => {
@@ -280,11 +299,14 @@ impl Parser {
                 funs,
                 structs,
                 enums,
+                globals,
+                foreign_decls,
                 foreign_items,
                 top,
                 mode,
                 prelude,
                 span: Span::new(prog_start, end),
+                warnings: std::mem::take(&mut self.warns),
             }),
             vec![],
         )
@@ -389,6 +411,10 @@ impl Parser {
                 let start = self.prev_span().start;
                 self.bump();
                 self.skip_nls();
+                let safety = self.parse_safety_clause();
+                if safety.is_none() {
+                    self.warn_unsafe(Span::new(start, start + 4));
+                }
                 if let Tok::ForeignBody(body) = self.cur().clone() {
                     let end = self.cur_span().end;
                     self.bump();
@@ -403,6 +429,7 @@ impl Parser {
                         span: Span::new(start, end),
                         module: String::new(),
                         cfg: vec![],
+                        safety,
                     }))
                 } else {
                     self.err(
@@ -433,7 +460,7 @@ impl Parser {
             Tok::Extern => {
                 self.err(
                     "E0800",
-                    "`extern` declarations are not yet supported in Cremona 0.1.0",
+                    "`extern` declarations are not yet supported in Cremona 0.1.0 (use `foreign \"C\" { ... }`)",
                 );
                 None
             }
@@ -461,6 +488,10 @@ impl Parser {
                 None
             }
             Tok::Ident(w) if w == "import" => self.parse_import(is_pub).map(Item::Import),
+            Tok::Ident(w) if w == "global" && self.looks_like_global() => {
+                self.parse_global(is_pub).map(Item::Global)
+            }
+            Tok::Ident(w) if w == "foreign" => self.parse_foreign(is_pub),
             Tok::Ident(w) if w == "module" => {
                 self.err(
                     "E0005",
@@ -480,10 +511,11 @@ impl Parser {
                 Some(Item::Struct(d)) => d.cfg = cfgs.clone(),
                 Some(Item::Enum(d)) => d.cfg = cfgs.clone(),
                 Some(Item::Foreign(fi)) => fi.cfg = cfgs.clone(),
+                Some(Item::Global(g)) => g.cfg = cfgs.clone(),
                 _ => {
                     self.err(
                         "E0005",
-                        "`cfg` gates `fun`/`struct`/`enum`/foreign items only",
+                        "`cfg` gates `fun`/`struct`/`enum`/`global`/foreign items only",
                     );
                 }
             }
@@ -613,6 +645,133 @@ impl Parser {
             items,
             from: String::new(),
             span: Span::new(start, end),
+        })
+    }
+
+    /// Contextual `global`: `global val|var NAME :`. Keeps `global` usable as
+    /// an ordinary identifier elsewhere.
+    fn looks_like_global(&self) -> bool {
+        let kind = |k: usize| self.toks.get(k).map(|t| &t.kind);
+        let mut j = self.pos + 1;
+        while matches!(kind(j), Some(Tok::Nl)) {
+            j += 1;
+        }
+        if !matches!(kind(j), Some(Tok::Val | Tok::Var)) {
+            return false;
+        }
+        j += 1;
+        while matches!(kind(j), Some(Tok::Nl)) {
+            j += 1;
+        }
+        if !matches!(kind(j), Some(Tok::Ident(_))) {
+            return false;
+        }
+        j += 1;
+        while matches!(kind(j), Some(Tok::Nl)) {
+            j += 1;
+        }
+        matches!(kind(j), Some(Tok::Colon))
+    }
+
+    /// `foreign "C" { fun name(params) -> T; ... }`. No body; emit `extern`.
+    fn parse_foreign(&mut self, _is_pub: bool) -> Option<Item> {
+        let start = self.cur_span().start;
+        self.bump(); // foreign
+        self.skip_nls();
+        let abi = match self.cur().clone() {
+            Tok::StrLit(s) => { self.bump(); s }
+            _ => { self.err("E0005", "expected an ABI string (e.g. \"C\") after `foreign`"); return None; }
+        };
+        self.skip_nls();
+        if !matches!(self.cur(), Tok::LBrace) { self.err("E0005", "expected `{` after `foreign \"C\"`"); return None; }
+        self.bump();
+        let mut decls = Vec::new();
+        loop {
+            self.skip_nls();
+            if matches!(self.cur(), Tok::RBrace) { self.bump(); break; }
+            if matches!(self.cur(), Tok::Eof) { self.err("E0005", "unterminated `foreign` block"); return None; }
+            if !matches!(self.cur(), Tok::Fun) { self.err("E0005", "expected `fun` in `foreign` block"); self.recover(); continue; }
+            self.bump();
+            let (name, name_span) = match self.expect_ident("foreign function name") { Some(x)=>x, None=>return None };
+            self.expect(Tok::LParen, "expected `(` after foreign function name")?;
+            let mut params = vec![];
+            loop {
+                self.skip_nls();
+                if matches!(self.cur(), Tok::RParen) { self.bump(); break; }
+                let (pn, ps) = match self.expect_ident("parameter name") { Some(x)=>x, None=>return None };
+                self.expect(Tok::Colon, "expected `:` after parameter name")?;
+                let ty = self.parse_type()?;
+                params.push(Param { name: pn, span: ps, ty, unit: None });
+                self.skip_nls();
+                match self.cur() { Tok::Comma => { self.bump(); } Tok::RParen => {} _ => { self.err("E0005", "expected `,` or `)`"); return None; } }
+            }
+            let mut ret = Ty::Unit;
+            let mut ret_span = Span::empty(self.cur_span().start);
+            if matches!(self.cur(), Tok::Colon) { self.bump(); ret_span = self.cur_span(); ret = self.parse_type()?; }
+            else if matches!(self.cur(), Tok::Arrow) { self.bump(); ret_span = self.cur_span(); ret = self.parse_type()?; }
+            self.skip_nls();
+            let symbol = if matches!(self.cur(), Tok::Ident(k) if k == "symbol") {
+                self.bump(); self.skip_nls();
+                match self.cur().clone() { Tok::StrLit(x) => { self.bump(); Some(x) } _ => None }
+            } else { None };
+            self.skip_nls();
+            let safety = if matches!(self.cur(), Tok::Ident(k) if k == "safety") {
+                self.bump(); self.skip_nls();
+                match self.cur().clone() { Tok::StrLit(x) => { self.bump(); Some(x) } _ => None }
+            } else { None };
+            self.skip_nls();
+            self.expect_semi("foreign function")?;
+            decls.push(ForeignDecl {
+                id: self.fresh(), abi: abi.clone(), name, name_span, params, ret, ret_span,
+                symbol, safety,
+                span: Span::new(start, self.prev_span().end),
+                module: String::new(), cfg: vec![],
+            });
+        }
+        // Emit extras via `pending_items`.
+        let mut it = decls.into_iter();
+        let first = it.next()?;
+        self.pending_items.extend(it.map(Item::ForeignDecl));
+        Some(Item::ForeignDecl(first))
+    }
+
+    /// `global val NAME: T = init;` / `global var NAME: T = init;`.
+    fn parse_global(&mut self, is_pub: bool) -> Option<GlobalDecl> {
+        let start = self.cur_span().start;
+        self.bump(); // global
+        let mutable = match self.cur() {
+            Tok::Val => false,
+            Tok::Var => true,
+            _ => {
+                self.err("E0005", "expected `val` or `var` after `global`");
+                return None;
+            }
+        };
+        self.bump();
+        let (name, name_span) = self.expect_ident("global name")?;
+        self.expect(Tok::Colon, "expected `:` after global name")?;
+        let ty = self.parse_type()?;
+        let mut unit = None;
+        if matches!(self.cur(), Tok::At) {
+            self.bump();
+            unit = Some(self.parse_unit_expr()?);
+        }
+        self.expect(Tok::Eq, "expected `=` before global initializer")?;
+        let init = self.parse_expr()?;
+        self.expect_semi("global declaration")?;
+        let end = self.prev_span().end;
+        Some(GlobalDecl {
+            id: self.fresh(),
+            name,
+            name_span,
+            ty,
+            unit,
+            init,
+            mutable,
+            span: Span::new(start, end),
+            module: String::new(),
+            is_pub,
+            cfg: vec![],
         })
     }
 
@@ -1243,15 +1402,29 @@ impl Parser {
             }
             Tok::IntLit(v) => {
                 self.bump();
-                // Suffixes are value-neutral in patterns: accept and ignore.
-                if matches!(self.cur(), Tok::IntSuffix(_)) {
+                // Suffixes are value-neutral in patterns: accept, warn, ignore.
+                if let Tok::IntSuffix(k) = self.cur().clone() {
+                    let sspan = self.cur_span();
+                    let kind = match k {
+                        crate::token::NumSuffix::I32 => "i32",
+                        crate::token::NumSuffix::I64 => "i64",
+                        crate::token::NumSuffix::F64 => "f64",
+                    };
+                    self.warn_suffix(sspan, kind);
                     self.bump();
                 }
                 Some(Pat::LitInt(v))
             }
             Tok::FloatLit(v) => {
                 self.bump();
-                if matches!(self.cur(), Tok::IntSuffix(_)) {
+                if let Tok::IntSuffix(k) = self.cur().clone() {
+                    let sspan = self.cur_span();
+                    let kind = match k {
+                        crate::token::NumSuffix::I32 => "i32",
+                        crate::token::NumSuffix::I64 => "i64",
+                        crate::token::NumSuffix::F64 => "f64",
+                    };
+                    self.warn_suffix(sspan, kind);
                     self.bump();
                 }
                 Some(Pat::LitFloat(v))
@@ -2773,6 +2946,7 @@ impl Parser {
                     expr: Box::new(expr),
                     target,
                     target_span,
+                    from_suffix: false,
                 },
             };
         }
@@ -3187,6 +3361,7 @@ impl Parser {
                                 expr: Box::new(idx),
                                 target: Ty::Int64,
                                 target_span: kspan,
+                                from_suffix: false,
                             },
                         };
                         let len_span = Span::new(e.span.start, end);
@@ -3221,6 +3396,10 @@ impl Parser {
 
     fn parse_unsafe_expr(&mut self, start: usize) -> Option<Expr> {
         self.skip_nls();
+        let safety = self.parse_safety_clause();
+        if safety.is_none() {
+            self.warn_unsafe(Span::new(start, start + 6));
+        }
         match self.cur().clone() {
             Tok::LBrace => {
                 let block = self.parse_block()?;
@@ -3228,12 +3407,15 @@ impl Parser {
                 Some(Expr {
                     id: self.fresh(),
                     span: Span::new(start, end),
-                    kind: ExprKind::UnsafeBlock(block),
+                    kind: ExprKind::UnsafeBlock {
+                        body: block,
+                        safety,
+                    },
                 })
             }
             Tok::Ident(w) if w == "asm" => {
                 self.bump();
-                self.parse_inline_asm(start)
+                self.parse_inline_asm(start, safety)
             }
             Tok::Ident(w) if w == "rust" || w == "kotlin" => {
                 let lang = if w == "rust" {
@@ -3242,7 +3424,7 @@ impl Parser {
                     ForeignLang::Kotlin
                 };
                 self.bump();
-                self.parse_inline_foreign(start, lang)
+                self.parse_inline_foreign(start, lang, safety)
             }
             _ => {
                 self.err(
@@ -3254,7 +3436,49 @@ impl Parser {
         }
     }
 
-    fn parse_inline_asm(&mut self, start: usize) -> Option<Expr> {
+    /// Optional `safety "why this is sound"` clause after `unsafe`.
+    fn parse_safety_clause(&mut self) -> Option<String> {
+        self.skip_nls();
+        if matches!(self.cur(), Tok::Ident(w) if w == "safety") {
+            let save = self.pos;
+            self.bump();
+            self.skip_nls();
+            if let Tok::StrLit(s) = self.cur().clone() {
+                self.bump();
+                Some(s)
+            } else {
+                self.pos = save;
+                None
+            }
+        } else {
+            None
+        }
+    }
+
+    /// W1007: bare `unsafe` with no `safety` clause. `mode exp` promotes it to E0011.
+    fn warn_unsafe(&mut self, sp: Span) {
+        if self.mode == Mode::Exp {
+            self.errs.push(
+                Diagnostic::error(
+                    "E0011",
+                    sp,
+                    "`unsafe` requires a `safety \"...\"` clause in `mode exp`",
+                )
+                .with_help("state why the operation is sound: `unsafe safety \"...\" { ... }`"),
+            );
+        } else {
+            self.warns.push(
+                Diagnostic::warning(
+                    "W1007",
+                    sp,
+                    "`unsafe` is missing a `safety \"...\"` clause",
+                )
+                .with_help("state why the operation is sound: `unsafe safety \"...\" { ... }`"),
+            );
+        }
+    }
+
+    fn parse_inline_asm(&mut self, start: usize, safety: Option<String>) -> Option<Expr> {
         self.skip_nls();
         if !matches!(self.cur(), Tok::LParen) {
             self.err("E0005", "expected `(` after `unsafe asm`");
@@ -3448,11 +3672,17 @@ impl Parser {
                 operands,
                 clobbers,
                 options,
+                safety,
             })),
         })
     }
 
-    fn parse_inline_foreign(&mut self, start: usize, lang: ForeignLang) -> Option<Expr> {
+    fn parse_inline_foreign(
+        &mut self,
+        start: usize,
+        lang: ForeignLang,
+        safety: Option<String>,
+    ) -> Option<Expr> {
         self.skip_nls();
         let mut args = vec![];
         if matches!(self.cur(), Tok::LParen) {
@@ -3517,11 +3747,11 @@ impl Parser {
             (Ty::Unit, self.cur_span())
         };
         self.skip_nls();
-        let body = match self.cur().clone() {
+        match self.cur().clone() {
             Tok::ForeignBody(b) => {
                 let end = self.cur_span().end;
                 self.bump();
-                return Some(Expr {
+                Some(Expr {
                     id: self.fresh(),
                     span: Span::new(start, end),
                     kind: ExprKind::InlineForeign(Box::new(InlineForeign {
@@ -3530,18 +3760,14 @@ impl Parser {
                         ret,
                         ret_span,
                         body: b,
+                        safety,
                     })),
-                });
+                })
             }
             _ => {
                 self.err("E0005", "expected `{ ... }` foreign code block");
-                return None;
+                None
             }
-        };
-        #[allow(unreachable_code)]
-        {
-            let _ = body;
-            None
         }
     }
 
@@ -3588,10 +3814,14 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                     kind: ExprKind::Int(v),
                 };
                 if let Tok::IntSuffix(k) = self.cur().clone() {
+                    let sspan = self.cur_span();
                     self.bump();
                     let end = self.prev_span().end;
                     let target = match k {
-                        crate::token::NumSuffix::I64 => Ty::Int64,
+                        crate::token::NumSuffix::I64 => {
+                            self.warn_suffix(sspan, "i64");
+                            Ty::Int64
+                        }
                         crate::token::NumSuffix::I32 => {
                             if v > i32::MAX as i64 || v < i32::MIN as i64 {
                                 self.err_at(
@@ -3601,6 +3831,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                                 );
                                 return None;
                             }
+                            self.warn_suffix(sspan, "i32");
                             Ty::Int32
                         }
                         crate::token::NumSuffix::F64 => {
@@ -3619,6 +3850,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                             expr: Box::new(expr),
                             target,
                             target_span: Span::new(sp.start, end),
+                            from_suffix: true,
                         },
                     };
                 }
@@ -3636,6 +3868,8 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                         );
                         return None;
                     }
+                    let sspan = self.cur_span();
+                    self.warn_suffix(sspan, "f64");
                     self.bump();
                 }
                 Some(Expr {
@@ -3758,7 +3992,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                 // `Vec<T>::with_capacity(n)`, `ArrayD<T>::...`, and
                 // `Array<T, N>::...` associated constructors. Other associated
                 // calls remain parse errors until a real namespace exists.
-                if matches!(name.as_str(), "Vec" | "ArrayD" | "Array")
+                if matches!(name.as_str(), "Vec" | "ArrayD" | "Array" | "Arena" | "Map")
                     && matches!(self.cur(), Tok::Lt)
                 {
                     self.bump();
@@ -3799,6 +4033,25 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                 // `StringIndex::new()`: built-in zero-arity constructor.
                 if name == "StringIndex" && matches!(self.cur(), Tok::ColonColon) {
                     return self.parse_assoc_tail("StringIndex".to_string(), sp, vec![], sp.start);
+                }
+                // `Map::new()`: alias for `Map<String,Int64>` = `StringIndex`.
+                if name == "Map" && matches!(self.cur(), Tok::ColonColon) {
+                    return self.parse_assoc_tail("Map".to_string(), sp, vec![], sp.start);
+                }
+                // `Bytes::from_string(...)`.
+                if name == "Bytes" && matches!(self.cur(), Tok::ColonColon) {
+                    return self.parse_assoc_tail("Bytes".to_string(), sp, vec![], sp.start);
+                }
+                // `String::from_bytes(...)`.
+                if name == "String" && matches!(self.cur(), Tok::ColonColon) {
+                    return self.parse_assoc_tail("String".to_string(), sp, vec![], sp.start);
+                }
+                // Phase 7 SIMD `F64x4::splat` / `I32x8::splat`.
+                if name == "Pair" && matches!(self.cur(), Tok::ColonColon) {
+                    return self.parse_assoc_tail(name.clone(), sp, vec![], sp.start);
+                }
+                if (name == "F64x4" || name == "I32x8") && matches!(self.cur(), Tok::ColonColon) {
+                    return self.parse_assoc_tail(name.clone(), sp, vec![], sp.start);
                 }
                 // `Type::Variant(args)` — enum variant construction.
                 if matches!(self.cur(), Tok::ColonColon) {
@@ -4067,6 +4320,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                 }
             }
             Tok::Ident(w) if w == "import" || w == "module" => true,
+            Tok::Ident(w) if w == "global" => self.looks_like_global(),
             _ => false,
         }
     }
@@ -4381,6 +4635,27 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
             }
         }
         self.errs.push(Diagnostic::error(code, sp, m));
+    }
+
+    /// Deprecation warning for a numeric literal suffix (W1006). The span is
+    /// the suffix token only, so `cremona fix` can rewrite it safely.
+    fn warn_suffix(&mut self, sp: Span, kind: &str) {
+        let (msg, help) = if kind == "f64" {
+            (
+                "the `f64` suffix is redundant; floats are always `Float64`".to_string(),
+                "drop the suffix (write `2.5`)".to_string(),
+            )
+        } else {
+            (
+                format!("numeric suffix `{}` is deprecated", kind),
+                format!(
+                    "write `1 as {}` or a typed binding; numeric suffixes are removed in the next minor release",
+                    if kind == "i32" { "Int32" } else { "Int64" }
+                ),
+            )
+        };
+        self.warns
+            .push(Diagnostic::warning("W1006", sp, msg).with_help(help));
     }
 
     /// Error recovery: skip to next likely item boundary.

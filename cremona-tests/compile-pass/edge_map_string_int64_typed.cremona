@@ -1,0 +1,5 @@
+fun main() {
+    var m = Map<String,Int64>::new();
+    val _ins1 = m.insert("k", 42);
+    match (m.get("k")) { Some(v) -> println(v), None -> println(-1), }
+}

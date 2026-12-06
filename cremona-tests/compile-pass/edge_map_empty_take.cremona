@@ -1,0 +1,6 @@
+fun main() {
+    var m: Map<String,Int64> = Map<String,Int64>::new();
+    match (m.take("nope")) { Some(v) -> println(v), None -> println(-1), }
+    match (m.remove("nope")) { Some(v) -> println(v), None -> println(-1), }
+    println(m.len());
+}

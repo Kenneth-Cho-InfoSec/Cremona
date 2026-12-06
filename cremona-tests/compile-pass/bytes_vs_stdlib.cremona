@@ -1,0 +1,34 @@
+import std::bytes::bytes_u8;
+import std::bytes::bytes_u16_le;
+import std::bytes::bytes_u32_le;
+
+fun show_i64(o: Option<Int64>): Int64 {
+    match (o) { Some(v) -> v, None -> (0 - 1) as Int64, }
+}
+
+fun main() {
+    val s = "ABCD1234";
+    val b = Bytes::from_string(s);
+
+    // compare u8
+    println(show_i64(bytes_u8(&s, 0)));
+    println(show_i64(b.u8(0)));
+    println(show_i64(bytes_u8(&s, 3)));
+    println(show_i64(b.u8(3)));
+
+    // compare u16_le
+    println(show_i64(bytes_u16_le(&s, 0)));
+    println(show_i64(b.u16_le(0)));
+
+    // compare u32_le
+    println(show_i64(bytes_u32_le(&s, 0)));
+    println(show_i64(b.u32_le(0)));
+
+    // out of range agrees
+    val oob_s = bytes_u8(&s, 99);
+    val oob_b = b.u8(99);
+    val s_none = match (oob_s) { Some(_) -> false, None -> true, };
+    val b_none = match (oob_b) { Some(_) -> false, None -> true, };
+    println(s_none);
+    println(b_none);
+}

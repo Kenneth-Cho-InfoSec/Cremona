@@ -1,0 +1,7 @@
+fun main() {
+    val b = Bytes::from_string("ab");
+    val _w = b.write_u8(255, 0);
+    match (b.to_string()) { Ok(_) -> println("ok"), Err(_) -> println("bad"), }
+    val v = b.view(0, 2);
+    match (v.to_string()) { Ok(_) -> println("ok"), Err(_) -> println("bad"), }
+}

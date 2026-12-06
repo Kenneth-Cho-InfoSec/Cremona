@@ -1,0 +1,9 @@
+// std::os: host OS metadata (safe wrappers over sys_* builtins).
+// Denied under `cremona run --hermetic`.
+module std.os;
+
+pub fun os_name(): String { return sys_os_name(); }
+pub fun os_arch(): String { return sys_os_arch(); }
+pub fun cpu_count(): Int64 { return sys_cpu_count(); }
+pub fun home_dir(): String { return sys_home_dir(); }
+pub fun temp_dir(): String { return sys_temp_dir(); }

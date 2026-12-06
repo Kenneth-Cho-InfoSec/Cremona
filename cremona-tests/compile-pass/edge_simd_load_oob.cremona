@@ -1,0 +1,6 @@
+fun main() {
+    val v = vec![1.0, 2.0, 3.0];
+    val s = F64x4::splat(0.0);
+    match (s.load(&v, 0)) { Some(_) -> println("ok"), None -> println("none"), }
+    match (s.load(&v, 1)) { Some(_) -> println("ok"), None -> println("none"), }
+}

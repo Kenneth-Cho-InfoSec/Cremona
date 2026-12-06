@@ -1,0 +1,8 @@
+fun main() {
+    val b = Bytes::from_string("hello");
+    val v = b.view(1, 4);
+    val b2 = v.to_bytes();
+    println(b2.len());
+    match (b2.to_string()) { Ok(s) -> println(s), Err(_) -> println("err"), }
+    println(b.len());
+}

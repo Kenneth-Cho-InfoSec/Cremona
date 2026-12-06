@@ -1,0 +1,21 @@
+// std::mmap: safe-by-copy mapped files. `mmap_open` copies bytes; no raw
+// zero-copy view in the public surface (that stays `unsafe rust` + audited).
+module std.mmap;
+
+pub struct MappedFile { data: String, }
+
+pub fun mmap_open(path: &String) -> Result<MappedFile, String> {
+    match (read_file(path)) {
+        Ok(data) -> Ok(MappedFile { data: data }),
+        Err(e) -> Err(e),
+    }
+}
+
+/// Safe by-copy slice of a mapped file (byte indices, clamped).
+pub fun mmap_slice(f: &MappedFile, lo: Int64, hi: Int64) -> Option<String> {
+    val n = (*f).data.len();
+    if (lo < (0 as Int64) || hi < lo || hi > n) {
+        return None;
+    }
+    return Some((*f).data.slice(lo, hi));
+}
