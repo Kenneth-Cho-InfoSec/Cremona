@@ -549,6 +549,52 @@ println(q.cols[1 as Int64]);</code></pre>
     </div>
   </section>
 
+  <section class="section section-compare" id="safe-vs-unsafe">
+    <div class="container">
+      <div class="section-head split">
+        <div>
+          <p class="eyebrow">Safe by default</p>
+          <h2>Less <code data-ui>unsafe</code>.<br>Less boilerplate.</h2>
+        </div>
+        <p class="section-lede">Cremona 0.7.0 adds safe APIs for common low-level tasks (bounds-checked bytes, handles, SIMD), so the safe path is the short path.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start;">
+        <div class="panel-surface" data-panel-surface>
+          <div class="window-bar">
+            <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="window-file"><code>packet.rs</code></span>
+          </div>
+          <pre class="code-pre"><code class="language-rust">fn read_packet(buf: &amp;[u8]) -&gt; Option&lt;(u16, u8)&gt; {
+    if buf.len() &lt; 3 { return None; }
+    unsafe {
+        // UNSAFE: raw pointer read
+        let len = std::ptr::read_unaligned(
+            buf.as_ptr() as *const u16
+        ).to_le();
+        let tag = *buf.as_ptr().add(2);
+        Some((len, tag))
+    }
+}</code></pre>
+        </div>
+        <div class="panel-surface" data-panel-surface>
+          <div class="window-bar">
+            <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="window-file"><code>packet.cremona</code></span>
+          </div>
+          <pre class="code-pre"><code class="language-cremona">fun read_packet(buf: &amp;Bytes): Option&lt;Int64&gt; {
+    // bounds-checked; None on out-of-range
+    val len = match (buf.u16_le(0)) { Some(v) -&gt; v, None -&gt; return None, };
+    val tag = match (buf.get(2))    { Some(v) -&gt; v, None -&gt; return None, };
+    println(len);
+    println(tag);
+    return Some(len);
+}</code></pre>
+        </div>
+      </div>
+      <p class="section-lede" style="margin-top:14px;">Rust can do this safely too, but usually with more manual byte-conversion boilerplate. Cremona’s <code data-ui>Bytes</code> makes the checked, safe path the default.</p>
+    </div>
+  </section>
+
   <section class="section section-pipeline" id="pipeline">
     <div class="container">
       <div class="section-head split">
