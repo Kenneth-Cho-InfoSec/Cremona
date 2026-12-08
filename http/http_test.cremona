@@ -1,0 +1,19 @@
+import http::parse_http_response;
+import http::header_get;
+import http::http_get;
+
+var raw1: Write<String> = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello";
+let Ok(r1) = parse_http_response(raw1) else { return 1; };
+var ct = match (header_get(&r1, "content-type")) { Some(v) -> v, None -> "", };
+println(to_string(r1.status) + " " + ct + " " + r1.body);
+if (r1.status != 200 || ct != "text/plain" || r1.body != "hello") {
+    return 1;
+}
+
+var raw2: Write<String> = "HTTP/1.1 201 Created\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n7\r\n world!\r\n0\r\n\r\n";
+let Ok(r2) = parse_http_response(raw2) else { return 1; };
+println(to_string(r2.status) + " " + r2.body);
+if (r2.status != 201 || r2.body != "hello world!") {
+    return 1;
+}
+return 0;

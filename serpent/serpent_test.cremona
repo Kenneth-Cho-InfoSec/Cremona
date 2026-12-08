@@ -1,0 +1,7 @@
+import serpent::serpent_block;
+import serpent::serpent_line;
+
+var ks: Write<Vec<String>> = vec!["a", "b"];var vs: Write<Vec<String>> = vec!["one", "two\nline"];var ln = serpent_line(&ks, &vs);
+if (ln != "{a = \"one\", b = \"two\\nline\"}") { return 1; }
+println(serpent_block(&ks, &vs, true));
+return 0;

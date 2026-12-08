@@ -21,25 +21,25 @@ fun main() {
     println(t_cdf(1.0, 1.0));
     println(t_cdf(1.0, 2.0));
     // One-sample t on [2,4,6,8] vs hand computation.
-    val t = t_onesample(vec![2.0, 4.0, 6.0, 8.0], 3.0);
+    var t = t_onesample(vec![2.0, 4.0, 6.0, 8.0], 3.0);
     println(t.statistic);
     println(t.df);
     println(t.p);
     // Two-sample Student and Welch.
-    val s = t_student(vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 7.0]);
+    var s = t_student(vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 7.0]);
     println(s.statistic);
     println(s.df);
-    val w = t_welch(vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 7.0]);
+    var w = t_welch(vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 7.0]);
     println(w.statistic);
     println(w.df);
     println(w.p);
     // Paired t on differences [-1,-1,-2].
-    val pr = t_paired(vec![1.0, 2.0, 3.0], vec![2.0, 3.0, 5.0]);
+    var pr = t_paired(vec![1.0, 2.0, 3.0], vec![2.0, 3.0, 5.0]);
     println(pr.statistic);
     println(pr.p);
     // Degenerate inputs are NaN, never traps.
-    val d = t_onesample(vec![5.0], 3.0);
+    var d = t_onesample(vec![5.0], 3.0);
     println(d.p);
-    val z = t_onesample(vec![4.0, 4.0, 4.0], 3.0);
+    var z = t_onesample(vec![4.0, 4.0, 4.0], 3.0);
     println(z.p);
 }

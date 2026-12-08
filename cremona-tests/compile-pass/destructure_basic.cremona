@@ -3,7 +3,7 @@ fun mk(): Point {
 return Point { x: 1.5, y: 2.5 };
 }
 fun go(): Int32 {
-val Point { x, y } = mk();
+var Point { x, y } = mk();
 println(x);
 println(y);
 println(x + y);

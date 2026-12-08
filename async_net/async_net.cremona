@@ -1,0 +1,32 @@
+module async_net;
+
+// lunarmodules/copas-inspired poll(2) multiplexed socket readiness loop.
+
+pub struct PollLoop {
+    fds: Vec<Int64>,
+}
+
+pub fun poll_new(): PollLoop {
+    PollLoop { fds: vec![] }
+}
+
+pub fun poll_add(p_in: PollLoop, fd: Int64): PollLoop {
+    var p = p_in;
+    p.fds.push(fd);
+    return p;
+}
+
+pub fun poll_remove(p_in: PollLoop, fd: Int64): PollLoop {
+    var out: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < p_in.fds.len()) {
+        if (p_in.fds[i] != fd) {
+            out.push(p_in.fds[i]);
+        }
+        i = i + 1;
+    }
+    return PollLoop { fds: out };
+}
+
+pub fun poll_wait(p: &PollLoop, timeout_ms: Int64): Result<Vec<Int64>, String> {
+    return net_poll_read(p.fds.clone(), timeout_ms);
+}

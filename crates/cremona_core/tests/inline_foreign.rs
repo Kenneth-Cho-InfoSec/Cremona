@@ -19,9 +19,9 @@ fn check_codes(text: &str) -> Vec<&'static str> {
 fn contextual_keywords_remain_valid_identifiers() {
     let text = r#"
 fun main() {
-    val asm: Int64 = 1
-    val rust: Int64 = 2
-    val kotlin: Int64 = 3
+    var asm: Int64 = 1
+    var rust: Int64 = 2
+    var kotlin: Int64 = 3
     println(asm + rust + kotlin)
 }
 "#;
@@ -45,7 +45,7 @@ unsafe rust {
 unsafe kotlin {
     /* nested /* } */ */
     fun ktHelper(): String {
-        val raw = """
+        var raw = """
             { not a close }
         """.trimIndent()
         return raw
@@ -53,10 +53,10 @@ unsafe kotlin {
 }
 
 fun main() {
-    val a: Int64 = unsafe rust(x: Int64 = 41) -> Int64 {
+    var a: Int64 = unsafe rust(x: Int64 = 41) -> Int64 {
         x + 1
     }
-    val b: Int64 = unsafe kotlin(y: Int64 = 10) -> Int64 {
+    var b: Int64 = unsafe kotlin(y: Int64 = 10) -> Int64 {
         y * 2
     }
     println(a + b)
@@ -72,8 +72,8 @@ fun main() {
 fn unsafe_block_and_inline_asm_check_and_codegen() {
     let text = r#"
 fun main() {
-    var acc: Int64 = 10
-    val delta: Int64 = 5
+    var acc: Write<Int64> = 10
+    var delta: Int64 = 5
     unsafe {
         unsafe asm(
             "add {0}, {1}",
@@ -97,7 +97,7 @@ fun main() {
 fn inline_asm_rejects_immutable_val_and_borrowed_var() {
     let imm = r#"
 fun main() {
-    val x: Int64 = 1
+    var x: Int64 = 1
     unsafe asm("nop", out(reg) x)
 }
 "#;
@@ -105,8 +105,8 @@ fun main() {
 
     let borrowed = r#"
 fun main() {
-    var x: Int64 = 1
-    val r: &Int64 = &x
+    var x: Write<Int64> = 1
+    var r: &Int64 = &x
     unsafe asm("nop", out(reg) x)
     println(*r)
 }
@@ -129,11 +129,11 @@ unsafe rust {
 }
 
 fun main() {
-    val s: String = "cremona"
-    val n: Int64 = unsafe rust(msg: &String = &s) -> Int64 {
+    var s: String = "cremona"
+    var n: Int64 = unsafe rust(msg: &String = &s) -> Int64 {
         double_len(msg)
     }
-    val k: Int64 = unsafe kotlin(msg: &String = &s, bias: Int64 = 3) -> Int64 {
+    var k: Int64 = unsafe kotlin(msg: &String = &s, bias: Int64 = 3) -> Int64 {
         msg.length.toLong() + bias
     }
     println(n + k)
@@ -183,7 +183,7 @@ fun main() {
     // Unsupported ABI return type
     let bad_ret = r#"
 fun main() {
-    val s: String = unsafe rust() -> String { "hi".to_string() }
+    var s: String = unsafe rust() -> String { "hi".to_string() }
     println(s)
 }
 "#;
@@ -192,7 +192,7 @@ fun main() {
     // Duplicate capture name
     let dup = r#"
 fun main() {
-    val x: Int64 = unsafe rust(a: Int64 = 1, a: Int64 = 2) -> Int64 { a }
+    var x: Int64 = unsafe rust(a: Int64 = 1, a: Int64 = 2) -> Int64 { a }
     println(x)
 }
 "#;

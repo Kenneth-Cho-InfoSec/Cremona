@@ -6,7 +6,7 @@ import std::str::str_substring;
 
 fun main() {
     // Byte primitives: len, byte_at (byte value), slice (half-open).
-    val h = "hello world";
+    var h = "hello world";
     println(h.len());
     println(h.byte_at(1 as Int64));
     println(h.slice(0 as Int64, 5 as Int64));

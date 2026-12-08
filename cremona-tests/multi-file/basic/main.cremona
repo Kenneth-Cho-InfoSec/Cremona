@@ -3,11 +3,11 @@ import shapes::{Point, origin, stag, Shade, shade_n};
 
 fun main() {
     println(double(21))
-    val p = origin()
+    var p = origin()
     println(p.x)
     println(p.y)
     println(mtag())
     println(stag())
-    val s = Shade::Dark
+    var s = Shade::Dark
     println(shade_n(s))
 }

@@ -1,0 +1,8 @@
+[package]
+name = "session"
+version = "0.1.0"
+
+[dependencies]
+sha2 = { path = "../sha2", version = "0.1.0" }
+basexx = { path = "../basexx", version = "0.1.0" }
+cookie = { path = "../cookie", version = "0.1.0" }

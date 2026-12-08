@@ -1,12 +1,12 @@
 // Phase 7 safe SIMD: portable `F64x4`/`I32x8` value structs, no intrinsics,
 // no `unsafe`. `+ - * /` elementwise; `sum`/`min`/`max`.
 fun main() {
-    val a = F64x4::splat(2.0);
-    val b = F64x4::splat(3.0);
+    var a = F64x4::splat(2.0);
+    var b = F64x4::splat(3.0);
     println((a + b).sum());
     println((a * b).sum());
-    val i = I32x8::splat(2);
-    val j = I32x8::splat(3);
+    var i = I32x8::splat(2);
+    var j = I32x8::splat(3);
     println((i + j).sum());
     println((i * j).sum());
 }

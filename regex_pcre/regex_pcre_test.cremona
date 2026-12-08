@@ -1,0 +1,15 @@
+import regex_pcre::has_match;
+import regex_pcre::find_first;
+import regex_pcre::find_all;
+import regex_pcre::gsub_literal;
+import regex_pcre::pcre2_available;
+
+if (!has_match("abc123def", "[0-9]+")) { return 1; }
+var m = match (find_first("abc123def", "[0-9]+")) { Some(v) -> v, None -> "", };
+if (m != "123") { return 1; }
+var all = find_all("x10 y200 z3", "[0-9]+");
+if (all.len() != 3 || all[0] != "10" || all[1] != "200" || all[2] != "3") { return 1; }
+if (gsub_literal("a-b-c", "-", "_") != "a_b_c") { return 1; }
+var ok_pcre = pcre2_available();
+println("regex_pcre ok: all=3 pcre2=" + to_string(ok_pcre));
+return 0;

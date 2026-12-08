@@ -1,0 +1,17 @@
+import mustache::TemplateCtx;
+import mustache::ctx_new;
+import mustache::ctx_set;
+import mustache::ctx_set_list;
+import mustache::render_mustache;
+
+var c: Write<TemplateCtx> = ctx_new();
+c = ctx_set(c, "name", "<Cremona>");
+c = ctx_set(c, "raw", "<b>ok</b>");
+c = ctx_set(c, "show", "true");
+c = ctx_set_list(c, "items", vec!["a", "b"]);
+
+var tmpl: Write<String> = "Hi {{name}}, {{{raw}}}{{!ignored}}{{#show}} [{{#items}}{{.}}{{/items}}]{{/show}}{{^missing}}!{{/missing}}";
+var res = render_mustache(tmpl, &c);
+println(res);
+if (res != "Hi &lt;Cremona&gt;, <b>ok</b> [ab]!") { return 1; }
+return 0;

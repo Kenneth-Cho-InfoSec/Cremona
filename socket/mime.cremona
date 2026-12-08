@@ -1,0 +1,30 @@
+module mime;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+
+// Base64 encoder inspired by LuaSocket's mime module.
+
+pub fun b64(text: String): String {
+    var alpha: Write<String> = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var n: Write<Int64> = bytes_len(&text);    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b0: Write<Int64> = match (bytes_u8(&text, i)) { Some(v) -> v, None -> 0, };        var has1 = i + 1 < n;
+        var has2 = i + 2 < n;
+        var b1: Write<Int64> = if (has1) { match (bytes_u8(&text, i + 1)) { Some(v) -> v, None -> 0, } } else { 0 };        var b2: Write<Int64> = if (has2) { match (bytes_u8(&text, i + 2)) { Some(v) -> v, None -> 0, } } else { 0 };        var triple = b0 * 65536 + b1 * 256 + b2;
+
+        var c0 = triple / 262144;
+        var c1 = (triple / 4096) % 64;
+        var c2 = (triple / 64) % 64;
+        var c3 = triple % 64;
+
+        out = out + match (bytes_slice(&alpha, c0, c0 + 1)) { Some(v) -> v, None -> "", };
+        out = out + match (bytes_slice(&alpha, c1, c1 + 1)) { Some(v) -> v, None -> "", };
+        out = out + if (has1) { match (bytes_slice(&alpha, c2, c2 + 1)) { Some(v) -> v, None -> "", } } else { "=" };
+        out = out + if (has2) { match (bytes_slice(&alpha, c3, c3 + 1)) { Some(v) -> v, None -> "", } } else { "=" };
+        i = i + 3;
+    }
+    return out;
+}

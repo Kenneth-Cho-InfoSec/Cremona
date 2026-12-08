@@ -84,9 +84,9 @@ fun show(t: &TypedFrame) {
     println(tf_names(t));
     println(tf_nrows(t));
     println(tf_kinds(t));
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < tf_names(t).len()) {
-        val c = tf_col_at(t, i);
+        var c = tf_col_at(t, i);
         match (c) {
             Some(col) -> println(col_strings(col)),
             None -> println("missing"),
@@ -108,37 +108,37 @@ fun show_err(r: Result<TypedFrame, String>) {
 }
 
 fun base_frame(): TypedFrame {
-    val ints: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing, Missing::Present(3 as Int64), Missing::Present(4 as Int64)];
-    val floats: Vec<Missing<Float64>> = vec![Missing::Present(1.5), Missing, Missing::Present(2.5), Missing::Present(4.0)];
-    val bools: Vec<Missing<Bool>> = vec![Missing::Present(true), Missing, Missing::Present(false), Missing::Present(true)];
-    val strs: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing, Missing::Present("".clone()), Missing::Present("c".clone())];
-    val fac = parse_factor_col(vec!["a".clone(), "b".clone(), "a".clone(), "".clone()]);
-    val cols: Vec<Column> = vec![Column::Int(ints), Column::Float(floats), Column::Bool(bools), Column::Str(strs), Column::Factor(fac)];
-    val names: Vec<String> = vec!["i".clone(), "f".clone(), "b".clone(), "s".clone(), "g".clone()];
+    var ints: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing, Missing::Present(3 as Int64), Missing::Present(4 as Int64)];
+    var floats: Vec<Missing<Float64>> = vec![Missing::Present(1.5), Missing, Missing::Present(2.5), Missing::Present(4.0)];
+    var bools: Vec<Missing<Bool>> = vec![Missing::Present(true), Missing, Missing::Present(false), Missing::Present(true)];
+    var strs: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing, Missing::Present("".clone()), Missing::Present("c".clone())];
+    var fac = parse_factor_col(vec!["a".clone(), "b".clone(), "a".clone(), "".clone()]);
+    var cols: Vec<Column> = vec![Column::Int(ints), Column::Float(floats), Column::Bool(bools), Column::Str(strs), Column::Factor(fac)];
+    var names: Vec<String> = vec!["i".clone(), "f".clone(), "b".clone(), "s".clone(), "g".clone()];
     return unwrap_tf(tf_new(names, cols, 4 as Int64));
 }
 
 fun show_lazy(l: LazyFrame) {
-    val t = unwrap_tf(lazy_collect(l));
+    var t = unwrap_tf(lazy_collect(l));
     show(&t);
 }
 
 fun main() {
-    val schema: Vec<String> = vec!["int".clone(), "float".clone(), "bool".clone(), "string".clone()];
-    val l = lazy_csv("cremona-tests/data/typed_infer.csv".clone(), schema.clone(), false);
-    val l1 = lazy_select(l, vec!["id".clone(), "score".clone(), "name".clone()]);
-    val terms: Vec<FilterTerm> = vec![filter_term("id".clone(), ">".clone(), "1".clone())];
-    val l2 = lazy_filter_all(l1, terms);
-    val l3 = lazy_arrange(l2, vec![sort_key("id".clone(), false)]);
-    val l4 = lazy_limit(l3, 2 as Int64);
+    var schema: Vec<String> = vec!["int".clone(), "float".clone(), "bool".clone(), "string".clone()];
+    var l = lazy_csv("cremona-tests/data/typed_infer.csv".clone(), schema.clone(), false);
+    var l1 = lazy_select(l, vec!["id".clone(), "score".clone(), "name".clone()]);
+    var terms: Vec<FilterTerm> = vec![filter_term("id".clone(), ">".clone(), "1".clone())];
+    var l2 = lazy_filter_all(l1, terms);
+    var l3 = lazy_arrange(l2, vec![sort_key("id".clone(), false)]);
+    var l4 = lazy_limit(l3, 2 as Int64);
     println(lazy_explain(&l4));
     show_lazy(l4);
-    val eager = unwrap_tf(read_csv_typed("cremona-tests/data/typed_infer.csv".clone(), schema, false));
-    val e1 = unwrap_tf(tf_select(&eager, vec!["id".clone(), "score".clone(), "name".clone()]));
-    val mask: Vec<Bool> = vec![false, true, true, true];
-    val e2 = tf_filter_mask(&e1, mask);
-    val e3 = unwrap_tf(tf_arrange_keys(&e2, vec![sort_key("id".clone(), false)]));
-    val rows: Vec<Int64> = vec![0 as Int64, 1 as Int64];
-    val e4 = unwrap_tf(tf_take_rows(&e3, rows));
+    var eager = unwrap_tf(read_csv_typed("cremona-tests/data/typed_infer.csv".clone(), schema, false));
+    var e1 = unwrap_tf(tf_select(&eager, vec!["id".clone(), "score".clone(), "name".clone()]));
+    var mask: Vec<Bool> = vec![false, true, true, true];
+    var e2 = tf_filter_mask(&e1, mask);
+    var e3 = unwrap_tf(tf_arrange_keys(&e2, vec![sort_key("id".clone(), false)]));
+    var rows: Vec<Int64> = vec![0 as Int64, 1 as Int64];
+    var e4 = unwrap_tf(tf_take_rows(&e3, rows));
     show(&e4);
 }

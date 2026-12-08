@@ -1,5 +1,5 @@
 import std::os::cpu_count;
 fun main() {
-    val n = cpu_count();
+    var n = cpu_count();
     if (n > 0) { println("ok"); } else { println("bad"); }
 }

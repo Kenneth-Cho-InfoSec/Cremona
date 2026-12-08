@@ -53,8 +53,8 @@ fun window_plan(expr: WindowExpr): WindowPlan {
 }
 
 fun empty_int(n: Int64): Vec<Missing<Int64>> {
-    var out: Vec<Missing<Int64>> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Missing<Int64>>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         out.push(Missing);
         i = i + (1 as Int64);
@@ -63,8 +63,8 @@ fun empty_int(n: Int64): Vec<Missing<Int64>> {
 }
 
 fun empty_float(n: Int64): Vec<Missing<Float64>> {
-    var out: Vec<Missing<Float64>> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Missing<Float64>>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         out.push(Missing);
         i = i + (1 as Int64);
@@ -73,8 +73,8 @@ fun empty_float(n: Int64): Vec<Missing<Float64>> {
 }
 
 fun empty_bool(n: Int64): Vec<Missing<Bool>> {
-    var out: Vec<Missing<Bool>> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Missing<Bool>>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         out.push(Missing);
         i = i + (1 as Int64);
@@ -83,8 +83,8 @@ fun empty_bool(n: Int64): Vec<Missing<Bool>> {
 }
 
 fun empty_str(n: Int64): Vec<Missing<String>> {
-    var out: Vec<Missing<String>> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Missing<String>>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         out.push(Missing);
         i = i + (1 as Int64);
@@ -101,13 +101,13 @@ fun missing_float_value(): Missing<Float64> {
 }
 
 fun shift_int(v: Vec<Missing<Int64>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
-    var out = empty_int(n);
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Int64>>> = empty_int(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
-            val srcp = if (lead) { p + k } else { p - k };
+            var srcp = if (lead) { p + k } else { p - k };
             if (srcp >= (0 as Int64) && srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
@@ -119,13 +119,13 @@ fun shift_int(v: Vec<Missing<Int64>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bo
 }
 
 fun shift_float(v: Vec<Missing<Float64>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
-    var out = empty_float(n);
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Float64>>> = empty_float(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
-            val srcp = if (lead) { p + k } else { p - k };
+            var srcp = if (lead) { p + k } else { p - k };
             if (srcp >= (0 as Int64) && srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
@@ -137,13 +137,13 @@ fun shift_float(v: Vec<Missing<Float64>>, parts: Vec<Vec<Int64>>, k: Int64, lead
 }
 
 fun shift_bool(v: Vec<Missing<Bool>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
-    var out = empty_bool(n);
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Bool>>> = empty_bool(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
-            val srcp = if (lead) { p + k } else { p - k };
+            var srcp = if (lead) { p + k } else { p - k };
             if (srcp >= (0 as Int64) && srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
@@ -155,13 +155,13 @@ fun shift_bool(v: Vec<Missing<Bool>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bo
 }
 
 fun shift_str(v: Vec<Missing<String>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
-    var out = empty_str(n);
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<String>>> = empty_str(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
-            val srcp = if (lead) { p + k } else { p - k };
+            var srcp = if (lead) { p + k } else { p - k };
             if (srcp >= (0 as Int64) && srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
@@ -173,19 +173,19 @@ fun shift_str(v: Vec<Missing<String>>, parts: Vec<Vec<Int64>>, k: Int64, lead: B
 }
 
 fun shift_factor(f: Factor, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
-    val src = f.as_strings();
-    var out: Vec<String> = vec![];
-    var i = 0 as Int64;
+    var src = f.as_strings();
+    var out: Write<Vec<String>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         out.push("");
         i = i + (1 as Int64);
     }
-    var g = 0 as Int64;
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
-            val srcp = if (lead) { p + k } else { p - k };
+            var srcp = if (lead) { p + k } else { p - k };
             if (srcp >= (0 as Int64) && srcp < rows.len()) {
                 out[rows[p]] = src[rows[srcp]].clone();
             }
@@ -207,11 +207,11 @@ fun window_shift(src: Column, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: I
 }
 
 fun window_rownum(parts: Vec<Vec<Int64>>, n: Int64): Column {
-    var out = empty_int(n);
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Int64>>> = empty_int(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
             out[rows[p]] = Missing::Present(p + (1 as Int64));
             p = p + (1 as Int64);
@@ -222,15 +222,15 @@ fun window_rownum(parts: Vec<Vec<Int64>>, n: Int64): Column {
 }
 
 fun cumsum_int(v: Vec<Missing<Int64>>, parts: Vec<Vec<Int64>>, n: Int64): Column {
-    var out = empty_int(n);
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Int64>>> = empty_int(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var acc = 0 as Int64;
-        var bad = false;
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var acc: Write<Int64> = 0 as Int64;
+        var bad: Write<Bool> = false;
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
-            val r = rows[p];
+            var r = rows[p];
             match (v[r]) {
                 Missing::Present(x) -> {
                     if (bad) {
@@ -253,15 +253,15 @@ fun cumsum_int(v: Vec<Missing<Int64>>, parts: Vec<Vec<Int64>>, n: Int64): Column
 }
 
 fun cumsum_float(v: Vec<Missing<Float64>>, parts: Vec<Vec<Int64>>, n: Int64): Column {
-    var out = empty_float(n);
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Float64>>> = empty_float(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        var acc = 0.0;
-        var bad = false;
-        var p = 0 as Int64;
+        var rows = parts[g].clone();
+        var acc: Write<Float64> = 0.0;
+        var bad: Write<Bool> = false;
+        var p: Write<Int64> = 0 as Int64;
         while (p < rows.len()) {
-            val r = rows[p];
+            var r = rows[p];
             match (v[r]) {
                 Missing::Present(x) -> {
                     if (bad || x != x) {
@@ -285,34 +285,34 @@ fun cumsum_float(v: Vec<Missing<Float64>>, parts: Vec<Vec<Int64>>, n: Int64): Co
 }
 
 fun window_rank(f: &TypedFrame, source: String, parts: Vec<Vec<Int64>>, n: Int64): Result<Column, String> {
-    val kk = match (tf_kind(f, source.clone())) { Some(v) -> v, None -> "", };
+    var kk = match (tf_kind(f, source.clone())) { Some(v) -> v, None -> "", };
     if (kk != "int" && kk != "float") {
         return Err("typed window: rank requires numeric column: " + source);
     }
-    val src = match (tf_float_col(f, source.clone())) { Some(v) -> v, None -> empty_float(n), };
-    var out = empty_float(n);
-    var g = 0 as Int64;
+    var src = match (tf_float_col(f, source.clone())) { Some(v) -> v, None -> empty_float(n), };
+    var out: Write<Vec<Missing<Float64>>> = empty_float(n);
+    var g: Write<Int64> = 0 as Int64;
     while (g < parts.len()) {
-        val rows = parts[g].clone();
-        val key = sort_key(source.clone(), true);
-        val sorted = tf_order_rows(f, rows, vec![key])?;
-        var a = 0 as Int64;
+        var rows = parts[g].clone();
+        var key = sort_key(source.clone(), true);
+        var sorted = tf_order_rows(f, rows, vec![key])?;
+        var a: Write<Int64> = 0 as Int64;
         while (a < sorted.len()) {
-            val ra = sorted[a];
+            var ra = sorted[a];
             if (match (src[ra]) { Missing::Present(x) -> x != x, Missing -> true, }) {
-                var q = a;
+                var q: Write<Int64> = a;
                 while (q < sorted.len()) {
                     out[sorted[q]] = missing_float_value();
                     q = q + (1 as Int64);
                 }
                 a = sorted.len();
             } else {
-                val xa = match (src[ra]) { Missing::Present(x) -> x, Missing -> 0.0, };
-                var b = a;
-                var done = false;
+                var xa = match (src[ra]) { Missing::Present(x) -> x, Missing -> 0.0, };
+                var b: Write<Int64> = a;
+                var done: Write<Bool> = false;
                 while (!done && b + (1 as Int64) < sorted.len()) {
-                    val rb = sorted[b + (1 as Int64)];
-                    val xb = match (src[rb]) { Missing::Present(x) -> x, Missing -> 0.0, };
+                    var rb = sorted[b + (1 as Int64)];
+                    var xb = match (src[rb]) { Missing::Present(x) -> x, Missing -> 0.0, };
                     if (match (src[rb]) { Missing::Present(x) -> x != x, Missing -> true, }) {
                         done = true;
                     } else if (xb == xa) {
@@ -321,8 +321,8 @@ fun window_rank(f: &TypedFrame, source: String, parts: Vec<Vec<Int64>>, n: Int64
                         done = true;
                     }
                 }
-                val avg = (((a + (1 as Int64)) as Float64) + ((b + (1 as Int64)) as Float64)) / 2.0;
-                var q = a;
+                var avg = (((a + (1 as Int64)) as Float64) + ((b + (1 as Int64)) as Float64)) / 2.0;
+                var q: Write<Int64> = a;
                 while (q <= b) {
                     out[sorted[q]] = Missing::Present(avg);
                     q = q + (1 as Int64);
@@ -336,15 +336,15 @@ fun window_rank(f: &TypedFrame, source: String, parts: Vec<Vec<Int64>>, n: Int64
 }
 
 fun build_parts(f: &TypedFrame, partition: Vec<String>, order_by: Vec<SortKey>): Result<Vec<Vec<Int64>>, String> {
-    val idx = tf_group_index(f, partition)?;
-    val ids = group_index_ids(&idx);
-    val ng = group_index_n_groups(&idx);
-    val n = tf_nrows(f);
-    var parts: Vec<Vec<Int64>> = vec![];
-    var g = 0 as Int64;
+    var idx = tf_group_index(f, partition)?;
+    var ids = group_index_ids(&idx);
+    var ng = group_index_n_groups(&idx);
+    var n = tf_nrows(f);
+    var parts: Write<Vec<Vec<Int64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < ng) {
-        var e: Vec<Int64> = vec![];
-        var r = 0 as Int64;
+        var e: Write<Vec<Int64>> = vec![];
+        var r: Write<Int64> = 0 as Int64;
         while (r < n) {
             if (ids[r] == g) {
                 e.push(r);
@@ -361,33 +361,33 @@ fun build_parts(f: &TypedFrame, partition: Vec<String>, order_by: Vec<SortKey>):
 }
 
 pub fun tf_window_mutate(f: TypedFrame, name: String, spec: WindowSpec, expr: WindowExpr): Result<TypedFrame, String> {
-    val plan = window_plan(expr);
-    val dummy_rows: Vec<Int64> = vec![];
+    var plan = window_plan(expr);
+    var dummy_rows: Write<Vec<Int64>> = vec![];
     tf_order_rows(&f, dummy_rows, spec.order_by.clone())?;
-    val parts = build_parts(&f, spec.partition.clone(), spec.order_by.clone())?;
-    val n = tf_nrows(&f);
+    var parts = build_parts(&f, spec.partition.clone(), spec.order_by.clone())?;
+    var n = tf_nrows(&f);
     if (plan.kind == (0 as Int64) || plan.kind == (1 as Int64)) {
-        val src = tf_require_col(&f, plan.col.clone())?;
-        val lead = plan.kind == (1 as Int64);
-        val col = window_shift(src, parts, plan.k, lead, n);
+        var src = tf_require_col(&f, plan.col.clone())?;
+        var lead = plan.kind == (1 as Int64);
+        var col = window_shift(src, parts, plan.k, lead, n);
         return tf_set_column(f, name, col);
     }
     if (plan.kind == (2 as Int64)) {
-        val col = window_rownum(parts, n);
+        var col = window_rownum(parts, n);
         return tf_set_column(f, name, col);
     }
     if (plan.kind == (3 as Int64)) {
-        val kk = match (tf_kind(&f, plan.col.clone())) { Some(v) -> v, None -> "", };
+        var kk = match (tf_kind(&f, plan.col.clone())) { Some(v) -> v, None -> "", };
         if (kk == "int") {
-            val src = match (tf_int_col(&f, plan.col)) { Some(v) -> v, None -> empty_int(n), };
+            var src = match (tf_int_col(&f, plan.col)) { Some(v) -> v, None -> empty_int(n), };
             return tf_set_column(f, name, cumsum_int(src, parts, n));
         }
         if (kk == "float") {
-            val src = match (tf_float_col(&f, plan.col)) { Some(v) -> v, None -> empty_float(n), };
+            var src = match (tf_float_col(&f, plan.col)) { Some(v) -> v, None -> empty_float(n), };
             return tf_set_column(f, name, cumsum_float(src, parts, n));
         }
         return Err("typed window: cumsum requires int or float column: " + plan.col);
     }
-    val col = window_rank(&f, plan.col, parts, n)?;
+    var col = window_rank(&f, plan.col, parts, n)?;
     return tf_set_column(f, name, col);
 }

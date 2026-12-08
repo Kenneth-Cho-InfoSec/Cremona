@@ -5,12 +5,12 @@ pub struct FactorTable {
 }
 
 pub fun factor_counts(f: Factor): FactorTable {
-    val levels = f.levels();
-    val codes = f.codes();
-    var count_strs: Vec<String> = vec![];
+    var levels = f.levels();
+    var codes = f.codes();
+    var count_strs: Write<Vec<String>> = vec![];
     for (lev_i in 0..levels.len()) {
-        val code = lev_i + 1;
-        var n: Int64 = 0;
+        var code = lev_i + 1;
+        var n: Write<Int64> = 0;
         for (c in codes) {
             if ((c as Int64) == code) { n = n + 1; }
         }

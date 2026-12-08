@@ -1,0 +1,20 @@
+import router::Router;
+import router::router_new;
+import router::add_route;
+import router::match_route;
+import router::param_get;
+
+var r: Write<Router> = router_new();
+r = add_route(r, "GET", "/users/:id/posts", "get_user_posts");
+r = add_route(r, "GET", "/files/*path", "serve_file");
+
+let Some(m1) = match_route(&r, "GET", "/users/42/posts") else { return 1; };
+var uid = match (param_get(&m1, "id")) { Some(v) -> v, None -> "", };
+if (m1.handler != "get_user_posts" || uid != "42") { return 1; }
+
+let Some(m2) = match_route(&r, "GET", "/files/assets/app.css") else { return 1; };
+var fp = match (param_get(&m2, "path")) { Some(v) -> v, None -> "", };
+if (m2.handler != "serve_file" || fp != "assets/app.css") { return 1; }
+
+println("router ok: " + m1.handler + " id=" + uid + " splat=" + fp);
+return 0;

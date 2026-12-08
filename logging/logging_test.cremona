@@ -1,0 +1,12 @@
+import logging::Logger;
+import logging::logger_new;
+import logging::log_debug;
+import logging::log_info;
+import logging::log_warn;
+
+var lg: Write<Logger> = logger_new("app", 1);
+log_debug(&mut lg, "ignored");
+log_info(&mut lg, "started");
+log_warn(&mut lg, "low disk");
+if (lg.records.len() != 2) { return 1; }
+return 0;

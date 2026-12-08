@@ -10,10 +10,10 @@ fun go(): Int32 {
 println(cohens_d(1.0, 0.0, 1.0, 30.0, 1.0, 30.0));
 println(eta_sq(54.0, 60.0));
 println(odds_ratio(20.0, 10.0, 10.0, 20.0));
-val mf = meta_fixed(vec![0.5, 0.7], vec![0.1, 0.2]);
+var mf = meta_fixed(vec![0.5, 0.7], vec![0.1, 0.2]);
 println(mf.est);
 println(mf.se);
-val mr = meta_random(vec![0.5, 0.7], vec![0.1, 0.2]);
+var mr = meta_random(vec![0.5, 0.7], vec![0.1, 0.2]);
 println(mr.est);
 println(power_t(0.5, 64.0, 0.05));
 println(p_adjust_holm(vec![0.01, 0.04, 0.03]));

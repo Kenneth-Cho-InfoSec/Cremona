@@ -1,0 +1,7 @@
+import ipmatch::cidr_match;
+
+let Ok(m1) = cidr_match("192.168.1.42", "192.168.1.0/24") else { return 1; };
+let Ok(m2) = cidr_match("10.0.0.5", "192.168.1.0/24") else { return 1; };
+if (!m1 || m2) { return 1; }
+println("ipmatch ok");
+return 0;

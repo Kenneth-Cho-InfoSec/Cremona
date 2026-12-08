@@ -1,0 +1,16 @@
+import fsm::StateStack;
+import fsm::fsm_new;
+import fsm::fsm_current;
+import fsm::fsm_push;
+import fsm::fsm_pop;
+import fsm::fsm_switch;
+
+var f: Write<StateStack> = fsm_new("menu");
+fsm_push(&mut f, "play");
+if (fsm_current(&f) != "play") { return 1; }
+fsm_switch(&mut f, "pause");
+if (fsm_current(&f) != "pause") { return 1; }
+var _p = fsm_pop(&mut f);
+if (fsm_current(&f) != "menu") { return 1; }
+println("fsm ok");
+return 0;

@@ -1,0 +1,28 @@
+module serpent;
+
+import std::str::str_replace;
+
+// pkulchenko/serpent-inspired pretty/compact literal serializer.
+
+fun quote_str(s: String): String {
+    var out: Write<String> = str_replace(s, "\\", "\\\\");
+    out = str_replace(out, "\"", "\\\"");
+    out = str_replace(out, "\n", "\\n");
+    return "\"" + out + "\"";
+}
+
+pub fun serpent_block(keys: &Vec<String>, vals: &Vec<String>, indent: Bool): String {
+    var out: Write<String> = if (indent) { "{\n" } else { "{" };
+    var i: Write<Int64> = 0;
+    while (i < (*keys).len()) {
+        if (i > 0) { out = out + if (indent) { ",\n" } else { ", " }; }
+        if (indent) { out = out + "  "; }
+        out = out + (*keys)[i] + " = " + quote_str((*vals)[i]);
+        i = i + 1;
+    }
+    return out + if (indent) { "\n}" } else { "}" };
+}
+
+pub fun serpent_line(keys: &Vec<String>, vals: &Vec<String>): String {
+    return serpent_block(keys, vals, false);
+}

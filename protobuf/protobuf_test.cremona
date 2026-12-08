@@ -1,0 +1,16 @@
+import protobuf::pb_encode_int_field;
+import protobuf::pb_encode_str_field;
+import protobuf::pb_decode_field;
+import protobuf::pb_zigzag_encode;
+import protobuf::pb_zigzag_decode;
+
+if (pb_zigzag_decode(pb_zigzag_encode(-42)) != -42) { return 1; }
+var buf: Write<Vec<Int64>> = vec![];pb_encode_int_field(&mut buf, 1, 150);
+pb_encode_str_field(&mut buf, 2, "cremona");
+
+let Ok(f1) = pb_decode_field(&buf, 0) else { return 1; };
+if (f1.field_num != 1 || f1.int_val != 150) { return 1; }
+let Ok(f2) = pb_decode_field(&buf, f1.next) else { return 1; };
+if (f2.field_num != 2 || f2.str_val != "cremona") { return 1; }
+println("protobuf ok: " + to_string(f1.int_val) + " " + f2.str_val);
+return 0;

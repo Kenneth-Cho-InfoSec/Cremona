@@ -1,0 +1,18 @@
+import lru::LruCache;
+import lru::lru_new;
+import lru::lru_set;
+import lru::lru_get;
+
+var c: Write<LruCache> = lru_new(2);
+lru_set(&mut c, "a", "1");
+lru_set(&mut c, "b", "2");
+var ga = match (lru_get(&mut c, "a")) { Some(v) -> v, None -> "", };
+if (ga != "1") { return 1; }
+// 'b' is now LRU, so inserting 'c' evicts 'b'
+lru_set(&mut c, "c", "3");
+var gb = match (lru_get(&mut c, "b")) { Some(_) -> true, None -> false, };
+if (gb) { return 1; }
+var gc = match (lru_get(&mut c, "c")) { Some(v) -> v, None -> "", };
+if (gc != "3" || c.hits != 2 || c.misses != 1) { return 1; }
+println("lru ok: hits=" + to_string(c.hits));
+return 0;

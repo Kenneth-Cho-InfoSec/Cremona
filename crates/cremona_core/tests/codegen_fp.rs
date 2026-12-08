@@ -37,7 +37,7 @@ fn floating_point_flags_are_explicit() {
 
 #[test]
 fn vec_literal_and_repeat_allocate_once_without_push() {
-    let literal = lower("fun main() { val a = vec![1, 2, 3]; println(a.len()) }\n");
+    let literal = lower("fun main() { var a = vec![1, 2, 3]; println(a.len()) }\n");
     let main = literal.split("int main(").nth(1).expect("main");
     assert_eq!(
         main.matches("valloc_or_abort((size_t)3 * sizeof(int32_t))")
@@ -47,7 +47,7 @@ fn vec_literal_and_repeat_allocate_once_without_push() {
     );
     assert!(!main.contains("_push(&"), "literal must not push: {main}");
 
-    let repeat = lower("fun main() { val a = vec![2.5; 4]; println(a.len()) }\n");
+    let repeat = lower("fun main() { var a = vec![2.5; 4]; println(a.len()) }\n");
     let main = repeat.split("int main(").nth(1).expect("main");
     assert_eq!(
         main.matches("valloc_or_abort((size_t)4 * sizeof(double))")
@@ -58,7 +58,7 @@ fn vec_literal_and_repeat_allocate_once_without_push() {
     assert!(!main.contains("_push(&"), "repeat must not push: {main}");
     assert!(main.contains("for (int64_t _vri = 0; _vri < 4; _vri++)"));
 
-    let empty = lower("fun main() { val a: Vec<Int32> = vec![]; println(a.len()) }\n");
+    let empty = lower("fun main() { var a: Vec<Int32> = vec![]; println(a.len()) }\n");
     let main = empty.split("int main(").nth(1).expect("main");
     assert!(
         !main.contains("valloc_or_abort"),
@@ -70,11 +70,11 @@ fn vec_literal_and_repeat_allocate_once_without_push() {
 fn vec_capacity_and_owned_ops_lower_to_kernels() {
     let c = lower(
         "fun main() {\n\
-         val a = Vec<Float64>::with_capacity(3 as Int64);\n\
+         var a = Vec<Float64>::with_capacity(3 as Int64);\n\
          a.reserve(2 as Int64);\n\
          a.resize(4 as Int64, 1.0);\n\
          a.fill(2.0);\n\
-         val b = vec![3.0, 4.0];\n\
+         var b = vec![3.0, 4.0];\n\
          a.copy_from(b);\n\
          println(a.capacity());\n\
          }\n",
@@ -134,7 +134,7 @@ fn string_literals_preserve_nul_and_escape_trigraphs() {
 fn while_condition_temporaries_are_freed_before_break() {
     let c = lower(
         "fun main() {\n\
-         var i = 0 as Int64;\n\
+         var i: Write<Int64> = 0 as Int64;\n\
          while (i < vec![\"a\".clone()].len()) {\n\
          i = i + (1 as Int64);\n\
          }\n\
@@ -153,7 +153,7 @@ fn while_condition_temporaries_are_freed_before_break() {
 
 #[test]
 fn matrix_shapes_use_checked_helpers() {
-    let c = lower("fun main() { val m = mat_zeros(2, 2); println(m.rows()) }\n");
+    let c = lower("fun main() { var m = mat_zeros(2, 2); println(m.rows()) }\n");
     assert!(c.contains("#define VMAT_MAX_ELEMENTS"));
     assert!(c.contains("vmat_checked_mul"));
     assert!(c.contains("vmat_checked_elems"));

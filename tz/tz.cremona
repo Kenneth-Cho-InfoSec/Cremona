@@ -1,0 +1,33 @@
+module tz;
+
+import std::date::date_from_ymd;
+import std::date::date_add_days;
+import std::date::date_year;
+import std::date::date_month;
+import std::date::date_day;
+
+// daurnimator/luatz-inspired UTC/offset epoch <-> RFC 3339 formatter.
+
+fun pad2(n: Int64): String {
+    if (n < 10) { return "0" + to_string(n); }
+    return to_string(n);
+}
+
+fun pad4(n: Int64): String {
+    if (n < 10) { return "000" + to_string(n); }
+    if (n < 100) { return "00" + to_string(n); }
+    if (n < 1000) { return "0" + to_string(n); }
+    return to_string(n);
+}
+
+pub fun format_rfc3339_utc(unix_secs: Int64): String {
+    var days = unix_secs / 86400;
+    var rem = unix_secs % 86400;
+    var hh = rem / 3600;
+    var mm = (rem % 3600) / 60;
+    var ss = rem % 60;
+    let Some(epoch) = date_from_ymd(1970, 1, 1) else { return ""; };
+    var d = date_add_days(epoch, days);
+    return pad4(date_year(d)) + "-" + pad2(date_month(d)) + "-" + pad2(date_day(d)) +
+        "T" + pad2(hh) + ":" + pad2(mm) + ":" + pad2(ss) + "Z";
+}

@@ -1,0 +1,33 @@
+module mediator;
+
+// Olivine-Labs/mediator_lua-inspired topic-based pub-sub event bus.
+
+pub struct EventBus {
+    topics: Vec<String>,
+    payloads: Vec<String>,
+}
+
+pub fun bus_new(): EventBus {
+    EventBus { topics: vec![], payloads: vec![] }
+}
+
+pub fun bus_publish(bus: &mut EventBus, topic: String, payload: String) {
+    (*bus).topics.push(topic);
+    (*bus).payloads.push(payload);
+}
+
+pub fun bus_drain(bus: &mut EventBus, topic: String): Vec<String> {
+    var matched: Write<Vec<String>> = vec![];    var keep_t: Write<Vec<String>> = vec![];    var keep_p: Write<Vec<String>> = vec![];    var i: Write<Int64> = 0;
+    while (i < (*bus).topics.len()) {
+        if ((*bus).topics[i] == topic) {
+            matched.push((*bus).payloads[i]);
+        } else {
+            keep_t.push((*bus).topics[i]);
+            keep_p.push((*bus).payloads[i]);
+        }
+        i = i + 1;
+    }
+    (*bus).topics = keep_t;
+    (*bus).payloads = keep_p;
+    return matched;
+}

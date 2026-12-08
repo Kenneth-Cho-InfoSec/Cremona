@@ -1,0 +1,22 @@
+import sqlite::open_memory;
+import sqlite::exec;
+import sqlite::query;
+import sqlite::last_insert_rowid;
+import sqlite::close;
+
+let Ok(db) = open_memory() else { println("open failed"); return 1; };
+let Ok(_c) = exec(&db, "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, score INT);") else { return 1; };
+let Ok(ins1) = exec(&db, "INSERT INTO users (name, score) VALUES ('alice', 95), ('bob', 88);") else { return 1; };
+if (ins1 != 2) { return 1; }
+var rowid = last_insert_rowid(&db);
+if (rowid != 2) { return 1; }
+
+let Ok(rows) = query(&db, "SELECT id, name, score FROM users ORDER BY id;") else { return 1; };
+// rows[0] = header ["id", "name", "score"], rows[1] = ["1", "alice", "95"], rows[2] = ["2", "bob", "88"]
+if (rows.len() != 3) { return 1; }
+if (rows[0][0] != "id" || rows[0][1] != "name" || rows[1][1] != "alice" || rows[2][2] != "88") {
+    return 1;
+}
+println("sqlite ok: rows=" + to_string(rows.len() - 1) + " row1=" + rows[1][1] + ":" + rows[1][2]);
+var _cl = close(db);
+return 0;

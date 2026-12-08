@@ -12,7 +12,7 @@ pub fun throughput(name: String, n: Int64, seconds: Float64) {
         println(name + ": n/a");
         return;
     }
-    val rate = (n as Float64) / seconds;
+    var rate = (n as Float64) / seconds;
     println(name + ": " + to_string(rate) + " ops/s");
 }
 

@@ -1,4 +1,4 @@
 fun main() {
-    val idx = StringIndex::new();
+    var idx = StringIndex::new();
     println(idx["a"]);
 }

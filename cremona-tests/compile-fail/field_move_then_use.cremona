@@ -4,7 +4,7 @@ struct User {
 }
 
 fun main() {
-    val u = User { name: "ada", age: 1 }
-    val n = u.name
+    var u = User { name: "ada", age: 1 }
+    var n = u.name
     println(u.age)
 }

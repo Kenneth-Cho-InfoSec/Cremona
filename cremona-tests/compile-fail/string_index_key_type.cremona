@@ -1,5 +1,5 @@
 fun main() {
-    val idx = StringIndex::new();
-    val x = idx.get(1);
+    var idx = StringIndex::new();
+    var x = idx.get(1);
     println(x);
 }

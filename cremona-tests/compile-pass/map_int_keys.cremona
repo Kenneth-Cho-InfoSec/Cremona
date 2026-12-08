@@ -1,7 +1,7 @@
 fun main() {
-    var m: Map<Int64, Int64> = Map<Int64,Int64>::new();
-    val _a = m.insert(10, 100);
-    val _b = m.insert(20, 200);
+    var m: Write<Map<Int64, Int64>> = Map<Int64,Int64>::new();
+    var _a = m.insert(10, 100);
+    var _b = m.insert(20, 200);
     println(m.len());
     println(m.get_or_insert(10, 0));
     println(m.get_or_insert(30, 300));

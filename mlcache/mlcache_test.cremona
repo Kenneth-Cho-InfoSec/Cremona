@@ -1,0 +1,17 @@
+import mlcache::MlCache;
+import mlcache::mlc_new_with_ttl;
+import mlcache::mlc_set;
+import mlcache::mlc_get;
+
+var c: Write<MlCache> = mlc_new_with_ttl(1, 2500);
+mlc_set(&mut c, "k1", "v1", 5000);
+mlc_set(&mut c, "k2", "v2", 5000);
+// k1 spilled to L2; fetching k1 promotes it back using default_ttl_ms (2500)
+var v1 = match (mlc_get(&mut c, "k1")) { Some(v) -> v, None -> "", };
+if (v1 != "v1") { return 1; }
+// Expired L1 entry (ttl=0) should be removed and fall back to L2 if present
+mlc_set(&mut c, "k1", "v1_expired", 0);
+var v1_fb = match (mlc_get(&mut c, "k1")) { Some(v) -> v, None -> "", };
+if (v1_fb != "v1") { return 1; }
+println("mlcache ok");
+return 0;

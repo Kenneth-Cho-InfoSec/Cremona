@@ -1,0 +1,34 @@
+module logging;
+
+import std::time::now_unix;
+
+// lunarmodules/lualogging-inspired leveled logger (0=DEBUG, 1=INFO, 2=WARN, 3=ERROR).
+
+pub struct Logger {
+    name: String,
+    min_level: Int64,
+    records: Vec<String>,
+}
+
+pub fun logger_new(name: String, min_level: Int64): Logger {
+    Logger { name: name, min_level: min_level, records: vec![] }
+}
+
+fun level_label(lvl: Int64): String {
+    if (lvl <= 0) { return "DEBUG"; }
+    if (lvl == 1) { return "INFO"; }
+    if (lvl == 2) { return "WARN"; }
+    return "ERROR";
+}
+
+pub fun log_emit(l: &mut Logger, level: Int64, msg: String) {
+    if (level < (*l).min_level) { return; }
+    var line = "[" + to_string(now_unix()) + "] " + level_label(level) + " (" + (*l).name.clone() + "): " + msg;
+    println(line.clone());
+    (*l).records.push(line);
+}
+
+pub fun log_debug(l: &mut Logger, msg: String) { log_emit(l, 0, msg); }
+pub fun log_info(l: &mut Logger, msg: String) { log_emit(l, 1, msg); }
+pub fun log_warn(l: &mut Logger, msg: String) { log_emit(l, 2, msg); }
+pub fun log_error(l: &mut Logger, msg: String) { log_emit(l, 3, msg); }

@@ -3,6 +3,6 @@ enum Shape {
 }
 
 fun main() {
-    val s = Shape::Square(1.0)
+    var s = Shape::Square(1.0)
     println(1)
 }

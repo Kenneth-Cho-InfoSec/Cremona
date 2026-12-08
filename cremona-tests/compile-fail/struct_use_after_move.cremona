@@ -7,7 +7,7 @@ fun greet(u: User) {
 }
 
 fun main() {
-    val u = User { name: "ada" }
+    var u = User { name: "ada" }
     greet(u)
     println(u.name)
 }

@@ -1,0 +1,12 @@
+import ratelimit::TokenBucket;
+import ratelimit::bucket_new;
+import ratelimit::bucket_allow;
+
+var tb: Write<TokenBucket> = bucket_new(2.0, 1.0, 0);
+if (!bucket_allow(&mut tb, 1.0, 0)) { return 1; }
+if (!bucket_allow(&mut tb, 1.0, 0)) { return 1; }
+if (bucket_allow(&mut tb, 1.0, 0)) { return 1; }
+// Advance 1 second -> 1 token refilled
+if (!bucket_allow(&mut tb, 1.0, 1000000000)) { return 1; }
+println("ratelimit ok");
+return 0;

@@ -11,22 +11,22 @@ fun base(): DynamicFrame {
     return DynamicFrame { names: vec!["g", "x"], cols: vec![vec!["a", "", "b", "b"], vec!["1", "2", "3", "4"]], nrows: 4 as Int64 };
 }
 fun go(): Int32 {
-val d = frame_drop_na(base(), "g");
+var d = frame_drop_na(base(), "g");
 println(d.nrows);
-val fl = frame_fill_na(base(), "g", "z");
+var fl = frame_fill_na(base(), "g", "z");
 println(fl.cols[0 as Int64]);
 println(frame_describe(&fl, "x"));
-val c = frame_cut(base(), "x", "xb", vec![0.0, 2.5, 5.0]);
+var c = frame_cut(base(), "x", "xb", vec![0.0, 2.5, 5.0]);
 println(c.cols[2 as Int64]);
-val q = frame_qcut(base(), "x", "xq", 2 as Int64);
+var q = frame_qcut(base(), "x", "xq", 2 as Int64);
 println(q.cols[2 as Int64]);
-val ct = frame_crosstab(&fl, "g", "x");
+var ct = frame_crosstab(&fl, "g", "x");
 println(ct.nrows);
 println(ct.names);
-val lp = frame_pivot_longer(base(), vec!["x"], "var", "val");
+var lp = frame_pivot_longer(base(), vec!["x"], "var", "val");
 println(lp.nrows);
 println(lp.names);
-val w = frame_pivot_wider(&fl, "g", "x", "x");
+var w = frame_pivot_wider(&fl, "g", "x", "x");
 println(w.names);
 return 0;
 }

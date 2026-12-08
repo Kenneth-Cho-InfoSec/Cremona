@@ -11,6 +11,6 @@ fun main() {
     if (true || eff()) {
         println(3)
     }
-    val x = true && eff()
+    var x = true && eff()
     println(x)
 }

@@ -1,8 +1,8 @@
 fun main() {
-    val b = Bytes::from_string("hello");
-    val s = b.slice(0-2, 99);
+    var b = Bytes::from_string("hello");
+    var s = b.slice(0-2, 99);
     println(s.len());
-    val e = b.slice(3, 2);
+    var e = b.slice(3, 2);
     println(e.len());
     match (s.to_string()) { Ok(v) -> println(v), Err(_) -> println("err"), }
 }

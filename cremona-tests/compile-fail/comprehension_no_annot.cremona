@@ -1,5 +1,5 @@
 fun main() {
-val v = vec![1 as Int64]
-val x = [a for a in v]
+var v = vec![1 as Int64]
+var x = [a for a in v]
 println(x)
 }

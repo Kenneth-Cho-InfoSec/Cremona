@@ -1,0 +1,27 @@
+module inspect;
+
+import std::frame::DynamicFrame;
+
+// kikito/inspect-inspired human-readable structure inspector.
+
+pub fun inspect_vec_str(v: &Vec<String>): String {
+    var out: Write<String> = "[";
+    var i: Write<Int64> = 0;
+    while (i < (*v).len()) {
+        if (i > 0) { out = out + ", "; }
+        out = out + "\"" + (*v)[i] + "\"";
+        i = i + 1;
+    }
+    return out + "]";
+}
+
+pub fun inspect_frame(f: &DynamicFrame): String {
+    var out: Write<String> = "DynamicFrame(nrows=" + to_string(f.nrows) + ", ncols=" + to_string(f.names.len()) + ") {\n";
+    var c: Write<Int64> = 0;
+    while (c < f.names.len()) {
+        var col = f.cols[c];
+        out = out + "  " + f.names[c] + ": " + inspect_vec_str(&col) + "\n";
+        c = c + 1;
+    }
+    return out + "}";
+}

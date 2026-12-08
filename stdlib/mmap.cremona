@@ -13,7 +13,7 @@ pub fun mmap_open(path: &String) -> Result<MappedFile, String> {
 
 /// Safe by-copy slice of a mapped file (byte indices, clamped).
 pub fun mmap_slice(f: &MappedFile, lo: Int64, hi: Int64) -> Option<String> {
-    val n = (*f).data.len();
+    var n = (*f).data.len();
     if (lo < (0 as Int64) || hi < lo || hi > n) {
         return None;
     }

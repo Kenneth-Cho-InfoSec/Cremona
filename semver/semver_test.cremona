@@ -1,0 +1,9 @@
+import semver::parse_semver;
+import semver::semver_cmp;
+import semver::semver_to_string;
+
+let Ok(v1) = parse_semver("1.2.3-alpha") else { return 1; };
+let Ok(v2) = parse_semver("1.2.3") else { return 1; };
+if (semver_cmp(&v1, &v2) >= 0) { return 1; }
+println(semver_to_string(&v1) + " < " + semver_to_string(&v2));
+return 0;

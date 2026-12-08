@@ -1,7 +1,7 @@
 fun main() {
     // mmap_slice OOB is exercised via Bytes.get on an out-of-range index;
     // mmap_slice itself returns None on OOB (see stdlib/mmap.cremona).
-    val s = "hi";
-    val b = Bytes::from_string(s);
+    var s = "hi";
+    var b = Bytes::from_string(s);
     match (b.get(9)) { Some(_) -> println("some"), None -> println("none"), }
 }

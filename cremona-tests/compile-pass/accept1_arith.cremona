@@ -1,4 +1,4 @@
 fun main() {
-    val answer = 40 + 2
+    var answer = 40 + 2
     println(answer)
 }

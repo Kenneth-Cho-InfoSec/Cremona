@@ -1,0 +1,140 @@
+module web;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::net::TcpListener;
+import std::net::tcp_accept;
+import std::net::tcp_read;
+import std::net::tcp_write_str;
+import std::net::tcp_close;
+
+// leafo/lapis-inspired HTTP/1.1 server & request/response micro-framework.
+
+pub struct WebRequest {
+    method: String,
+    path: String,
+    query: String,
+    body: String,
+}
+
+pub struct QueryParams {
+    keys: Vec<String>,
+    vals: Vec<String>,
+}
+
+fun find_substr(s: &String, pat: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var pn: Write<Int64> = bytes_len(&pat);    if (pn == 0) { return start; }
+    var i: Write<Int64> = start;
+    while (i + pn <= n) {
+        var sl = match (bytes_slice(s, i, i + pn)) { Some(v) -> v, None -> "", };
+        if (sl == pat) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun parse_http_request(raw: String): Result<WebRequest, String> {
+    var hdr_end = find_substr(&raw, "\r\n\r\n", 0);
+    var head = if (hdr_end >= 0) {
+        match (bytes_slice(&raw, 0, hdr_end)) { Some(v) -> v, None -> "", }
+    } else { raw.clone() };
+    var body = if (hdr_end >= 0) {
+        match (bytes_slice(&raw, hdr_end + 4, bytes_len(&raw))) { Some(v) -> v, None -> "", }
+    } else { "" };
+
+    var sp1 = find_substr(&head, " ", 0);
+    if (sp1 <= 0) { return Err("bad HTTP request line"); }
+    var sp2 = find_substr(&head, " ", sp1 + 1);
+    if (sp2 <= sp1 + 1) { return Err("bad HTTP request target"); }
+
+    var method = match (bytes_slice(&head, 0, sp1)) { Some(v) -> v, None -> "", };
+    var target = match (bytes_slice(&head, sp1 + 1, sp2)) { Some(v) -> v, None -> "/", };
+    var qpos = find_substr(&target, "?", 0);
+    var path = if (qpos >= 0) {
+        match (bytes_slice(&target, 0, qpos)) { Some(v) -> v, None -> "/", }
+    } else { target.clone() };
+    var query = if (qpos >= 0) {
+        match (bytes_slice(&target, qpos + 1, bytes_len(&target))) { Some(v) -> v, None -> "", }
+    } else { "" };
+
+    return Ok(WebRequest { method: method, path: path, query: query, body: body });
+}
+
+pub fun parse_query(q: String): QueryParams {
+    var keys: Write<Vec<String>> = vec![];    var vals: Write<Vec<String>> = vec![];    var n: Int64 = bytes_len(&q);
+    var pos: Write<Int64> = 0;
+    while (pos < n) {
+        var amp = find_substr(&q, "&", pos);
+        var end_p = if (amp >= 0) { amp } else { n };
+        var pair = match (bytes_slice(&q, pos, end_p)) { Some(v) -> v, None -> "", };
+        var eq = find_substr(&pair, "=", 0);
+        if (eq > 0) {
+            keys.push(match (bytes_slice(&pair, 0, eq)) { Some(v) -> v, None -> "", });
+            vals.push(match (bytes_slice(&pair, eq + 1, bytes_len(&pair))) { Some(v) -> v, None -> "", });
+        }
+        pos = end_p + 1;
+    }
+    return QueryParams { keys: keys, vals: vals };
+}
+
+pub fun query_get(qp: &QueryParams, key: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < qp.keys.len()) {
+        if (qp.keys[i] == key) { return Some(qp.vals[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+fun status_text(code: Int64): String {
+    if (code == 200) { return "OK"; }
+    if (code == 201) { return "Created"; }
+    if (code == 204) { return "No Content"; }
+    if (code == 301) { return "Moved Permanently"; }
+    if (code == 302) { return "Found"; }
+    if (code == 304) { return "Not Modified"; }
+    if (code == 400) { return "Bad Request"; }
+    if (code == 401) { return "Unauthorized"; }
+    if (code == 403) { return "Forbidden"; }
+    if (code == 404) { return "Not Found"; }
+    if (code == 405) { return "Method Not Allowed"; }
+    if (code == 409) { return "Conflict"; }
+    if (code == 422) { return "Unprocessable Entity"; }
+    if (code == 429) { return "Too Many Requests"; }
+    if (code == 500) { return "Internal Server Error"; }
+    if (code == 502) { return "Bad Gateway"; }
+    if (code == 503) { return "Service Unavailable"; }
+    return "Unknown";
+}
+
+pub fun build_response(status: Int64, content_type: String, body: String): String {
+    var blen: Write<Int64> = bytes_len(&body);    return "HTTP/1.1 " + to_string(status) + " " + status_text(status) + "\r\n" +
+        "Content-Type: " + content_type + "\r\n" +
+        "Content-Length: " + to_string(blen) + "\r\n" +
+        "Connection: close\r\n\r\n" + body;
+}
+
+pub fun response_text(status: Int64, text: String): String {
+    return build_response(status, "text/plain; charset=utf-8", text);
+}
+
+pub fun response_json(status: Int64, json: String): String {
+    return build_response(status, "application/json", json);
+}
+
+pub fun response_html(status: Int64, html: String): String {
+    return build_response(status, "text/html; charset=utf-8", html);
+}
+
+pub fun serve_one_with(listener: &TcpListener, status: Int64, content_type: String, resp_body: String): Result<WebRequest, String> {
+    var conn = tcp_accept(listener)?;
+    var raw = tcp_read(&conn, 8192)?;
+    var req = parse_http_request(raw)?;
+    var _w = tcp_write_str(&conn, build_response(status, content_type, resp_body))?;
+    var _c = tcp_close(conn);
+    return Ok(req);
+}
+
+pub fun serve_one(listener: &TcpListener, resp_body: String): Result<WebRequest, String> {
+    return serve_one_with(listener, 200, "text/plain; charset=utf-8", resp_body);
+}

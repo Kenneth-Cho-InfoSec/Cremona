@@ -1,0 +1,13 @@
+// std::bit: 64-bit bitwise and 32/64-bit rotate operations.
+module std.bit;
+
+pub fun band(a: Int64, b: Int64): Int64 { return bit_and(a, b); }
+pub fun bor(a: Int64, b: Int64): Int64 { return bit_or(a, b); }
+pub fun bxor(a: Int64, b: Int64): Int64 { return bit_xor(a, b); }
+pub fun bnot(a: Int64): Int64 { return bit_not(a); }
+pub fun lshift(a: Int64, n: Int64): Int64 { return bit_lshift(a, n); }
+pub fun rshift(a: Int64, n: Int64): Int64 { return bit_rshift(a, n); }
+pub fun arshift(a: Int64, n: Int64): Int64 { return bit_arshift(a, n); }
+pub fun rotl32(a: Int64, n: Int64): Int64 { return bit_rotl32(a, n); }
+pub fun rotr32(a: Int64, n: Int64): Int64 { return bit_rotr32(a, n); }
+pub fun rotr64(a: Int64, n: Int64): Int64 { return bit_rotr64(a, n); }

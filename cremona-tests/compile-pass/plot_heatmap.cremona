@@ -2,7 +2,7 @@ import std::plot::plot_heatmap;
 import std::plot::plot_svg;
 
 fun main() {
-    val m = match (mat_from_rows(vec![vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 6.0]])) {
+    var m = match (mat_from_rows(vec![vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 6.0]])) {
         Ok(v) -> v,
         Err(_) -> mat_zeros(0, 0),
     };

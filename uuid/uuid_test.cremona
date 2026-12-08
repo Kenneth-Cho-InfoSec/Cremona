@@ -1,0 +1,12 @@
+import uuid::uuid_v4;
+import uuid::uuid_is_valid;
+
+let Ok(u1) = uuid_v4() else { return 1; };
+let Ok(u2) = uuid_v4() else { return 1; };
+println(u1);
+println(u2);
+if (!uuid_is_valid(u1.clone()) || !uuid_is_valid(u2.clone()) || u1 == u2) {
+    return 1;
+}
+if (uuid_is_valid("not-a-uuid")) { return 1; }
+return 0;

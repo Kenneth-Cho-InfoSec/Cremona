@@ -1,0 +1,64 @@
+module url;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// URL parser inspired by LuaSocket's socket.url.
+
+pub struct ParsedUrl {
+    scheme: String,
+    host: String,
+    port: Int64,
+    path: String,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) {
+        Some(v) -> v,
+        None -> "",
+    }
+}
+
+fun find_substr(s: &String, pat: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var pn: Write<Int64> = bytes_len(&pat);    if (pn == 0) { return start; }
+    var i: Write<Int64> = start;
+    while (i + pn <= n) {
+        var sl = match (bytes_slice(s, i, i + pn)) { Some(v) -> v, None -> "", };
+        if (sl == pat) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun parse_url(raw: String): Result<ParsedUrl, String> {
+    var n: Write<Int64> = bytes_len(&raw);    var sep = find_substr(&raw, "://", 0);
+    if (sep <= 0) {
+        return Err("missing URL scheme: " + raw);
+    }
+    var scheme = match (bytes_slice(&raw, 0, sep)) { Some(v) -> v, None -> "", };
+    var auth_start = sep + 3;
+    var slash_pos = find_substr(&raw, "/", auth_start);
+    var auth_end = if (slash_pos >= 0) { slash_pos } else { n };
+    var auth = match (bytes_slice(&raw, auth_start, auth_end)) { Some(v) -> v, None -> "", };
+    if (auth == "") {
+        return Err("missing URL host: " + raw);
+    }
+    var path = if (slash_pos >= 0) {
+        match (bytes_slice(&raw, slash_pos, n)) { Some(v) -> v, None -> "/", }
+    } else {
+        "/"
+    };
+
+    var colon = find_substr(&auth, ":", 0);
+    var default_port: Write<Int64> = if (scheme == "https") { 443 } else { 80 };    if (colon >= 0) {
+        var host = match (bytes_slice(&auth, 0, colon)) { Some(v) -> v, None -> "", };
+        var port_s = match (bytes_slice(&auth, colon + 1, bytes_len(&auth))) { Some(v) -> v, None -> "", };
+        let Some(p) = port_s.parse_int() else {
+            return Err("invalid port: " + port_s);
+        };
+        return Ok(ParsedUrl { scheme: scheme, host: host, port: p, path: path });
+    }
+    return Ok(ParsedUrl { scheme: scheme, host: auth, port: default_port, path: path });
+}

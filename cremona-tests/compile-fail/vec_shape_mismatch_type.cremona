@@ -1,7 +1,7 @@
 fun main() {
-    val a = vec![1.0, 2.0]
-    val b = vec![1, 2]
-    val m = match (a.mul(b)) {
+    var a = vec![1.0, 2.0]
+    var b = vec![1, 2]
+    var m = match (a.mul(b)) {
         Ok(v) -> v,
         Err(e) -> a,
     }

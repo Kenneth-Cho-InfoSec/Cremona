@@ -1,0 +1,22 @@
+import heap::MinHeap;
+import heap::heap_new;
+import heap::heap_push;
+import heap::heap_pop;
+import heap::heap_len;
+
+var h: Write<MinHeap> = heap_new();
+h = heap_push(h, 30, 3);
+h = heap_push(h, 10, 1);
+h = heap_push(h, 20, 2);
+if (heap_len(&h) != 3) { return 1; }
+
+var p1 = heap_pop(h);
+var id1: Write<Int64> = match (p1.item) { Some(it) -> it.id, None -> -1, };h = p1.heap;
+if (id1 != 1) { return 1; }
+
+var p2 = heap_pop(h);
+var id2: Write<Int64> = match (p2.item) { Some(it) -> it.id, None -> -1, };h = p2.heap;
+if (id2 != 2) { return 1; }
+
+println("heap ok: " + to_string(id1) + "," + to_string(id2));
+return 0;

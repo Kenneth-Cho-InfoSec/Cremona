@@ -1,0 +1,37 @@
+module camera2d;
+
+// vrld/hump.camera-inspired 2D camera with world <-> screen coordinate transforms.
+
+pub struct Camera2D {
+    x: Float64,
+    y: Float64,
+    scale: Float64,
+    rot: Float64,
+}
+
+pub struct Pt2 {
+    x: Float64,
+    y: Float64,
+}
+
+pub fun cam_new(x: Float64, y: Float64, scale: Float64, rot: Float64): Camera2D {
+    Camera2D { x: x, y: y, scale: scale, rot: rot }
+}
+
+pub fun cam_to_screen(c: &Camera2D, wx: Float64, wy: Float64, vw: Float64, vh: Float64): Pt2 {
+    var dx = wx - c.x;
+    var dy = wy - c.y;
+    var co = cos(c.rot);
+    var si = sin(c.rot);
+    var rx = dx * co - dy * si;
+    var ry = dx * si + dy * co;
+    return Pt2 { x: rx * c.scale + vw * 0.5, y: ry * c.scale + vh * 0.5 };
+}
+
+pub fun cam_to_world(c: &Camera2D, sx: Float64, sy: Float64, vw: Float64, vh: Float64): Pt2 {
+    var dx = (sx - vw * 0.5) / c.scale;
+    var dy = (sy - vh * 0.5) / c.scale;
+    var co = cos(0.0 - c.rot);
+    var si = sin(0.0 - c.rot);
+    return Pt2 { x: dx * co - dy * si + c.x, y: dx * si + dy * co + c.y };
+}

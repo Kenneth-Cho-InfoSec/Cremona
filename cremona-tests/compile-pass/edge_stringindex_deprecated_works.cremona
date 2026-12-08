@@ -1,6 +1,6 @@
 fun main() {
     var m = StringIndex::new();
-    val idx = m.get_or_insert("a");
+    var idx = m.get_or_insert("a");
     println(m.contains("a"));
     match (m.get("a")) { Some(v) -> println(v), None -> println(-1), }
 }

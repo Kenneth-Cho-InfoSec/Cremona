@@ -1,0 +1,45 @@
+module sqlite;
+
+// LuaDist/lsqlite3-inspired SQLite3 driver (via libsqlite3.so.0 dlopen).
+
+foreign "C" {
+    fun sqlite3_libversion_number(): Int32;
+    fun sqlite3_threadsafe(): Int32;
+}
+
+pub struct SqliteDb {
+    handle: Int64,
+}
+
+pub fun sqlite_version(): Int64 {
+    return sqlite3_libversion_number() as Int64;
+}
+
+pub fun sqlite_is_threadsafe(): Bool {
+    return sqlite3_threadsafe() != 0;
+}
+
+pub fun open(path: String): Result<SqliteDb, String> {
+    var h = sqlite_open_db(path)?;
+    return Ok(SqliteDb { handle: h });
+}
+
+pub fun open_memory(): Result<SqliteDb, String> {
+    return open(":memory:");
+}
+
+pub fun exec(db: &SqliteDb, sql: String): Result<Int64, String> {
+    return sqlite_exec_sql(db.handle, sql);
+}
+
+pub fun query(db: &SqliteDb, sql: String): Result<Vec<Vec<String>>, String> {
+    return sqlite_query_sql(db.handle, sql);
+}
+
+pub fun last_insert_rowid(db: &SqliteDb): Int64 {
+    return sqlite_last_rowid(db.handle);
+}
+
+pub fun close(db: SqliteDb): Int64 {
+    return sqlite_close_db(db.handle);
+}

@@ -1,8 +1,8 @@
 fun main() {
-    val b = Bytes::from_string("hello");
-    val v = b.view(0-5, 99);
+    var b = Bytes::from_string("hello");
+    var v = b.view(0-5, 99);
     println(v.len());
     match (v.to_string()) { Ok(s) -> println(s), Err(_) -> println("err"), }
-    val v2 = b.view(2, 2);
+    var v2 = b.view(2, 2);
     println(v2.len());
 }

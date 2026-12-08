@@ -1,6 +1,6 @@
 fun bump(v: Int64): Int64 { return v + 1; }
 fun main() {
-    var m: Map<String,Int64> = Map<String,Int64>::new();
-    val _ = m.update("a", bump);
+    var m: Write<Map<String,Int64>> = Map<String,Int64>::new();
+    var _ = m.update("a", bump);
     match (m.get("a")) { Some(v) -> println(v), None -> println(-1), }
 }

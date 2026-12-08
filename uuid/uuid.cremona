@@ -1,0 +1,53 @@
+module uuid;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::rshift;
+
+// Tieske/uuid-inspired RFC 4122 UUID v4 generator & validator.
+
+fun hex_byte(v: Int64): String {
+    var h: Write<String> = "0123456789abcdef";
+    var hi = band(rshift(v, 4), 15);
+    var lo = band(v, 15);
+    var s1 = match (bytes_slice(&h, hi, hi + 1)) { Some(x) -> x, None -> "0", };
+    var s2 = match (bytes_slice(&h, lo, lo + 1)) { Some(x) -> x, None -> "0", };
+    return s1 + s2;
+}
+
+pub fun uuid_v4(): Result<String, String> {
+    var b: Write<Vec<Int64>> = sys_urandom_bytes(16)?;
+    b[6] = bor(band(b[6], 15), 64);
+    b[8] = bor(band(b[8], 63), 128);
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < 16) {
+        if (i == 4 || i == 6 || i == 8 || i == 10) {
+            out = out + "-";
+        }
+        out = out + hex_byte(b[i]);
+        i = i + 1;
+    }
+    return Ok(out);
+}
+
+fun is_hex(c: Int64): Bool {
+    (c >= 48 && c <= 57) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70)
+}
+
+pub fun uuid_is_valid(s: String): Bool {
+    if (bytes_len(&s) != 36) { return false; }
+    var i: Write<Int64> = 0;
+    while (i < 36) {
+        var c: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> -1 as Int64, };        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (c != 45) { return false; }
+        } else {
+            if (!is_hex(c)) { return false; }
+        }
+        i = i + 1;
+    }
+    return true;
+}

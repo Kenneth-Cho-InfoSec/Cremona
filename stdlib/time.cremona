@@ -27,7 +27,7 @@ pub fun time_from_hms(h: Int64, mi: Int64, s: Int64): Option<Time> {
     if (s < (0 as Int64) || s > (59 as Int64)) {
         return None;
     }
-    val nanos = ((h * (60 as Int64) + mi) * (60 as Int64) + s) * 1000000000;
+    var nanos = ((h * (60 as Int64) + mi) * (60 as Int64) + s) * 1000000000;
     return Some(Time { nanos: nanos });
 }
 
@@ -70,7 +70,7 @@ pub fun time_parse(s: String): Option<Time> {
 }
 
 pub fun duration_from_hms(h: Int64, mi: Int64, s: Int64): Duration {
-    val nanos = ((h * (60 as Int64) + mi) * (60 as Int64) + s) * 1000000000;
+    var nanos = ((h * (60 as Int64) + mi) * (60 as Int64) + s) * 1000000000;
     return Duration { nanos: nanos };
 }
 

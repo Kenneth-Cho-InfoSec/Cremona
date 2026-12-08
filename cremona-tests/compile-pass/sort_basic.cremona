@@ -9,7 +9,7 @@ fun main() {
     var one = vec![42];
     one.sort();
     println(one);
-    var mt: Vec<Int32> = vec![];
+    var mt: Write<Vec<Int32>> = vec![];
     mt.sort();
     println(mt.len());
     // Float64 with NaN (sorts last) and signed values.
@@ -25,10 +25,10 @@ fun main() {
     b.sort();
     println(b);
     // order() permutation + stability (ties keep original positions).
-    val t = vec![30, 10, 20, 10, 30];
+    var t = vec![30, 10, 20, 10, 30];
     println(t.order());
-    val u = vec![2.5, 1.5];
+    var u = vec![2.5, 1.5];
     println(u.order());
-    val e: Vec<Int64> = vec![];
+    var e: Vec<Int64> = vec![];
     println(e.order().len());
 }

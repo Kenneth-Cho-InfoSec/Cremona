@@ -1,4 +1,4 @@
-global val PI: Float64 = 3.14;
+global var PI: Float64 = 3.14;
 
 fun main() {
     PI = 4.0;

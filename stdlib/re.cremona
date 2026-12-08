@@ -106,15 +106,15 @@ struct ReParser {
 // Copies only (mid-function returns of owned state are forbidden).
 
 fun new_parser(pat: String): ReParser {
-    val k: Vec<Int64> = vec![];
-    val l: Vec<Int64> = vec![];
-    val r: Vec<Int64> = vec![];
-    val c: Vec<Int64> = vec![];
-    val cl: Vec<Int64> = vec![];
-    val cc: Vec<Int64> = vec![];
-    val clo: Vec<Int64> = vec![];
-    val chi: Vec<Int64> = vec![];
-    val cn: Vec<Int64> = vec![];
+    var k: Write<Vec<Int64>> = vec![];
+    var l: Write<Vec<Int64>> = vec![];
+    var r: Write<Vec<Int64>> = vec![];
+    var c: Write<Vec<Int64>> = vec![];
+    var cl: Write<Vec<Int64>> = vec![];
+    var cc: Write<Vec<Int64>> = vec![];
+    var clo: Write<Vec<Int64>> = vec![];
+    var chi: Write<Vec<Int64>> = vec![];
+    var cn: Write<Vec<Int64>> = vec![];
     return ReParser { pat: pat.clone(), pos: 0 as Int64, ok: true, kind: k, left: l, right: r, ch: c, cls: cl, cls_c: cc, cls_lo: clo, cls_hi: chi, cls_neg: cn };
 }
 
@@ -166,17 +166,17 @@ fun parse_alt(p: ReParser): ReParser {
 }
 
 fun parse_alt_inner(p: ReParser): ReParser {
-    var q = parse_seq(p);
-    var root = 0 as Int64 - 1 as Int64;
+    var q: Write<ReParser> = parse_seq(p);
+    var root: Write<Int64> = 0 as Int64 - 1 as Int64;
     if (q.ok) {
         root = q.kind.len() - (1 as Int64);
     }
-    var more = q.ok && peek_at(q.pos, q.pat.clone()) == (124 as Int64);
+    var more: Write<Bool> = q.ok && peek_at(q.pos, q.pat.clone()) == (124 as Int64);
     while (more) {
         q = adv(q);
         q = parse_seq(q);
         if (q.ok) {
-            val r = q.kind.len() - (1 as Int64);
+            var r = q.kind.len() - (1 as Int64);
             q = mk_node(q, nk_alt(), root, r, 0 as Int64, 0 as Int64);
             root = q.kind.len() - (1 as Int64);
         }
@@ -199,14 +199,14 @@ fun is_atom_end(b: Int64): Bool {
 }
 
 fun parse_seq(p: ReParser): ReParser {
-    var q = p;
-    var empty = true;
-    var root = 0 as Int64 - 1 as Int64;
-    var more = q.ok && !is_atom_end(peek_at(q.pos, q.pat.clone()));
+    var q: Write<ReParser> = p;
+    var empty: Write<Bool> = true;
+    var root: Write<Int64> = 0 as Int64 - 1 as Int64;
+    var more: Write<Bool> = q.ok && !is_atom_end(peek_at(q.pos, q.pat.clone()));
     while (more) {
         q = parse_rep(q);
         if (q.ok) {
-            val r = q.kind.len() - (1 as Int64);
+            var r = q.kind.len() - (1 as Int64);
             if (empty) {
                 root = r;
                 empty = false;
@@ -224,12 +224,12 @@ fun parse_seq(p: ReParser): ReParser {
 }
 
 fun parse_rep(p: ReParser): ReParser {
-    var q = parse_atom(p);
+    var q: Write<ReParser> = parse_atom(p);
     if (q.ok) {
-        val b = peek_at(q.pos, q.pat.clone());
+        var b = peek_at(q.pos, q.pat.clone());
         if (b == (42 as Int64) || b == (43 as Int64) || b == (63 as Int64)) {
             q = adv(q);
-            val inner = q.kind.len() - (1 as Int64);
+            var inner = q.kind.len() - (1 as Int64);
             if (b == (42 as Int64)) {
                 q = mk_node(q, nk_star(), inner, 0 as Int64, 0 as Int64, 0 as Int64);
             }
@@ -247,9 +247,9 @@ fun parse_rep(p: ReParser): ReParser {
 // Branches share `p` under an if/else-expression (arms join moves, so
 // each arm moves freely; tails carry values, never `return`).
 fun parse_atom(p: ReParser): ReParser {
-    val b = peek_at(p.pos, p.pat.clone());
+    var b = peek_at(p.pos, p.pat.clone());
     return if (b == (40 as Int64)) {
-        var q = adv(p);
+        var q: Write<ReParser> = adv(p);
         q = parse_alt(q);
         if (q.ok && peek_at(q.pos, q.pat.clone()) != (41 as Int64)) {
             q = poison_p(q);
@@ -259,18 +259,18 @@ fun parse_atom(p: ReParser): ReParser {
         }
         q
     } else if (b == (91 as Int64)) {
-        var q = adv(p);
+        var q: Write<ReParser> = adv(p);
         parse_class(q)
     } else if (b == (46 as Int64)) {
-        var q = adv(p);
+        var q: Write<ReParser> = adv(p);
         q = mk_node(q, nk_any(), 0 as Int64, 0 as Int64, 0 as Int64, 0 as Int64);
         q
     } else if (b == (92 as Int64)) {
-        val e = peek2_at(p.pos, p.pat.clone());
+        var e = peek2_at(p.pos, p.pat.clone());
         if (e == (0 as Int64 - 1 as Int64)) {
             poison_p(p)
         } else {
-            var q = adv(p);
+            var q: Write<ReParser> = adv(p);
             q = adv(q);
             q = mk_node(q, nk_lit(), 0 as Int64, 0 as Int64, e, 0 as Int64);
             q
@@ -282,22 +282,22 @@ fun parse_atom(p: ReParser): ReParser {
     } else if (b == (41 as Int64) || b == (124 as Int64)) {
         poison_p(p)
     } else {
-        var q = adv(p);
+        var q: Write<ReParser> = adv(p);
         q = mk_node(q, nk_lit(), 0 as Int64, 0 as Int64, b, 0 as Int64);
         q
     };
 }
 
 fun parse_class(p: ReParser): ReParser {
-    var q = p;
-    var neg = false;
+    var q: Write<ReParser> = p;
+    var neg: Write<Bool> = false;
     if (peek_at(q.pos, q.pat.clone()) == (94 as Int64)) {
         neg = true;
         q = adv(q);
     }
-    val cid = q.cls_neg.len();
-    var negv: Vec<Int64> = vec![];
-    var ni = 0 as Int64;
+    var cid = q.cls_neg.len();
+    var negv: Write<Vec<Int64>> = vec![];
+    var ni: Write<Int64> = 0 as Int64;
     while (ni < q.cls_neg.len()) {
         negv.push(q.cls_neg[ni]);
         ni = ni + (1 as Int64);
@@ -308,13 +308,13 @@ fun parse_class(p: ReParser): ReParser {
         negv.push(0 as Int64);
     }
     q = ReParser { pat: q.pat.clone(), pos: q.pos, ok: q.ok, kind: q.kind.clone(), left: q.left.clone(), right: q.right.clone(), ch: q.ch.clone(), cls: q.cls.clone(), cls_c: q.cls_c.clone(), cls_lo: q.cls_lo.clone(), cls_hi: q.cls_hi.clone(), cls_neg: negv };
-    var first = true;
-    var has_any = false;
-    var done = false;
+    var first: Write<Bool> = true;
+    var has_any: Write<Bool> = false;
+    var done: Write<Bool> = false;
     // No mid-function returns below (only the tail): failures poison
     // `ok` and every later step gates on it.
     while (q.ok && !done) {
-        val b = peek_at(q.pos, q.pat.clone());
+        var b = peek_at(q.pos, q.pat.clone());
         if (b == (0 as Int64 - 1 as Int64)) {
             q = poison_p(q);
         }
@@ -329,9 +329,9 @@ fun parse_class(p: ReParser): ReParser {
             }
         }
         if (q.ok && !done) {
-            var lo = b;
+            var lo: Write<Int64> = b;
             if (b == (92 as Int64)) {
-                val e = peek2_at(q.pos, q.pat.clone());
+                var e = peek2_at(q.pos, q.pat.clone());
                 if (e == (0 as Int64 - 1 as Int64)) {
                     q = poison_p(q);
                 }
@@ -343,10 +343,10 @@ fun parse_class(p: ReParser): ReParser {
             if (q.ok) {
                 q = adv(q);
                 first = false;
-                val is_range = peek_at(q.pos, q.pat.clone()) == (45 as Int64) && peek2_at(q.pos, q.pat.clone()) != (93 as Int64) && peek2_at(q.pos, q.pat.clone()) != (0 as Int64 - 1 as Int64);
+                var is_range = peek_at(q.pos, q.pat.clone()) == (45 as Int64) && peek2_at(q.pos, q.pat.clone()) != (93 as Int64) && peek2_at(q.pos, q.pat.clone()) != (0 as Int64 - 1 as Int64);
                 if (is_range) {
                     q = adv(q);
-                    var hi = peek_at(q.pos, q.pat.clone());
+                    var hi: Write<Int64> = peek_at(q.pos, q.pat.clone());
                     if (hi == (92 as Int64)) {
                         hi = peek2_at(q.pos, q.pat.clone());
                         if (hi == (0 as Int64 - 1 as Int64)) {
@@ -399,9 +399,9 @@ struct EmitOut { b: ReBuild, idx: Int64 }
 struct BuildOut { b: ReBuild, f: ReFrag }
 
 fun new_build(): ReBuild {
-    val o: Vec<Int64> = vec![];
-    val x: Vec<Int64> = vec![];
-    val y: Vec<Int64> = vec![];
+    var o: Write<Vec<Int64>> = vec![];
+    var x: Write<Vec<Int64>> = vec![];
+    var y: Write<Vec<Int64>> = vec![];
     return ReBuild { op: o, x: x, y: y };
 }
 
@@ -412,17 +412,17 @@ fun emit_state(b: &ReBuild, o: Int64, x: Int64, y: Int64): EmitOut {
     op.push(o);
     xx.push(x);
     yy.push(y);
-    val idx = op.len() - (1 as Int64);
+    var idx = op.len() - (1 as Int64);
     return EmitOut { b: ReBuild { op: op, x: xx, y: yy }, idx: idx };
 }
 
 fun patch_outs(b: &ReBuild, outs: Vec<Int64>, target: Int64): ReBuild {
-    var xx = b.x.clone();
-    var yy = b.y.clone();
-    var i = 0 as Int64;
+    var xx: Write<Vec<Int64>> = b.x.clone();
+    var yy: Write<Vec<Int64>> = b.y.clone();
+    var i: Write<Int64> = 0 as Int64;
     while (i < outs.len()) {
-        val e = outs[i];
-        val idx = e / (2 as Int64);
+        var e = outs[i];
+        var idx = e / (2 as Int64);
         if (e - idx * (2 as Int64) == (0 as Int64)) {
             xx[idx] = target;
         } else {
@@ -434,13 +434,13 @@ fun patch_outs(b: &ReBuild, outs: Vec<Int64>, target: Int64): ReBuild {
 }
 
 fun concat_outs(a: Vec<Int64>, b: Vec<Int64>): Vec<Int64> {
-    var o: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var o: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < a.len()) {
         o.push(a[i]);
         i = i + (1 as Int64);
     }
-    var j = 0 as Int64;
+    var j: Write<Int64> = 0 as Int64;
     while (j < b.len()) {
         o.push(b[j]);
         j = j + (1 as Int64);
@@ -449,7 +449,7 @@ fun concat_outs(a: Vec<Int64>, b: Vec<Int64>): Vec<Int64> {
 }
 
 fun eps_frag(): ReFrag {
-    val o: Vec<Int64> = vec![];
+    var o: Write<Vec<Int64>> = vec![];
     return ReFrag { start: 0 as Int64 - 1 as Int64, outs: o };
 }
 
@@ -462,109 +462,109 @@ fun clone_build(b: &ReBuild): ReBuild {
 // One joining if/else-expression (tails only, never `return`): every
 // arm moves `b`/`p` freely and the join forgives, exactly like `match`.
 fun build_node(b: &ReBuild, p: &ReParser, node: Int64): BuildOut {
-    val k = p.kind[node];
+    var k = p.kind[node];
     return if (k == nk_lit()) {
-        val e0 = emit_state(b, op_lit(), p.ch[node], 0 as Int64 - 1 as Int64);
-        var o0: Vec<Int64> = vec![];
+        var e0 = emit_state(b, op_lit(), p.ch[node], 0 as Int64 - 1 as Int64);
+        var o0: Write<Vec<Int64>> = vec![];
         o0.push(e0.idx * (2 as Int64) + (1 as Int64));
-        val i0 = e0.idx;
+        var i0 = e0.idx;
         BuildOut { b: e0.b, f: ReFrag { start: i0, outs: o0 } }
     } else if (k == nk_any()) {
-        val e1 = emit_state(b, op_any(), 0 as Int64 - 1 as Int64, 0 as Int64 - 1 as Int64);
-        var o1: Vec<Int64> = vec![];
+        var e1 = emit_state(b, op_any(), 0 as Int64 - 1 as Int64, 0 as Int64 - 1 as Int64);
+        var o1: Write<Vec<Int64>> = vec![];
         o1.push(e1.idx * (2 as Int64));
-        val i1 = e1.idx;
+        var i1 = e1.idx;
         BuildOut { b: e1.b, f: ReFrag { start: i1, outs: o1 } }
     } else if (k == nk_class()) {
-        val e2 = emit_state(b, op_class(), p.cls[node], 0 as Int64 - 1 as Int64);
-        var o2: Vec<Int64> = vec![];
+        var e2 = emit_state(b, op_class(), p.cls[node], 0 as Int64 - 1 as Int64);
+        var o2: Write<Vec<Int64>> = vec![];
         o2.push(e2.idx * (2 as Int64) + (1 as Int64));
-        val i2 = e2.idx;
+        var i2 = e2.idx;
         BuildOut { b: e2.b, f: ReFrag { start: i2, outs: o2 } }
     } else if (k == nk_empty()) {
         BuildOut { b: clone_build(b), f: eps_frag() }
     } else if (k == nk_seq()) {
-        val l3 = build_node(b, p, p.left[node]);
-        val r3 = build_node(&l3.b, p, p.right[node]);
-        val ls = l3.f.start;
-        val rs = r3.f.start;
-        val lo = l3.f.outs.clone();
-        val ro = r3.f.outs.clone();
+        var l3 = build_node(b, p, p.left[node]);
+        var r3 = build_node(&l3.b, p, p.right[node]);
+        var ls = l3.f.start;
+        var rs = r3.f.start;
+        var lo = l3.f.outs.clone();
+        var ro = r3.f.outs.clone();
         if (ls == (0 as Int64 - 1 as Int64)) {
             BuildOut { b: clone_build(&r3.b), f: ReFrag { start: rs, outs: ro } }
         } else if (rs == (0 as Int64 - 1 as Int64)) {
             BuildOut { b: clone_build(&r3.b), f: ReFrag { start: ls, outs: lo } }
         } else {
-            val b4 = patch_outs(&r3.b, lo, rs);
+            var b4 = patch_outs(&r3.b, lo, rs);
             BuildOut { b: b4, f: ReFrag { start: ls, outs: ro } }
         }
     } else if (k == nk_alt()) {
-        val l5 = build_node(b, p, p.left[node]);
-        val r5 = build_node(&l5.b, p, p.right[node]);
-        val le = l5.f.start == (0 as Int64 - 1 as Int64);
-        val re = r5.f.start == (0 as Int64 - 1 as Int64);
+        var l5 = build_node(b, p, p.left[node]);
+        var r5 = build_node(&l5.b, p, p.right[node]);
+        var le = l5.f.start == (0 as Int64 - 1 as Int64);
+        var re = r5.f.start == (0 as Int64 - 1 as Int64);
         if (le && re) {
             BuildOut { b: r5.b, f: eps_frag() }
         } else if (le) {
-            val e6 = emit_state(&r5.b, op_split(), r5.f.start, 0 as Int64 - 1 as Int64);
-            var o6: Vec<Int64> = vec![];
+            var e6 = emit_state(&r5.b, op_split(), r5.f.start, 0 as Int64 - 1 as Int64);
+            var o6: Write<Vec<Int64>> = vec![];
             o6.push(e6.idx * (2 as Int64) + (1 as Int64));
-            val i6 = e6.idx;
+            var i6 = e6.idx;
             BuildOut { b: e6.b, f: ReFrag { start: i6, outs: o6 } }
         } else if (re) {
-            val e7 = emit_state(&r5.b, op_split(), l5.f.start, 0 as Int64 - 1 as Int64);
-            var o7: Vec<Int64> = vec![];
+            var e7 = emit_state(&r5.b, op_split(), l5.f.start, 0 as Int64 - 1 as Int64);
+            var o7: Write<Vec<Int64>> = vec![];
             o7.push(e7.idx * (2 as Int64) + (1 as Int64));
-            val i7 = e7.idx;
+            var i7 = e7.idx;
             BuildOut { b: e7.b, f: ReFrag { start: i7, outs: o7 } }
         } else {
-            val e8 = emit_state(&r5.b, op_split(), l5.f.start, r5.f.start);
-            val i8 = e8.idx;
+            var e8 = emit_state(&r5.b, op_split(), l5.f.start, r5.f.start);
+            var i8 = e8.idx;
             BuildOut { b: e8.b, f: ReFrag { start: i8, outs: concat_outs(l5.f.outs.clone(), r5.f.outs.clone()) } }
         }
     } else if (k == nk_star()) {
-        val l9 = build_node(b, p, p.left[node]);
+        var l9 = build_node(b, p, p.left[node]);
         if (l9.f.start == (0 as Int64 - 1 as Int64)) {
             BuildOut { b: l9.b, f: eps_frag() }
         } else {
-            val e10 = emit_state(&l9.b, op_split(), l9.f.start, 0 as Int64 - 1 as Int64);
-            val b11 = patch_outs(&e10.b, l9.f.outs.clone(), e10.idx);
-            var o10: Vec<Int64> = vec![];
+            var e10 = emit_state(&l9.b, op_split(), l9.f.start, 0 as Int64 - 1 as Int64);
+            var b11 = patch_outs(&e10.b, l9.f.outs.clone(), e10.idx);
+            var o10: Write<Vec<Int64>> = vec![];
             o10.push(e10.idx * (2 as Int64) + (1 as Int64));
-            val i10 = e10.idx;
+            var i10 = e10.idx;
             BuildOut { b: b11, f: ReFrag { start: i10, outs: o10 } }
         }
     } else if (k == nk_plus()) {
-        val l12 = build_node(b, p, p.left[node]);
+        var l12 = build_node(b, p, p.left[node]);
         if (l12.f.start == (0 as Int64 - 1 as Int64)) {
             BuildOut { b: l12.b, f: eps_frag() }
         } else {
-            val e13 = emit_state(&l12.b, op_split(), l12.f.start, 0 as Int64 - 1 as Int64);
-            val b14 = patch_outs(&e13.b, l12.f.outs.clone(), e13.idx);
-            var o13: Vec<Int64> = vec![];
+            var e13 = emit_state(&l12.b, op_split(), l12.f.start, 0 as Int64 - 1 as Int64);
+            var b14 = patch_outs(&e13.b, l12.f.outs.clone(), e13.idx);
+            var o13: Write<Vec<Int64>> = vec![];
             o13.push(e13.idx * (2 as Int64) + (1 as Int64));
-            val i13 = e13.idx;
+            var i13 = e13.idx;
             BuildOut { b: b14, f: ReFrag { start: l12.f.start, outs: o13 } }
         }
     } else {
         // nk_quest.
-        val l15 = build_node(b, p, p.left[node]);
+        var l15 = build_node(b, p, p.left[node]);
         if (l15.f.start == (0 as Int64 - 1 as Int64)) {
             BuildOut { b: l15.b, f: eps_frag() }
         } else {
-            val e16 = emit_state(&l15.b, op_split(), l15.f.start, 0 as Int64 - 1 as Int64);
-            var o16: Vec<Int64> = vec![];
+            var e16 = emit_state(&l15.b, op_split(), l15.f.start, 0 as Int64 - 1 as Int64);
+            var o16: Write<Vec<Int64>> = vec![];
             o16.push(e16.idx * (2 as Int64) + (1 as Int64));
-            val i16 = e16.idx;
+            var i16 = e16.idx;
             BuildOut { b: e16.b, f: ReFrag { start: i16, outs: concat_outs(l15.f.outs.clone(), o16) } }
         }
     };
 }
 
 fun re_compile(pat: String): Option<ReProg> {
-    var body = pat;
-    var anchored_start = false;
-    var anchored_end = false;
+    var body: Write<String> = pat;
+    var anchored_start: Write<Bool> = false;
+    var anchored_end: Write<Bool> = false;
     if (body.len() > (0 as Int64) && body.byte_at(0 as Int64) == (94 as Int64)) {
         anchored_start = true;
         body = body.slice(1 as Int64, body.len());
@@ -573,8 +573,8 @@ fun re_compile(pat: String): Option<ReProg> {
         anchored_end = true;
         body = body.slice(0 as Int64, body.len() - (1 as Int64));
     }
-    val blen = body.len();
-    val pp = new_parser(body);
+    var blen = body.len();
+    var pp = new_parser(body);
     var p = parse_alt(pp);
     if (!p.ok) {
         return None;
@@ -582,24 +582,24 @@ fun re_compile(pat: String): Option<ReProg> {
     if (p.pos != blen) {
         return None;
     }
-    val root = p.kind.len() - (1 as Int64);
-    val nb = new_build();
-    val ccc = p.cls_c.clone();
-    val clo = p.cls_lo.clone();
-    val chi = p.cls_hi.clone();
-    val cng = p.cls_neg.clone();
+    var root = p.kind.len() - (1 as Int64);
+    var nb = new_build();
+    var ccc = p.cls_c.clone();
+    var clo = p.cls_lo.clone();
+    var chi = p.cls_hi.clone();
+    var cng = p.cls_neg.clone();
     // Entry JMP comes first so state 0 is always the entry (the old
     // append-at-end order left alternations unreachable from state 0).
-    val en0 = emit_state(&nb, op_jmp(), 0 as Int64 - 1 as Int64, 0 as Int64);
-    val out = build_node(&en0.b, &p, root);
-    val me = emit_state(&out.b, op_match(), 0 as Int64, 0 as Int64);
-    val b2 = patch_outs(&me.b, out.f.outs.clone(), me.idx);
-    var start = out.f.start;
+    var en0 = emit_state(&nb, op_jmp(), 0 as Int64 - 1 as Int64, 0 as Int64);
+    var out = build_node(&en0.b, &p, root);
+    var me = emit_state(&out.b, op_match(), 0 as Int64, 0 as Int64);
+    var b2 = patch_outs(&me.b, out.f.outs.clone(), me.idx);
+    var start: Write<Int64> = out.f.start;
     if (start == (0 as Int64 - 1 as Int64)) {
         start = me.idx;
     }
     var eo = b2.op.clone();
-    var ex = b2.x.clone();
+    var ex: Write<Vec<Int64>> = b2.x.clone();
     var ey = b2.y.clone();
     ex[0 as Int64] = start;
     return Some(ReProg { op: eo, x: ex, y: ey, cls_c: ccc, cls_lo: clo, cls_hi: chi, cls_neg: cng, anchored_start: anchored_start, anchored_end: anchored_end });
@@ -608,8 +608,8 @@ fun re_compile(pat: String): Option<ReProg> {
 // ---------- NFA simulation (leftmost, greedy-longest per start) ----------
 
 fun class_hit(prog: &ReProg, cid: Int64, b: Int64): Bool {
-    var hit = false;
-    var i = 0 as Int64;
+    var hit: Write<Bool> = false;
+    var i: Write<Int64> = 0 as Int64;
     while (i < prog.cls_c.len()) {
         if (prog.cls_c[i] == cid && prog.cls_lo[i] <= b && b <= prog.cls_hi[i]) {
             hit = true;
@@ -631,13 +631,13 @@ struct NfaState {
 
 fun nfa_add(prog: &ReProg, st: NfaState, s: Int64): NfaState {
     var clist = st.clist.clone();
-    var gen = st.gen.clone();
-    var stack: Vec<Int64> = vec![];
+    var gen: Write<Vec<Int64>> = st.gen.clone();
+    var stack: Write<Vec<Int64>> = vec![];
     stack.push(s);
     while (stack.len() > (0 as Int64)) {
-        val t = stack[stack.len() - (1 as Int64)];
-        var ns: Vec<Int64> = vec![];
-        var i = 0 as Int64;
+        var t = stack[stack.len() - (1 as Int64)];
+        var ns: Write<Vec<Int64>> = vec![];
+        var i: Write<Int64> = 0 as Int64;
         while (i < stack.len() - (1 as Int64)) {
             ns.push(stack[i]);
             i = i + (1 as Int64);
@@ -650,7 +650,7 @@ fun nfa_add(prog: &ReProg, st: NfaState, s: Int64): NfaState {
             continue;
         }
         gen[t] = st.cur;
-        val o = prog.op[t];
+        var o = prog.op[t];
         if (o == op_split()) {
             stack.push(prog.x[t]);
             stack.push(prog.y[t]);
@@ -666,29 +666,29 @@ fun nfa_add(prog: &ReProg, st: NfaState, s: Int64): NfaState {
 }
 
 fun nfa_start(prog: &ReProg, from: Int64): NfaState {
-    var gen: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var gen: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < prog.op.len()) {
         gen.push(0 as Int64);
         i = i + (1 as Int64);
     }
-    val cl: Vec<Int64> = vec![];
-    val st = NfaState { clist: cl, gen: gen, cur: 1 as Int64 };
+    var cl: Write<Vec<Int64>> = vec![];
+    var st = NfaState { clist: cl, gen: gen, cur: 1 as Int64 };
     return nfa_add(prog, st, from);
 }
 
 fun nfa_next_gen(st: NfaState): NfaState {
-    val cl: Vec<Int64> = vec![];
+    var cl: Write<Vec<Int64>> = vec![];
     return NfaState { clist: cl, gen: st.gen.clone(), cur: st.cur + (1 as Int64) };
 }
 
 fun nfa_step(prog: &ReProg, st: NfaState, b: Int64): NfaState {
-    val items = st.clist.clone();
-    var nx = nfa_next_gen(st);
-    var i = 0 as Int64;
+    var items = st.clist.clone();
+    var nx: Write<NfaState> = nfa_next_gen(st);
+    var i: Write<Int64> = 0 as Int64;
     while (i < items.len()) {
-        val s = items[i];
-        val o = prog.op[s];
+        var s = items[i];
+        var o = prog.op[s];
         if (o == op_lit() && prog.x[s] == b) {
             nx = nfa_add(prog, nx, prog.y[s]);
         }
@@ -704,7 +704,7 @@ fun nfa_step(prog: &ReProg, st: NfaState, b: Int64): NfaState {
 }
 
 fun nfa_accepts(prog: &ReProg, st: &NfaState): Bool {
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < st.clist.len()) {
         if (prog.op[st.clist[i]] == op_match()) {
             return true;
@@ -716,17 +716,17 @@ fun nfa_accepts(prog: &ReProg, st: &NfaState): Bool {
 
 // Match end position from `from`, or -1 (greedy: longest end wins).
 fun re_match_at(prog: &ReProg, s: String, from: Int64): Int64 {
-    val n = s.len();
-    var best = 0 as Int64 - 1 as Int64;
-    var st = nfa_start(prog, 0 as Int64);
+    var n = s.len();
+    var best: Write<Int64> = 0 as Int64 - 1 as Int64;
+    var st: Write<NfaState> = nfa_start(prog, 0 as Int64);
     if (nfa_accepts(prog, &st)) {
         if (!prog.anchored_end || from == n) {
             best = from;
         }
     }
-    var pos = from;
+    var pos: Write<Int64> = from;
     while (pos < n) {
-        val b = s.byte_at(pos);
+        var b = s.byte_at(pos);
         st = nfa_step(prog, st, b);
         pos = pos + (1 as Int64);
         if (nfa_accepts(prog, &st)) {
@@ -744,13 +744,13 @@ fun re_match_at(prog: &ReProg, s: String, from: Int64): Int64 {
 struct ReOut { ok: Bool, prog: ReProg }
 
 fun empty_prog(): ReProg {
-    val o: Vec<Int64> = vec![];
-    val x: Vec<Int64> = vec![];
-    val y: Vec<Int64> = vec![];
-    val c: Vec<Int64> = vec![];
-    val lo: Vec<Int64> = vec![];
-    val hi: Vec<Int64> = vec![];
-    val ng: Vec<Int64> = vec![];
+    var o: Write<Vec<Int64>> = vec![];
+    var x: Write<Vec<Int64>> = vec![];
+    var y: Write<Vec<Int64>> = vec![];
+    var c: Write<Vec<Int64>> = vec![];
+    var lo: Write<Vec<Int64>> = vec![];
+    var hi: Write<Vec<Int64>> = vec![];
+    var ng: Write<Vec<Int64>> = vec![];
     return ReProg { op: o, x: x, y: y, cls_c: c, cls_lo: lo, cls_hi: hi, cls_neg: ng, anchored_start: false, anchored_end: false };
 }
 
@@ -759,15 +759,15 @@ fun re_try(pat: String): ReOut {
 }
 
 pub fun re_detect(pat: String, s: String): Bool {
-    val c = re_try(pat);
+    var c = re_try(pat);
     if (!c.ok) {
         return false;
     }
-    val prog = c.prog;
+    var prog = c.prog;
     if (prog.anchored_start) {
         return re_match_at(&prog, s.clone(), 0 as Int64) != (0 as Int64 - 1 as Int64);
     }
-    var st = 0 as Int64;
+    var st: Write<Int64> = 0 as Int64;
     while (st <= s.len()) {
         if (re_match_at(&prog, s.clone(), st) != (0 as Int64 - 1 as Int64)) {
             return true;
@@ -778,21 +778,21 @@ pub fun re_detect(pat: String, s: String): Bool {
 }
 
 pub fun re_extract(pat: String, s: String): Option<String> {
-    val c = re_try(pat);
+    var c = re_try(pat);
     if (!c.ok) {
         return None;
     }
-    val prog = c.prog;
+    var prog = c.prog;
     if (prog.anchored_start) {
-        val e = re_match_at(&prog, s.clone(), 0 as Int64);
+        var e = re_match_at(&prog, s.clone(), 0 as Int64);
         if (e == (0 as Int64 - 1 as Int64)) {
             return None;
         }
         return Some(s.slice(0 as Int64, e));
     }
-    var st = 0 as Int64;
+    var st: Write<Int64> = 0 as Int64;
     while (st <= s.len()) {
-        val e = re_match_at(&prog, s.clone(), st);
+        var e = re_match_at(&prog, s.clone(), st);
         if (e != (0 as Int64 - 1 as Int64)) {
             return Some(s.slice(st, e));
         }

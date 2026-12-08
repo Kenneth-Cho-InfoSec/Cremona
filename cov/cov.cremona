@@ -1,0 +1,44 @@
+module cov;
+
+// lunarmodules/luacov-inspired line-hit coverage tracker & summary reporter.
+
+pub struct CovTracker {
+    file: String,
+    total_lines: Int64,
+    hits: Vec<Int64>,
+}
+
+pub fun cov_new(file: String, total_lines: Int64): CovTracker {
+    var hits: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < total_lines) {
+        hits.push(0);
+        i = i + 1;
+    }
+    CovTracker { file: file, total_lines: total_lines, hits: hits }
+}
+
+pub fun cov_hit(c: &mut CovTracker, line: Int64) {
+    if (line >= 1 && line <= (*c).total_lines) {
+        var idx = line - 1;
+        (*c).hits[idx] = (*c).hits[idx] + 1;
+    }
+}
+
+pub fun cov_covered_count(c: &CovTracker): Int64 {
+    var n: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i < c.hits.len()) {
+        if (c.hits[i] > 0) { n = n + 1; }
+        i = i + 1;
+    }
+    return n;
+}
+
+pub fun cov_percent(c: &CovTracker): Float64 {
+    if (c.total_lines <= 0) { return 100.0; }
+    return (cov_covered_count(c) as Float64) * 100.0 / (c.total_lines as Float64);
+}
+
+pub fun cov_report(c: &CovTracker): String {
+    return c.file.clone() + ": " + to_string(cov_covered_count(c)) + "/" +
+        to_string(c.total_lines) + " lines (" + to_string(cov_percent(c)) + "%)";
+}

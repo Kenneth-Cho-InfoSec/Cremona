@@ -7,7 +7,7 @@ fun bump(x: &mut Int32) {
 }
 
 fun main() {
-    var a = 5
+    var a: Write<Int32> = 5
     println(get(&a))
     bump(&mut a)
     println(a)

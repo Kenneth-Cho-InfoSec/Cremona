@@ -1,2 +1,2 @@
-val x = 40 + 2;
+var x = 40 + 2;
 println(x);

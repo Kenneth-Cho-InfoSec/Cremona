@@ -1,12 +1,12 @@
-var a = 1
-var b = 2
+var a: Write<Int32> = 1
+var b: Write<Int32> = 2
 a, b = b, a
 println(a, b)
-var x = 1
-var y = 2
-var z = 3
+var x: Write<Int32> = 1
+var y: Write<Int32> = 2
+var z: Write<Int32> = 3
 x, y, z = z, x, y
 println(x, y, z)
-var v = vec![1, 2, 3]
+var v: Write<Vec<Int32>> = vec![1, 2, 3]
 v[0], v[2] = v[2], v[0]
 println(v[0], v[2])

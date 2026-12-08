@@ -1,0 +1,587 @@
+module dkjson;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+
+// Pure-Cremona JSON parser and serializer inspired by dhkolf/dkjson.
+// Uses flat typed-column storage in JsonDoc so node handles are Copy Int64s.
+
+pub struct JsonDoc {
+    kinds: Vec<Int64>,
+    payloads: Vec<Int64>,
+    bools: Vec<Bool>,
+    nums: Vec<Float64>,
+    strs: Vec<String>,
+    arrs: Vec<Vec<Int64>>,
+    obj_keys: Vec<Vec<String>>,
+    obj_vals: Vec<Vec<Int64>>,
+    root: Int64,
+}
+
+struct ParserState {
+    src: String,
+    pos: Int64,
+    len: Int64,
+    doc: JsonDoc,
+}
+
+struct ParseOut {
+    st: ParserState,
+    idx: Int64,
+}
+
+struct StrOut {
+    st: ParserState,
+    s: String,
+}
+
+fun byte_at(src: &String, pos: Int64): Int64 {
+    if (pos < 0 || pos >= bytes_len(src)) {
+        return -1;
+    }
+    var out_b: Write<Int64> = match (bytes_u8(src, pos)) {        Some(b) -> b,
+        None -> -1,
+    };
+    return out_b;
+}
+
+fun is_ws(b: Int64): Bool {
+    b == 32 || b == 9 || b == 10 || b == 13
+}
+
+fun is_digit(b: Int64): Bool {
+    b >= 48 && b <= 57
+}
+
+fun skip_ws_pos(src: &String, start: Int64, len: Int64): Int64 {
+    var p: Write<Int64> = start;
+    while (p < len) {
+        var b = byte_at(src, p);
+        if (is_ws(b)) {
+            p = p + 1;
+        } else {
+            break;
+        }
+    }
+    return p;
+}
+
+fun slice_str(src: &String, lo: Int64, hi: Int64): Result<String, String> {
+    let Some(s) = bytes_slice(src, lo, hi) else {
+        return Err("slice out of bounds");
+    };
+    return Ok(s);
+}
+
+fun byte_str(v: Int64): String {
+    var b = Bytes::from_string(" ");
+    var _w = b.write_u8(v, 0);
+    match (b.to_string()) {
+        Ok(s) -> s,
+        Err(_) -> "",
+    }
+}
+
+fun decode_escape(esc: Int64): Result<String, String> {
+    if (esc == 34) { return Ok("\""); }
+    if (esc == 92) { return Ok("\\"); }
+    if (esc == 47) { return Ok("/"); }
+    if (esc == 98) { return Ok(byte_str(8)); }
+    if (esc == 102) { return Ok(byte_str(12)); }
+    if (esc == 110) { return Ok("\n"); }
+    if (esc == 114) { return Ok("\r"); }
+    if (esc == 116) { return Ok("\t"); }
+    return Err("unsupported escape byte " + to_string(esc));
+}
+
+fun alloc_null(st_in: ParserState): ParseOut {
+    var st: Write<ParserState> = st_in;
+    var id: Write<Int64> = st.doc.kinds.len();    st.doc.kinds.push(0);
+    st.doc.payloads.push(0);
+    return ParseOut { st: st, idx: id };
+}
+
+fun alloc_bool(st_in: ParserState, v: Bool): ParseOut {
+    var st: Write<ParserState> = st_in;
+    var p: Write<Int64> = st.doc.bools.len();    st.doc.bools.push(v);
+    var id: Write<Int64> = st.doc.kinds.len();    st.doc.kinds.push(1);
+    st.doc.payloads.push(p);
+    return ParseOut { st: st, idx: id };
+}
+
+fun alloc_num(st_in: ParserState, v: Float64): ParseOut {
+    var st: Write<ParserState> = st_in;
+    var p: Write<Int64> = st.doc.nums.len();    st.doc.nums.push(v);
+    var id: Write<Int64> = st.doc.kinds.len();    st.doc.kinds.push(2);
+    st.doc.payloads.push(p);
+    return ParseOut { st: st, idx: id };
+}
+
+fun alloc_str(st_in: ParserState, v: String): ParseOut {
+    var st: Write<ParserState> = st_in;
+    var p: Write<Int64> = st.doc.strs.len();    st.doc.strs.push(v);
+    var id: Write<Int64> = st.doc.kinds.len();    st.doc.kinds.push(3);
+    st.doc.payloads.push(p);
+    return ParseOut { st: st, idx: id };
+}
+
+fun alloc_arr(st_in: ParserState, items: Vec<Int64>): ParseOut {
+    var st: Write<ParserState> = st_in;
+    var p: Write<Int64> = st.doc.arrs.len();    st.doc.arrs.push(items);
+    var id: Write<Int64> = st.doc.kinds.len();    st.doc.kinds.push(4);
+    st.doc.payloads.push(p);
+    return ParseOut { st: st, idx: id };
+}
+
+fun alloc_obj(st_in: ParserState, keys: Vec<String>, vals: Vec<Int64>): ParseOut {
+    var st: Write<ParserState> = st_in;
+    var p: Write<Int64> = st.doc.obj_keys.len();    st.doc.obj_keys.push(keys);
+    st.doc.obj_vals.push(vals);
+    var id: Write<Int64> = st.doc.kinds.len();    st.doc.kinds.push(5);
+    st.doc.payloads.push(p);
+    return ParseOut { st: st, idx: id };
+}
+
+fun parse_string_raw(st_in: ParserState): Result<StrOut, String> {
+    var st: Write<ParserState> = st_in;
+    if (byte_at(&st.src, st.pos) != 34) {
+        return Err("expected '\"' at " + to_string(st.pos));
+    }
+    st.pos = st.pos + 1;
+    var out: Write<String> = "";
+    var seg_start: Write<Int64> = st.pos;
+    var done: Write<Bool> = false;
+    var str_err: Write<String> = "";
+    while (st.pos < st.len && !done) {
+        var b = byte_at(&st.src, st.pos);
+        if (b == 34) {
+            if (st.pos > seg_start) {
+                var chunk = slice_str(&st.src, seg_start, st.pos)?;
+                out = out + chunk;
+            }
+            st.pos = st.pos + 1;
+            done = true;
+        } else {
+            if (b == 92) {
+                if (st.pos > seg_start) {
+                    var chunk = slice_str(&st.src, seg_start, st.pos)?;
+                    out = out + chunk;
+                }
+                st.pos = st.pos + 1;
+                if (st.pos >= st.len) {
+                    str_err = "unterminated escape at " + to_string(st.pos);
+                    break;
+                }
+                var esc = byte_at(&st.src, st.pos);
+                var ch = decode_escape(esc)?;
+                out = out + ch;
+                st.pos = st.pos + 1;
+                seg_start = st.pos;
+            } else {
+                st.pos = st.pos + 1;
+            }
+        }
+    }
+    if (str_err != "") {
+        return Err(str_err);
+    }
+    if (!done) {
+        return Err("unterminated string");
+    }
+    return Ok(StrOut { st: st, s: out });
+}
+
+fun parse_number(st_in: ParserState): Result<ParseOut, String> {
+    var st: Write<ParserState> = st_in;
+    var start: Write<Int64> = st.pos;    if (byte_at(&st.src, st.pos) == 45) {
+        st.pos = st.pos + 1;
+    }
+    if (st.pos >= st.len || !is_digit(byte_at(&st.src, st.pos))) {
+        return Err("invalid number at " + to_string(start));
+    }
+    while (st.pos < st.len && is_digit(byte_at(&st.src, st.pos))) {
+        st.pos = st.pos + 1;
+    }
+    if (st.pos < st.len && byte_at(&st.src, st.pos) == 46) {
+        st.pos = st.pos + 1;
+        if (st.pos >= st.len || !is_digit(byte_at(&st.src, st.pos))) {
+            return Err("invalid fraction at " + to_string(st.pos));
+        }
+        while (st.pos < st.len && is_digit(byte_at(&st.src, st.pos))) {
+            st.pos = st.pos + 1;
+        }
+    }
+    if (st.pos < st.len) {
+        var e = byte_at(&st.src, st.pos);
+        if (e == 101 || e == 69) {
+            st.pos = st.pos + 1;
+            if (st.pos < st.len) {
+                var sgn = byte_at(&st.src, st.pos);
+                if (sgn == 43 || sgn == 45) {
+                    st.pos = st.pos + 1;
+                }
+            }
+            if (st.pos >= st.len || !is_digit(byte_at(&st.src, st.pos))) {
+                return Err("invalid exponent at " + to_string(st.pos));
+            }
+            while (st.pos < st.len && is_digit(byte_at(&st.src, st.pos))) {
+                st.pos = st.pos + 1;
+            }
+        }
+    }
+    var raw = slice_str(&st.src, start, st.pos)?;
+    let Some(num) = raw.parse_float() else {
+        return Err("bad float literal: " + raw);
+    };
+    return Ok(alloc_num(st, num));
+}
+
+fun parse_literal(st_in: ParserState, expected: String, kind: Int64, bval: Bool): Result<ParseOut, String> {
+    var st: Write<ParserState> = st_in;
+    var elen: Write<Int64> = bytes_len(&expected);    if (st.pos + elen > st.len) {
+        return Err("expected " + expected + " at " + to_string(st.pos));
+    }
+    var got = slice_str(&st.src, st.pos, st.pos + elen)?;
+    if (got != expected) {
+        return Err("expected " + expected + ", got " + got);
+    }
+    st.pos = st.pos + elen;
+    if (kind == 0) {
+        return Ok(alloc_null(st));
+    }
+    return Ok(alloc_bool(st, bval));
+}
+
+fun parse_value(st_in: ParserState): Result<ParseOut, String> {
+    var st: Write<ParserState> = st_in;
+    st.pos = skip_ws_pos(&st.src, st.pos, st.len);
+    if (st.pos >= st.len) {
+        return Err("unexpected end of input");
+    }
+    var b = byte_at(&st.src, st.pos);
+    if (b == 110) {
+        return parse_literal(st, "null", 0, false);
+    }
+    if (b == 116) {
+        return parse_literal(st, "true", 1, true);
+    }
+    if (b == 102) {
+        return parse_literal(st, "false", 1, false);
+    }
+    if (b == 34) {
+        var sr = parse_string_raw(st)?;
+        var s = sr.s.clone();
+        return Ok(alloc_str(sr.st, s));
+    }
+    if (b == 91) {
+        return parse_array(st);
+    }
+    if (b == 123) {
+        return parse_object(st);
+    }
+    if (b == 45 || is_digit(b)) {
+        return parse_number(st);
+    }
+    return Err("unexpected byte " + to_string(b) + " at " + to_string(st.pos));
+}
+
+fun parse_array(st_in: ParserState): Result<ParseOut, String> {
+    var st: Write<ParserState> = st_in;
+    st.pos = st.pos + 1;
+    var items: Write<Vec<Int64>> = vec![];    st.pos = skip_ws_pos(&st.src, st.pos, st.len);
+    if (byte_at(&st.src, st.pos) == 93) {
+        st.pos = st.pos + 1;
+        return Ok(alloc_arr(st, items));
+    }
+    var arr_err: Write<String> = "";
+    loop {
+        var r = parse_value(st)?;
+        var item_idx = r.idx;
+        st = r.st;
+        items.push(item_idx);
+        st.pos = skip_ws_pos(&st.src, st.pos, st.len);
+        var b = byte_at(&st.src, st.pos);
+        if (b == 44) {
+            st.pos = st.pos + 1;
+        } else {
+            if (b == 93) {
+                st.pos = st.pos + 1;
+                break;
+            }
+            arr_err = "expected ',' or ']' in array at " + to_string(st.pos);
+            break;
+        }
+    }
+    if (arr_err != "") {
+        return Err(arr_err);
+    }
+    return Ok(alloc_arr(st, items));
+}
+
+fun parse_object(st_in: ParserState): Result<ParseOut, String> {
+    var st: Write<ParserState> = st_in;
+    st.pos = st.pos + 1;
+    var keys: Write<Vec<String>> = vec![];    var vals: Write<Vec<Int64>> = vec![];    st.pos = skip_ws_pos(&st.src, st.pos, st.len);
+    if (byte_at(&st.src, st.pos) == 125) {
+        st.pos = st.pos + 1;
+        return Ok(alloc_obj(st, keys, vals));
+    }
+    var obj_err: Write<String> = "";
+    loop {
+        st.pos = skip_ws_pos(&st.src, st.pos, st.len);
+        var kr = parse_string_raw(st)?;
+        var k = kr.s.clone();
+        st = kr.st;
+        st.pos = skip_ws_pos(&st.src, st.pos, st.len);
+        if (byte_at(&st.src, st.pos) != 58) {
+            obj_err = "expected ':' after key at " + to_string(st.pos);
+            break;
+        }
+        st.pos = st.pos + 1;
+        var vr = parse_value(st)?;
+        var v_idx = vr.idx;
+        st = vr.st;
+        keys.push(k);
+        vals.push(v_idx);
+        st.pos = skip_ws_pos(&st.src, st.pos, st.len);
+        var b = byte_at(&st.src, st.pos);
+        if (b == 44) {
+            st.pos = st.pos + 1;
+        } else {
+            if (b == 125) {
+                st.pos = st.pos + 1;
+                break;
+            }
+            obj_err = "expected ',' or '}' in object at " + to_string(st.pos);
+            break;
+        }
+    }
+    if (obj_err != "") {
+        return Err(obj_err);
+    }
+    return Ok(alloc_obj(st, keys, vals));
+}
+
+pub fun decode(text: String): Result<JsonDoc, String> {
+    var total: Write<Int64> = bytes_len(&text);    var st = ParserState {
+        src: text,
+        pos: 0,
+        len: total,
+        doc: JsonDoc {
+            kinds: vec![],
+            payloads: vec![],
+            bools: vec![],
+            nums: vec![],
+            strs: vec![],
+            arrs: vec![],
+            obj_keys: vec![],
+            obj_vals: vec![],
+            root: 0,
+        },
+    };
+    var r = parse_value(st)?;
+    var root_i = r.idx;
+    var st2: Write<ParserState> = r.st;
+    st2.pos = skip_ws_pos(&st2.src, st2.pos, st2.len);
+    if (st2.pos < st2.len) {
+        return Err("trailing characters at " + to_string(st2.pos));
+    }
+    st2.doc.root = root_i;
+    return Ok(st2.doc);
+}
+
+fun escape_str(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "\"";
+    var seg: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i < n) {
+        var c = byte_at(&s, i);
+        var esc = if (c == 34) { "\\\"" }
+            else { if (c == 92) { "\\\\" }
+            else { if (c == 10) { "\\n" }
+            else { if (c == 13) { "\\r" }
+            else { if (c == 9) { "\\t" }
+            else { "" } } } } };
+        if (esc != "") {
+            if (i > seg) {
+                var chunk = match (slice_str(&s, seg, i)) { Ok(v) -> v, Err(_) -> "", };
+                out = out + chunk;
+            }
+            out = out + esc;
+            seg = i + 1;
+        }
+        i = i + 1;
+    }
+    if (n > seg) {
+        var chunk = match (slice_str(&s, seg, n)) { Ok(v) -> v, Err(_) -> "", };
+        out = out + chunk;
+    }
+    return out + "\"";
+}
+
+fun indent_str(depth: Int64): String {
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < depth) {
+        out = out + "  ";
+        i = i + 1;
+    }
+    return out;
+}
+
+fun encode_node(doc: &JsonDoc, idx: Int64, pretty: Bool, depth: Int64): String {
+    if (idx < 0 || idx >= doc.kinds.len()) {
+        return "null";
+    }
+    var k = doc.kinds[idx];
+    var p = doc.payloads[idx];
+    if (k == 0) { return "null"; }
+    if (k == 1) { return if (doc.bools[p]) { "true" } else { "false" }; }
+    if (k == 2) { return to_string(doc.nums[p]); }
+    if (k == 3) { return escape_str(doc.strs[p]); }
+    if (k == 4) {
+        var items = doc.arrs[p];
+        if (items.len() == 0) {
+            return "[]";
+        }
+        var out: Write<String> = if (pretty) { "[\n" } else { "[" };
+        var i: Write<Int64> = 0;
+        while (i < items.len()) {
+            if (i > 0) {
+                out = out + if (pretty) { ",\n" } else { "," };
+            }
+            if (pretty) {
+                out = out + indent_str(depth + 1);
+            }
+            out = out + encode_node(doc, items[i], pretty, depth + 1);
+            i = i + 1;
+        }
+        if (pretty) {
+            out = out + "\n" + indent_str(depth) + "]";
+        } else {
+            out = out + "]";
+        }
+        return out;
+    }
+    var ks = doc.obj_keys[p];
+    var vs = doc.obj_vals[p];
+    if (ks.len() == 0) {
+        return "{}";
+    }
+    var out: Write<String> = if (pretty) { "{\n" } else { "{" };
+    var i: Write<Int64> = 0;
+    while (i < ks.len()) {
+        if (i > 0) {
+            out = out + if (pretty) { ",\n" } else { "," };
+        }
+        if (pretty) {
+            out = out + indent_str(depth + 1);
+        }
+        var sep = if (pretty) { ": " } else { ":" };
+        out = out + escape_str(ks[i]) + sep + encode_node(doc, vs[i], pretty, depth + 1);
+        i = i + 1;
+    }
+    if (pretty) {
+        out = out + "\n" + indent_str(depth) + "}";
+    } else {
+        out = out + "}";
+    }
+    return out;
+}
+
+pub fun encode(doc: &JsonDoc, pretty: Bool): String {
+    return encode_node(doc, doc.root, pretty, 0);
+}
+
+pub fun root_idx(doc: &JsonDoc): Int64 {
+    return doc.root;
+}
+
+pub fun obj_get(doc: &JsonDoc, obj_idx: Int64, key: String): Option<Int64> {
+    if (obj_idx < 0 || obj_idx >= doc.kinds.len() || doc.kinds[obj_idx] != 5) {
+        return None;
+    }
+    var p = doc.payloads[obj_idx];
+    var ks = doc.obj_keys[p];
+    var vs = doc.obj_vals[p];
+    var i: Write<Int64> = 0;
+    while (i < ks.len()) {
+        if (ks[i] == key) {
+            return Some(vs[i]);
+        }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun arr_get(doc: &JsonDoc, arr_idx: Int64, index: Int64): Option<Int64> {
+    if (arr_idx < 0 || arr_idx >= doc.kinds.len() || doc.kinds[arr_idx] != 4) {
+        return None;
+    }
+    var items = doc.arrs[doc.payloads[arr_idx]];
+    if (index < 0 || index >= items.len()) {
+        return None;
+    }
+    return Some(items[index]);
+}
+
+pub fun as_str(doc: &JsonDoc, idx: Int64): Option<String> {
+    if (idx < 0 || idx >= doc.kinds.len() || doc.kinds[idx] != 3) {
+        return None;
+    }
+    return Some(doc.strs[doc.payloads[idx]]);
+}
+
+pub fun as_f64(doc: &JsonDoc, idx: Int64): Option<Float64> {
+    if (idx < 0 || idx >= doc.kinds.len() || doc.kinds[idx] != 2) {
+        return None;
+    }
+    return Some(doc.nums[doc.payloads[idx]]);
+}
+
+pub fun as_bool(doc: &JsonDoc, idx: Int64): Option<Bool> {
+    if (idx < 0 || idx >= doc.kinds.len() || doc.kinds[idx] != 1) {
+        return None;
+    }
+    return Some(doc.bools[doc.payloads[idx]]);
+}
+
+pub fun is_null(doc: &JsonDoc, idx: Int64): Bool {
+    if (idx < 0 || idx >= doc.kinds.len()) {
+        return false;
+    }
+    return doc.kinds[idx] == 0;
+}
+
+pub fun doc_new(): JsonDoc {
+    JsonDoc {
+        kinds: vec![], payloads: vec![], bools: vec![], nums: vec![],
+        strs: vec![], arrs: vec![], obj_keys: vec![], obj_vals: vec![], root: 0,
+    }
+}
+
+pub fun doc_add_str(d: &mut JsonDoc, s: String): Int64 {
+    var p: Write<Int64> = (*d).strs.len();    (*d).strs.push(s);
+    var id: Write<Int64> = (*d).kinds.len();    (*d).kinds.push(3);
+    (*d).payloads.push(p);
+    return id;
+}
+
+pub fun doc_add_f64(d: &mut JsonDoc, v: Float64): Int64 {
+    var p: Write<Int64> = (*d).nums.len();    (*d).nums.push(v);
+    var id: Write<Int64> = (*d).kinds.len();    (*d).kinds.push(2);
+    (*d).payloads.push(p);
+    return id;
+}
+
+pub fun doc_add_obj(d: &mut JsonDoc, keys: Vec<String>, vals: Vec<Int64>): Int64 {
+    var p: Write<Int64> = (*d).obj_keys.len();    (*d).obj_keys.push(keys);
+    (*d).obj_vals.push(vals);
+    var id: Write<Int64> = (*d).kinds.len();    (*d).kinds.push(5);
+    (*d).payloads.push(p);
+    return id;
+}
+
+pub fun doc_set_root(d: &mut JsonDoc, root_idx: Int64) {
+    (*d).root = root_idx;
+}

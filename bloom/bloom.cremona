@@ -1,0 +1,73 @@
+module bloom;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::bxor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// Probabilistic Bloom filter using FNV-1a + DJB2 double hashing over std::bit.
+
+pub struct BloomFilter {
+    nbits: Int64,
+    words: Vec<Int64>,
+    k_hashes: Int64,
+}
+
+pub fun bloom_new(nbits: Int64, k_hashes: Int64): BloomFilter {
+    var nwords = (nbits + 63) / 64;
+    var words: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < nwords) { words.push(0); i = i + 1; }
+    BloomFilter { nbits: nwords * 64, words: words, k_hashes: k_hashes }
+}
+
+fun fnv1a(s: &String): Int64 {
+    var h: Write<Int64> = 2166136261;
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(s, i)) { Some(v) -> v, None -> 0 as Int64, };        h = band(bxor(h, b) * 16777619, 4294967295);
+        i = i + 1;
+    }
+    return h;
+}
+
+fun djb2(s: &String): Int64 {
+    var h: Write<Int64> = 5381;
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(s, i)) { Some(v) -> v, None -> 0 as Int64, };        h = band(h * 33 + b, 4294967295);
+        i = i + 1;
+    }
+    return h;
+}
+
+pub fun bloom_add(bf: &mut BloomFilter, item: String) {
+    var h1 = fnv1a(&item);
+    var h2 = djb2(&item);
+    var i: Write<Int64> = 0;
+    while (i < (*bf).k_hashes) {
+        var bit_idx = (h1 + i * h2) % (*bf).nbits;
+        var w = bit_idx / 64;
+        var b = bit_idx % 64;
+        (*bf).words[w] = bor((*bf).words[w], lshift(1, b));
+        i = i + 1;
+    }
+}
+
+pub fun bloom_might_contain(bf: &BloomFilter, item: String): Bool {
+    var h1 = fnv1a(&item);
+    var h2 = djb2(&item);
+    var i: Write<Int64> = 0;
+    while (i < bf.k_hashes) {
+        var bit_idx = (h1 + i * h2) % bf.nbits;
+        var w = bit_idx / 64;
+        var b = bit_idx % 64;
+        if (band(rshift(bf.words[w], b), 1) == 0) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}

@@ -92,7 +92,7 @@ fn walk_block(b: &Block, out: &mut Vec<UnsafeSite>) {
 
 fn walk_stmt(s: &Stmt, out: &mut Vec<UnsafeSite>) {
     match s {
-        Stmt::Val { init, .. } | Stmt::Var { init, .. } => walk_expr(init, out),
+        Stmt::Var { init, .. } => walk_expr(init, out),
         Stmt::Expr { expr, .. } => walk_expr(expr, out),
         Stmt::If {
             cond,
@@ -213,6 +213,7 @@ fn walk_expr(e: &Expr, out: &mut Vec<UnsafeSite>) {
         | ExprKind::Cast { expr, .. }
         | ExprKind::AsUnit { expr, .. }
         | ExprKind::AddrOf { expr, .. }
+        | ExprKind::RawAddrOf { expr }
         | ExprKind::OptField { base: expr, .. } => walk_expr(expr, out),
         ExprKind::Field { base, .. } => walk_expr(base, out),
         ExprKind::Assign { target, value, .. } => {

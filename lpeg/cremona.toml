@@ -1,0 +1,3 @@
+[package]
+name = "lpeg"
+version = "0.1.0"

@@ -6,17 +6,17 @@ fun hunt(flag: Bool): Option<String> {
 }
 
 fun main() {
-    val a = hunt(true)
+    var a = hunt(true)
     println(match (a) {
         Some(s) -> s,
         None -> "missing",
     })
-    val b: Option<String> = None
+    var b: Option<String> = None
     println(match (b) {
         Some(s) -> s,
         None -> "missing",
     })
-    val r: Result<String, String> = Err("boom")
+    var r: Result<String, String> = Err("boom")
     println(match (r) {
         Ok(v) -> v,
         Err(e) -> e,

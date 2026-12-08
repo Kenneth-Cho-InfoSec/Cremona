@@ -7,7 +7,7 @@ import std::date::date_diff_days;
 import std::date::date_compare;
 
 fun show(d: Option<Date>) {
-    val s = match (d) {
+    var s = match (d) {
         Some(v) -> date_to_string(v),
         None -> "none",
     };
@@ -27,11 +27,11 @@ fun main() {
     show(date_parse("not-a-date"));
     show(date_parse("2024-1-1"));
     // Arithmetic across the 2024 leap day.
-    val a = match (date_parse("2024-03-01")) {
+    var a = match (date_parse("2024-03-01")) {
         Some(v) -> v,
         None -> Date { days: 0 as Int64 },
     };
-    val b = match (date_parse("2024-02-28")) {
+    var b = match (date_parse("2024-02-28")) {
         Some(v) -> v,
         None -> Date { days: 0 as Int64 },
     };

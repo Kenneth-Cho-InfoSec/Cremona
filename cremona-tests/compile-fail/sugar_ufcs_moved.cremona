@@ -6,7 +6,7 @@ println(w.s)
 1 as Int64
 }
 fun main() {
-val w = Wrap { s: "hi" }
+var w = Wrap { s: "hi" }
 println(w.eat())
 println(w.eat())
 }

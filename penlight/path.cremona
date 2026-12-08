@@ -1,0 +1,120 @@
+module path;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::str::str_starts_with;
+import std::str::str_ends_with;
+
+// Penlight-inspired path manipulation utilities (pure Cremona).
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) {
+        Some(v) -> v,
+        None -> "",
+    }
+}
+
+pub fun is_abs(p: String): Bool {
+    str_starts_with(p, "/")
+}
+
+pub fun join(a: String, b: String): String {
+    if (a == "") { return b; }
+    if (b == "") { return a; }
+    if (is_abs(b.clone())) { return b; }
+    var has_slash = str_ends_with(a.clone(), "/");
+    if (has_slash) {
+        return a + b;
+    }
+    return a + "/" + b;
+}
+
+fun last_slash(p: &String): Int64 {
+    var n: Write<Int64> = bytes_len(p);    var i: Write<Int64> = n - 1;
+    while (i >= 0) {
+        if (char_at(p, i) == "/") {
+            return i;
+        }
+        i = i - 1;
+    }
+    return -1;
+}
+
+pub fun dirname(p: String): String {
+    var idx = last_slash(&p);
+    if (idx < 0) {
+        return ".";
+    }
+    if (idx == 0) {
+        return "/";
+    }
+    match (bytes_slice(&p, 0, idx)) {
+        Some(v) -> v,
+        None -> ".",
+    }
+}
+
+pub fun basename(p: String): String {
+    var n: Write<Int64> = bytes_len(&p);    var idx = last_slash(&p);
+    if (idx < 0) {
+        return p;
+    }
+    match (bytes_slice(&p, idx + 1, n)) {
+        Some(v) -> v,
+        None -> "",
+    }
+}
+
+pub fun extension(p: String): String {
+    var base = basename(p);
+    var n: Write<Int64> = bytes_len(&base);    var i: Write<Int64> = n - 1;
+    while (i > 0) {
+        if (char_at(&base, i) == ".") {
+            return match (bytes_slice(&base, i, n)) { Some(v) -> v, None -> "", };
+        }
+        i = i - 1;
+    }
+    return "";
+}
+
+pub fun normpath(p: String): String {
+    var abs = is_abs(p.clone());
+    var n: Write<Int64> = bytes_len(&p);    var parts: Write<Vec<String>> = vec![];    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= n) {
+        var at_end = i == n;
+        var is_sep = if (at_end) { true } else { char_at(&p, i) == "/" };
+        if (is_sep) {
+            if (i > start) {
+                var seg = match (bytes_slice(&p, start, i)) { Some(v) -> v, None -> "", };
+                if (seg == "..") {
+                    if (parts.len() > 0 && parts[parts.len() - 1] != "..") {
+                        var _popped = parts.pop();
+                    } else {
+                        if (!abs) {
+                            parts.push("..");
+                        }
+                    }
+                } else {
+                    if (seg != "." && seg != "") {
+                        parts.push(seg);
+                    }
+                }
+            }
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    var out: Write<String> = if (abs) { "/" } else { "" };
+    var k: Write<Int64> = 0;
+    while (k < parts.len()) {
+        if (k > 0) {
+            out = out + "/";
+        }
+        out = out + parts[k];
+        k = k + 1;
+    }
+    if (out == "") {
+        return ".";
+    }
+    return out;
+}

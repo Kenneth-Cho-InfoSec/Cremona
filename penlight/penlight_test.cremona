@@ -1,0 +1,82 @@
+import set::SetStr;
+import path::join;
+import path::dirname;
+import path::basename;
+import path::extension;
+import path::normpath;
+import ini::parse_ini;
+import ini::ini_get;
+import set::set_new;
+import set::set_add;
+import set::set_has;
+import set::set_len;
+import set::set_union;
+import set::set_intersect;
+import set::set_diff;
+import pretty::pretty_vec_i64;
+import dir::makepath;
+import dir::getallfiles;
+import dir::copyfile;
+import dir::rmtree;
+
+// path tests
+var p = join("/usr/local", "bin/cremona.exe");
+var d = dirname(p.clone());
+var b = basename(p.clone());
+var e = extension(p);
+var np = normpath("/a/b/../c/./d");
+println(d);
+println(b);
+println(e);
+println(np);
+if (d != "/usr/local/bin" || b != "cremona.exe" || e != ".exe" || np != "/a/c/d") {
+    return 1;
+}
+
+// ini tests
+var ini_src: Write<String> = "# comment\n[server]\nhost = 127.0.0.1\nport = 8080\n";
+let Ok(cfg) = parse_ini(ini_src) else {
+    println("ini parse failed");
+    return 1;
+};
+var host = match (ini_get(&cfg, "server", "host")) { Some(v) -> v, None -> "", };
+var port = match (ini_get(&cfg, "server", "port")) { Some(v) -> v, None -> "", };
+println(host + ":" + port);
+if (host != "127.0.0.1" || port != "8080") {
+    return 1;
+}
+
+// set tests
+var a: Write<SetStr> = set_new();
+a = set_add(a, "x");
+a = set_add(a, "y");
+var sb: Write<SetStr> = set_new();
+sb = set_add(sb, "y");
+sb = set_add(sb, "z");
+
+var u = set_union(&a, &sb);
+var inter = set_intersect(&a, &sb);
+var diff = set_diff(&a, &sb);
+println(set_len(&u));
+println(set_len(&inter));
+println(set_len(&diff));
+if (set_len(&u) != 3 || set_len(&inter) != 1 || set_len(&diff) != 1 || !set_has(&diff, "x")) {
+    return 1;
+}
+
+// pretty test
+var nums: Write<Vec<Int64>> = vec![10, 20, 30];println(pretty_vec_i64(&nums));
+
+// dir tests
+var tmpd: Write<String> = "/tmp/cremona_penlight_dir_test";
+let Ok(_d0) = rmtree(tmpd.clone()) else { return 1; };
+let Ok(_d1) = makepath(tmpd.clone() + "/a/b") else { return 1; };
+let Ok(_d2) = write_file(tmpd.clone() + "/a/one.txt", "1") else { return 1; };
+let Ok(_d3) = copyfile(tmpd.clone() + "/a/one.txt", tmpd.clone() + "/a/b/two.txt") else { return 1; };
+let Ok(files) = getallfiles(tmpd.clone()) else { return 1; };
+println(files.len());
+if (files.len() != 2) {
+    return 1;
+}
+let Ok(_d4) = rmtree(tmpd) else { return 1; };
+return 0;

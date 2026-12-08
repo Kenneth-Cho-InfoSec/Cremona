@@ -1,0 +1,27 @@
+module term;
+
+// hoelzro/lua-term-inspired terminal cursor, clear, and color sequences.
+
+fun esc(): String {
+    var b = Bytes::from_string(" ");
+    var _w = b.write_u8(27, 0);
+    match (b.to_string()) { Ok(s) -> s, Err(_) -> "", }
+}
+
+pub fun term_isatty(): Bool {
+    return sys_isatty(1);
+}
+
+pub fun clear_screen(): String {
+    var e = esc();
+    return e + "[2J" + e + "[H";
+}
+
+pub fun move_cursor(row: Int64, col: Int64): String {
+    return esc() + "[" + to_string(row) + ";" + to_string(col) + "H";
+}
+
+pub fun fg_256(color_id: Int64, text: String): String {
+    var e = esc();
+    return e + "[38;5;" + to_string(color_id) + "m" + text + e + "[0m";
+}

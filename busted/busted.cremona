@@ -1,0 +1,141 @@
+module busted;
+
+import std::str::str_contains;
+import std::re::re_detect;
+
+// Busted + luassert-inspired unit testing & assertion library for Cremona.
+// Because Cremona has no closures, tests thread a `Suite` value or
+// `&mut Suite` across assertions and report a summary + exit code.
+
+pub struct Suite {
+    name: String,
+    passed: Int64,
+    failed: Int64,
+    failures: Vec<String>,
+}
+
+pub fun suite_new(name: String): Suite {
+    Suite {
+        name: name,
+        passed: 0,
+        failed: 0,
+        failures: vec![],
+    }
+}
+
+pub fun suite_pass(s: &mut Suite) {
+    s.passed = s.passed + 1;
+}
+
+pub fun suite_fail(s: &mut Suite, label: String, detail: String) {
+    s.failed = s.failed + 1;
+    s.failures.push("FAIL [" + label + "]: " + detail);
+}
+
+pub fun assert_true(s: &mut Suite, label: String, cond: Bool) {
+    if (cond) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected true, got false");
+    }
+}
+
+pub fun assert_false(s: &mut Suite, label: String, cond: Bool) {
+    if (!cond) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected false, got true");
+    }
+}
+
+pub fun assert_eq_i64(s: &mut Suite, label: String, actual: Int64, expected: Int64) {
+    if (actual == expected) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected " + to_string(expected) + ", got " + to_string(actual));
+    }
+}
+
+pub fun assert_eq_f64(s: &mut Suite, label: String, actual: Float64, expected: Float64, eps: Float64) {
+    var diff = if (actual >= expected) { actual - expected } else { expected - actual };
+    if (diff <= eps) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected " + to_string(expected) + " +/- " + to_string(eps) + ", got " + to_string(actual));
+    }
+}
+
+pub fun assert_eq_str(s: &mut Suite, label: String, actual: String, expected: String) {
+    if (actual == expected) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected \"" + expected + "\", got \"" + actual + "\"");
+    }
+}
+
+pub fun assert_eq_bool(s: &mut Suite, label: String, actual: Bool, expected: Bool) {
+    if (actual == expected) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected " + to_string(expected) + ", got " + to_string(actual));
+    }
+}
+
+pub fun assert_ne_i64(s: &mut Suite, label: String, actual: Int64, unexpected: Int64) {
+    if (actual != unexpected) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected value != " + to_string(unexpected));
+    }
+}
+
+pub fun assert_ne_str(s: &mut Suite, label: String, actual: String, unexpected: String) {
+    if (actual != unexpected) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected string != \"" + unexpected + "\"");
+    }
+}
+
+pub fun assert_gt_i64(s: &mut Suite, label: String, actual: Int64, bound: Int64) {
+    if (actual > bound) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected " + to_string(actual) + " > " + to_string(bound));
+    }
+}
+
+pub fun assert_lt_i64(s: &mut Suite, label: String, actual: Int64, bound: Int64) {
+    if (actual < bound) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected " + to_string(actual) + " < " + to_string(bound));
+    }
+}
+
+pub fun assert_contains(s: &mut Suite, label: String, haystack: String, needle: String) {
+    if (str_contains(haystack.clone(), needle.clone())) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected \"" + haystack + "\" to contain \"" + needle + "\"");
+    }
+}
+
+pub fun assert_matches(s: &mut Suite, label: String, text: String, pattern: String) {
+    if (re_detect(pattern.clone(), text.clone())) {
+        suite_pass(s);
+    } else {
+        suite_fail(s, label, "expected \"" + text + "\" to match /" + pattern + "/");
+    }
+}
+
+pub fun suite_report(s: &Suite): Int32 {
+    println("== " + s.name + ": " + to_string(s.passed) + " passed, " + to_string(s.failed) + " failed ==");
+    for (msg in s.failures) {
+        println("  " + msg);
+    }
+    if (s.failed > 0) {
+        return 1;
+    }
+    return 0;
+}

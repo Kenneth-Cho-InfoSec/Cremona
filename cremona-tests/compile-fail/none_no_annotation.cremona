@@ -1,4 +1,4 @@
 fun main() {
-    val x = None
+    var x = None
     println(0)
 }

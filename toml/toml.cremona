@@ -1,0 +1,156 @@
+module toml;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// jonstoler/lua-toml-inspired TOML parser & serializer:
+// supports [section], [a.b], strings, ints, bools, and inline arrays ["x", "y"].
+
+pub struct TomlDoc {
+    keys: Vec<String>,
+    vals: Vec<String>,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", }
+}
+
+fun trim_ws(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var lo: Write<Int64> = 0;
+    while (lo < n) {
+        var c = char_at(&s, lo);
+        if (c == " " || c == "\t" || c == "\r") { lo = lo + 1; } else { break; }
+    }
+    var hi: Write<Int64> = n;
+    while (hi > lo) {
+        var c = char_at(&s, hi - 1);
+        if (c == " " || c == "\t" || c == "\r") { hi = hi - 1; } else { break; }
+    }
+    match (bytes_slice(&s, lo, hi)) { Some(v) -> v, None -> "", }
+}
+
+fun unquote(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    if (n >= 2) {
+        var f = char_at(&s, 0);
+        var l = char_at(&s, n - 1);
+        if ((f == "\"" && l == "\"") || (f == "'" && l == "'")) {
+            return match (bytes_slice(&s, 1, n - 1)) { Some(v) -> v, None -> "", };
+        }
+    }
+    return s;
+}
+
+fun split_lines(text: &String): Vec<String> {
+    var n: Write<Int64> = bytes_len(text);    var lines: Write<Vec<String>> = vec![];    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= n) {
+        var is_nl = if (i == n) { true } else { char_at(text, i) == "\n" };
+        if (is_nl) {
+            lines.push(match (bytes_slice(text, start, i)) { Some(v) -> v, None -> "", });
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    return lines;
+}
+
+fun find_eq(s: &String): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        if (char_at(s, i) == "=") { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun parse_toml(text: String): Result<TomlDoc, String> {
+    var keys: Write<Vec<String>> = vec![];    var vals: Write<Vec<String>> = vec![];    var table: Write<String> = "";
+    var err: Write<String> = "";
+    var lines = split_lines(&text);
+    var i: Write<Int64> = 0;
+    while (i < lines.len() && err == "") {
+        var raw = trim_ws(lines[i]);
+        var rlen: Write<Int64> = bytes_len(&raw);        if (rlen > 0 && char_at(&raw, 0) != "#") {
+            if (char_at(&raw, 0) == "[" && char_at(&raw, rlen - 1) == "]") {
+                table = trim_ws(match (bytes_slice(&raw, 1, rlen - 1)) { Some(v) -> v, None -> "", });
+            } else {
+                var eq = find_eq(&raw);
+                if (eq < 0) {
+                    err = "invalid TOML line " + to_string(i + 1) + ": " + raw;
+                } else {
+                    var k = trim_ws(match (bytes_slice(&raw, 0, eq)) { Some(v) -> v, None -> "", });
+                    var v_raw = trim_ws(match (bytes_slice(&raw, eq + 1, rlen)) { Some(v) -> v, None -> "", });
+                    var full_k = if (table != "") { table.clone() + "." + k } else { k };
+                    keys.push(full_k);
+                    vals.push(unquote(v_raw));
+                }
+            }
+        }
+        i = i + 1;
+    }
+    if (err != "") { return Err(err); }
+    return Ok(TomlDoc { keys: keys, vals: vals });
+}
+
+pub fun toml_get(doc: &TomlDoc, key: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < doc.keys.len()) {
+        if (doc.keys[i] == key) { return Some(doc.vals[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun toml_get_int(doc: &TomlDoc, key: String): Option<Int64> {
+    var s = toml_get(doc, key)?;
+    return s.parse_int();
+}
+
+pub fun toml_get_bool(doc: &TomlDoc, key: String): Option<Bool> {
+    var s = toml_get(doc, key)?;
+    if (s == "true") { return Some(true); }
+    if (s == "false") { return Some(false); }
+    return None;
+}
+
+pub fun toml_get_arr(doc: &TomlDoc, key: String): Vec<String> {
+    let Some(raw) = toml_get(doc, key) else {
+        var empty: Write<Vec<String>> = vec![];        return empty;
+    };
+    var out: Write<Vec<String>> = vec![];    var n: Int64 = bytes_len(&raw);
+    if (n < 2 || char_at(&raw, 0) != "[" || char_at(&raw, n - 1) != "]") {
+        return out;
+    }
+    var inner = match (bytes_slice(&raw, 1, n - 1)) { Some(v) -> v, None -> "", };
+    var ilen: Write<Int64> = bytes_len(&inner);    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= ilen) {
+        var at_comma = if (i == ilen) { true } else { char_at(&inner, i) == "," };
+        if (at_comma) {
+            var seg = trim_ws(match (bytes_slice(&inner, start, i)) { Some(v) -> v, None -> "", });
+            if (seg != "") {
+                out.push(unquote(seg));
+            }
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun toml_encode(doc: &TomlDoc): String {
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < doc.keys.len()) {
+        var v = doc.vals[i];
+        var formatted = if (v == "true" || v == "false" || char_at(&v, 0) == "[") {
+            v
+        } else {
+            match (v.parse_int()) {
+                Some(_) -> v,
+                None -> "\"" + v + "\"",
+            }
+        };
+        out = out + doc.keys[i] + " = " + formatted + "\n";
+        i = i + 1;
+    }
+    return out;
+}

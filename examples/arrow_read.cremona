@@ -27,27 +27,27 @@ fun show(t: &TypedFrame) {
     println(tf_names(t));
     println(tf_kinds(t));
     println(tf_nrows(t));
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < tf_names(t).len()) {
-        val c = tf_col_at(t, i);
+        var c = tf_col_at(t, i);
         match (c) { Some(col) -> println(col_strings(col)), None -> println("missing") };
         i = i + (1 as Int64);
     }
 }
 
 fun frame(): TypedFrame {
-    val i: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing::Present(2 as Int64), Missing::Present(3 as Int64)];
-    val f: Vec<Missing<Float64>> = vec![Missing::Present(1.5), Missing, Missing::Present(2.5)];
-    val b: Vec<Missing<Bool>> = vec![Missing::Present(true), Missing::Present(false), Missing];
-    val s: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing, Missing::Present("c".clone())];
-    val g = parse_factor_col(vec!["x".clone(), "y".clone(), "x".clone()]);
-    val cols: Vec<Column> = vec![Column::Int(i), Column::Float(f), Column::Bool(b), Column::Str(s), Column::Factor(g)];
-    val names: Vec<String> = vec!["i".clone(), "f".clone(), "b".clone(), "s".clone(), "g".clone()];
+    var i: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing::Present(2 as Int64), Missing::Present(3 as Int64)];
+    var f: Vec<Missing<Float64>> = vec![Missing::Present(1.5), Missing, Missing::Present(2.5)];
+    var b: Vec<Missing<Bool>> = vec![Missing::Present(true), Missing::Present(false), Missing];
+    var s: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing, Missing::Present("c".clone())];
+    var g = parse_factor_col(vec!["x".clone(), "y".clone(), "x".clone()]);
+    var cols: Vec<Column> = vec![Column::Int(i), Column::Float(f), Column::Bool(b), Column::Str(s), Column::Factor(g)];
+    var names: Vec<String> = vec!["i".clone(), "f".clone(), "b".clone(), "s".clone(), "g".clone()];
     return unwrap_tf(tf_new(names, cols, 3 as Int64));
 }
 
 fun main() {
-    val p = "cremona-tests/data/arrow_missing.arrow".clone();
+    var p = "cremona-tests/data/arrow_missing.arrow".clone();
     match (read_arrow_schema(p.clone())) { Ok(s) -> println(s), Err(e) -> println(e) };
     match (read_arrow(p)) { Ok(t) -> show(&t), Err(e) -> println(e) };
 }

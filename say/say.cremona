@@ -1,0 +1,48 @@
+module say;
+
+import std::str::str_replace;
+
+// lunarmodules/say-inspired key-value message registry & formatter.
+
+pub struct SayRegistry {
+    keys: Vec<String>,
+    msgs: Vec<String>,
+}
+
+pub fun say_new(): SayRegistry {
+    SayRegistry { keys: vec![], msgs: vec![] }
+}
+
+pub fun say_set(r_in: SayRegistry, key: String, tmpl: Write<String>): SayRegistry {
+    var r: Write<SayRegistry> = r_in;
+    var i: Write<Int64> = 0;
+    while (i < r.keys.len()) {
+        if (r.keys[i] == key) {
+            r.msgs[i] = tmpl;
+            return r;
+        }
+        i = i + 1;
+    }
+    r.keys.push(key);
+    r.msgs.push(tmpl);
+    return r;
+}
+
+pub fun say_fmt(r: &SayRegistry, key: String, args: Vec<String>): String {
+    var tmpl: Write<String> = key.clone();
+    var i: Write<Int64> = 0;
+    while (i < r.keys.len()) {
+        if (r.keys[i] == key) {
+            tmpl = r.msgs[i];
+            break;
+        }
+        i = i + 1;
+    }
+    var k: Write<Int64> = 0;
+    while (k < args.len()) {
+        var placeholder: Write<String> = "{" + to_string(k + 1) + "}";
+        tmpl = str_replace(tmpl, placeholder, args[k]);
+        k = k + 1;
+    }
+    return tmpl;
+}

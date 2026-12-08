@@ -1,0 +1,78 @@
+module semver;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+
+// kikito/semver-inspired semantic version parser & comparator.
+
+pub struct SemVer {
+    major: Int64,
+    minor: Int64,
+    patch: Int64,
+    pre: String,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", }
+}
+
+fun find_char(s: &String, ch: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = start;
+    while (i < n) {
+        if (char_at(s, i) == ch) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun parse_semver(raw: String): Result<SemVer, String> {
+    var n: Write<Int64> = bytes_len(&raw);    var dash = find_char(&raw, "-", 0);
+    var core_end = if (dash >= 0) { dash } else { n };
+    var pre = if (dash >= 0) {
+        match (bytes_slice(&raw, dash + 1, n)) { Some(v) -> v, None -> "", }
+    } else { "" };
+
+    var core = match (bytes_slice(&raw, 0, core_end)) { Some(v) -> v, None -> "", };
+    var d1 = find_char(&core, ".", 0);
+    if (d1 <= 0) { return Err("invalid semver: " + raw); }
+    var d2 = find_char(&core, ".", d1 + 1);
+    if (d2 <= d1 + 1) { return Err("invalid semver: " + raw); }
+
+    var s_maj = match (bytes_slice(&core, 0, d1)) { Some(v) -> v, None -> "", };
+    var s_min = match (bytes_slice(&core, d1 + 1, d2)) { Some(v) -> v, None -> "", };
+    var s_pat = match (bytes_slice(&core, d2 + 1, bytes_len(&core))) { Some(v) -> v, None -> "", };
+
+    let Some(maj) = s_maj.parse_int() else { return Err("bad major: " + s_maj); };
+    let Some(min) = s_min.parse_int() else { return Err("bad minor: " + s_min); };
+    let Some(pat) = s_pat.parse_int() else { return Err("bad patch: " + s_pat); };
+
+    return Ok(SemVer { major: maj, minor: min, patch: pat, pre: pre });
+}
+
+fun str_cmp(a: &String, b: &String): Int64 {
+    var na: Write<Int64> = bytes_len(a);    var nb: Write<Int64> = bytes_len(b);    var n = if (na < nb) { na } else { nb };
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var ca: Write<Int64> = match (bytes_u8(a, i)) { Some(v) -> v, None -> 0 as Int64, };        var cb: Write<Int64> = match (bytes_u8(b, i)) { Some(v) -> v, None -> 0 as Int64, };        if (ca != cb) { return if (ca < cb) { -1 } else { 1 }; }
+        i = i + 1;
+    }
+    if (na == nb) { return 0; }
+    return if (na < nb) { -1 } else { 1 };
+}
+
+pub fun semver_cmp(a: &SemVer, b: &SemVer): Int64 {
+    if (a.major != b.major) { return if (a.major < b.major) { -1 } else { 1 }; }
+    if (a.minor != b.minor) { return if (a.minor < b.minor) { -1 } else { 1 }; }
+    if (a.patch != b.patch) { return if (a.patch < b.patch) { -1 } else { 1 }; }
+    if (a.pre == b.pre) { return 0; }
+    if (a.pre == "") { return 1; }
+    if (b.pre == "") { return -1; }
+    return str_cmp(&a.pre, &b.pre);
+}
+
+pub fun semver_to_string(v: &SemVer): String {
+    var base = to_string(v.major) + "." + to_string(v.minor) + "." + to_string(v.patch);
+    if (v.pre != "") { return base + "-" + v.pre.clone(); }
+    return base;
+}

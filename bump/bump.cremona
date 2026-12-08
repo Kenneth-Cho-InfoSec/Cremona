@@ -1,0 +1,92 @@
+module bump;
+
+// kikito/bump.lua-inspired 2D AABB swept collision detection & slide resolution.
+
+pub struct Aabb {
+    id: Int64,
+    x: Float64,
+    y: Float64,
+    w: Float64,
+    h: Float64,
+}
+
+pub struct BumpWorld {
+    items: Vec<Aabb>,
+}
+
+pub struct MoveResult {
+    x: Float64,
+    y: Float64,
+    collided: Bool,
+    hit_ids: Vec<Int64>,
+}
+
+pub fun bump_new(): BumpWorld {
+    BumpWorld { items: vec![] }
+}
+
+pub fun bump_add(w: &mut BumpWorld, id: Int64, x: Float64, y: Float64, width: Float64, height: Float64) {
+    (*w).items.push(Aabb { id: id, x: x, y: y, w: width, h: height });
+}
+
+fun overlaps(ax: Float64, ay: Float64, aw: Float64, ah: Float64, bx: Float64, by: Float64, bw: Float64, bh: Float64): Bool {
+    ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
+}
+
+pub fun bump_query_rect(w: &BumpWorld, x: Float64, y: Float64, width: Float64, height: Float64): Vec<Int64> {
+    var out: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < w.items.len()) {
+        var it = w.items[i];
+        if (overlaps(x, y, width, height, it.x, it.y, it.w, it.h)) {
+            out.push(it.id);
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun bump_move(w: &mut BumpWorld, id: Int64, goal_x: Float64, goal_y: Float64): MoveResult {
+    var idx: Write<Int64> = -1;
+    var i: Write<Int64> = 0;    while (i < (*w).items.len()) {
+        if ((*w).items[i].id == id) { idx = i; break; }
+        i = i + 1;
+    }
+    if (idx < 0) { return MoveResult { x: goal_x, y: goal_y, collided: false, hit_ids: vec![] }; }
+
+    var me = (*w).items[idx];
+    var cur_x: Write<Float64> = goal_x;
+    var cur_y: Write<Float64> = me.y;
+    var hits: Write<Vec<Int64>> = vec![];    var collided: Write<Bool> = false;
+
+    // Resolve X axis
+    var j: Write<Int64> = 0;
+    while (j < (*w).items.len()) {
+        if (j != idx) {
+            var o = (*w).items[j];
+            if (overlaps(cur_x, cur_y, me.w, me.h, o.x, o.y, o.w, o.h)) {
+                collided = true;
+                hits.push(o.id);
+                if (goal_x > me.x) { cur_x = o.x - me.w; } else { cur_x = o.x + o.w; }
+            }
+        }
+        j = j + 1;
+    }
+
+    // Resolve Y axis
+    cur_y = goal_y;
+    var k: Write<Int64> = 0;
+    while (k < (*w).items.len()) {
+        if (k != idx) {
+            var o = (*w).items[k];
+            if (overlaps(cur_x, cur_y, me.w, me.h, o.x, o.y, o.w, o.h)) {
+                collided = true;
+                hits.push(o.id);
+                if (goal_y > me.y) { cur_y = o.y - me.h; } else { cur_y = o.y + o.h; }
+            }
+        }
+        k = k + 1;
+    }
+
+    (*w).items[idx] = Aabb { id: me.id, x: cur_x, y: cur_y, w: me.w, h: me.h };
+    return MoveResult { x: cur_x, y: cur_y, collided: collided, hit_ids: hits };
+}

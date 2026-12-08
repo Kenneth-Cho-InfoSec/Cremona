@@ -1,0 +1,48 @@
+module session;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import sha2::hmac_sha256;
+import basexx::to_url64;
+import basexx::from_base64;
+
+// bungle/lua-resty-session-inspired HMAC-signed cookie session.
+
+fun find_pipe(s: &String): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        var ch = match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", };
+        if (ch == "|") { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun url64_to_b64(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var ch = match (bytes_slice(&s, i, i + 1)) { Some(v) -> v, None -> "", };
+        if (ch == "-") { out = out + "+"; }
+        else { if (ch == "_") { out = out + "/"; } else { out = out + ch; } }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun session_seal(data: String, secret: String): String {
+    var body = to_url64(data);
+    var mac = hmac_sha256(secret, body.clone());
+    return body + "|" + mac;
+}
+
+pub fun session_open(token: String, secret: String): Result<String, String> {
+    var p = find_pipe(&token);
+    if (p <= 0) { return Err("malformed session token"); }
+    var body = match (bytes_slice(&token, 0, p)) { Some(v) -> v, None -> "", };
+    var mac = match (bytes_slice(&token, p + 1, bytes_len(&token))) { Some(v) -> v, None -> "", };
+    if (hmac_sha256(secret, body.clone()) != mac) {
+        return Err("tampered session token");
+    }
+    return from_base64(url64_to_b64(body));
+}

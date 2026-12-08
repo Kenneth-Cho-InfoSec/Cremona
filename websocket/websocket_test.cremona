@@ -1,0 +1,14 @@
+import websocket::ws_encode_frame;
+import websocket::ws_decode_frame;
+
+var frame = ws_encode_frame(1, "hello-ws", true);
+let Ok(dec) = ws_decode_frame(&frame, 0) else { return 1; };
+if (!dec.fin || dec.opcode != 1 || dec.payload != "hello-ws") { return 1; }
+// Verify masking key is NOT hardcoded 0x12345678 (18, 52, 86, 120)
+var is_hardcoded = frame[2] == 18 && frame[3] == 52 && frame[4] == 86 && frame[5] == 120;
+if (is_hardcoded) { return 1; }
+var frame2 = ws_encode_frame(1, "hello-ws", true);
+let Ok(dec2) = ws_decode_frame(&frame2, 0) else { return 1; };
+if (dec2.payload != "hello-ws") { return 1; }
+println("websocket ok: " + dec.payload);
+return 0;

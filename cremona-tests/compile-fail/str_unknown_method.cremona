@@ -1,4 +1,4 @@
 fun main() {
-    val h = "hello";
+    var h = "hello";
     println(h.byt_at(0 as Int64));
 }

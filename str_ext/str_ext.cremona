@@ -1,0 +1,81 @@
+module str_ext;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+
+// Yonaba/Allen-inspired extended string utilities (pad, reverse, count, capitalize, split).
+
+fun byte_str(v: Int64): String {
+    var ch = Bytes::from_string(" ");
+    var _w = ch.write_u8(v, 0);
+    match (ch.to_string()) { Ok(s) -> s, Err(_) -> "", }
+}
+
+pub fun str_reverse(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "";
+    var i: Write<Int64> = n - 1;
+    while (i >= 0) {
+        out = out + match (bytes_slice(&s, i, i + 1)) { Some(v) -> v, None -> "", };
+        i = i - 1;
+    }
+    return out;
+}
+
+pub fun pad_left(s: String, width: Int64, fill: String): String {
+    var out: Write<String> = s;
+    while (bytes_len(&out) < width) {
+        out = fill.clone() + out;
+    }
+    return out;
+}
+
+pub fun pad_right(s: String, width: Int64, fill: String): String {
+    var out: Write<String> = s;
+    while (bytes_len(&out) < width) {
+        out = out + fill.clone();
+    }
+    return out;
+}
+
+pub fun capitalize(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    if (n == 0) { return s; }
+    var b0: Write<Int64> = match (bytes_u8(&s, 0)) { Some(v) -> v, None -> 0 as Int64, };    var rest = match (bytes_slice(&s, 1, n)) { Some(v) -> v, None -> "", };
+    if (b0 >= 97 && b0 <= 122) {
+        return byte_str(b0 - 32) + rest;
+    }
+    return s;
+}
+
+pub fun str_split(s: String, sep: String): Vec<String> {
+    var out: Write<Vec<String>> = vec![];    var n: Int64 = bytes_len(&s);
+    var sn: Write<Int64> = bytes_len(&sep);    if (sn == 0) { out.push(s); return out; }
+    var pos: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i + sn <= n) {
+        var sl = match (bytes_slice(&s, i, i + sn)) { Some(v) -> v, None -> "", };
+        if (sl == sep) {
+            out.push(match (bytes_slice(&s, pos, i)) { Some(v) -> v, None -> "", });
+            i = i + sn;
+            pos = i;
+        } else {
+            i = i + 1;
+        }
+    }
+    out.push(match (bytes_slice(&s, pos, n)) { Some(v) -> v, None -> "", });
+    return out;
+}
+
+pub fun str_count(s: String, sub: String): Int64 {
+    var n: Write<Int64> = bytes_len(&s);    var sn: Write<Int64> = bytes_len(&sub);    if (sn == 0 || sn > n) { return 0; }
+    var count: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i + sn <= n) {
+        var sl = match (bytes_slice(&s, i, i + sn)) { Some(v) -> v, None -> "", };
+        if (sl == sub) {
+            count = count + 1;
+            i = i + sn;
+        } else {
+            i = i + 1;
+        }
+    }
+    return count;
+}

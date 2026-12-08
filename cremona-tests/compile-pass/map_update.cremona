@@ -1,9 +1,9 @@
 fun inc(x: Int64): Int64 { return x + 1; }
 
 fun main() {
-    var m: Map<Int64,Int64> = Map<Int64,Int64>::new();
-    val _a = m.insert(1, 10);
-    val ok = m.update(1, inc);
+    var m: Write<Map<Int64,Int64>> = Map<Int64,Int64>::new();
+    var _a = m.insert(1, 10);
+    var ok = m.update(1, inc);
     println(ok);
     match (m.get(1)) { Some(v) -> println(v), None -> println(-1), }
 }

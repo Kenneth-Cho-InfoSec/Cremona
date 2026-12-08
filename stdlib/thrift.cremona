@@ -74,8 +74,8 @@ fun unzigzag(n: Int64): Int64 {
 }
 
 fun pow2(n: Int64): Int64 {
-    var v = 1 as Int64;
-    var i = 0 as Int64;
+    var v: Write<Int64> = 1 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         v = v * (2 as Int64);
         i = i + (1 as Int64);
@@ -84,8 +84,8 @@ fun pow2(n: Int64): Int64 {
 }
 
 fun pow2f(n: Int64): Float64 {
-    var v = 1.0;
-    var i = 0 as Int64;
+    var v: Write<Float64> = 1.0;
+    var i: Write<Int64> = 0 as Int64;
     if (n >= (0 as Int64)) {
         while (i < n) {
             v = v * 2.0;
@@ -101,42 +101,42 @@ fun pow2f(n: Int64): Float64 {
 }
 
 fun read_varint_at(data: &String, pos: Int64): VarintState {
-    val v = bytes_varint(data, pos);
-    val ok = match (v) { Some(x) -> true, None -> false, };
+    var v = bytes_varint(data, pos);
+    var ok = match (v) { Some(x) -> true, None -> false, };
     if (!ok) {
         return VarintState { ok: false, value: 0 as Int64, next: pos };
     }
-    val x = match (bytes_varint(data, pos)) { Some(y) -> y, None -> Varint { value: 0 as Int64, next: pos }, };
+    var x = match (bytes_varint(data, pos)) { Some(y) -> y, None -> Varint { value: 0 as Int64, next: pos }, };
     return VarintState { ok: true, value: x.value, next: x.next };
 }
 
 fun read_field_at(data: &String, pos: Int64, last_id: Int64): FieldState {
-    val b = bytes_u8(data, pos);
-    val ok = match (b) { Some(x) -> true, None -> false, };
+    var b = bytes_u8(data, pos);
+    var ok = match (b) { Some(x) -> true, None -> false, };
     if (!ok) {
         return FieldState { ok: false, id: 0 as Int64, kind: 0 as Int64, next: pos, last_id: last_id };
     }
-    val byte = match (bytes_u8(data, pos)) { Some(x) -> x, None -> 0 as Int64, };
-    val kind = byte % (16 as Int64);
-    val delta = byte / (16 as Int64);
-    val next = pos + (1 as Int64);
+    var byte = match (bytes_u8(data, pos)) { Some(x) -> x, None -> 0 as Int64, };
+    var kind = byte % (16 as Int64);
+    var delta = byte / (16 as Int64);
+    var next = pos + (1 as Int64);
     if (kind == (0 as Int64)) {
         return FieldState { ok: true, id: 0 as Int64, kind: 0 as Int64, next: next, last_id: last_id };
     }
     if (delta == (0 as Int64)) {
-        val z = read_varint_at(data, next);
+        var z = read_varint_at(data, next);
         if (!z.ok) {
             return FieldState { ok: false, id: 0 as Int64, kind: 0 as Int64, next: next, last_id: last_id };
         }
-        val id = unzigzag(z.value);
+        var id = unzigzag(z.value);
         return FieldState { ok: true, id: id, kind: kind, next: z.next, last_id: id };
     }
-    val id = last_id + delta;
+    var id = last_id + delta;
     return FieldState { ok: true, id: id, kind: kind, next: next, last_id: id };
 }
 
 fun read_i32_at(data: &String, pos: Int64): IntState {
-    val z = read_varint_at(data, pos);
+    var z = read_varint_at(data, pos);
     if (!z.ok) {
         return IntState { ok: false, value: 0 as Int64, next: pos };
     }
@@ -147,21 +147,21 @@ fun read_double_at(data: &String, pos: Int64): DoubleState {
     if (pos < (0 as Int64) || pos + (8 as Int64) > (*data).len()) {
         return DoubleState { ok: false, value: 0.0, next: pos };
     }
-    var b: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var b: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < (8 as Int64)) {
-        val x = bytes_u8(data, pos + i);
-        val ok = match (x) { Some(v) -> true, None -> false, };
+        var x = bytes_u8(data, pos + i);
+        var ok = match (x) { Some(v) -> true, None -> false, };
         if (!ok) {
             return DoubleState { ok: false, value: 0.0, next: pos };
         }
-        val v = match (bytes_u8(data, pos + i)) { Some(v) -> v, None -> 0 as Int64, };
+        var v = match (bytes_u8(data, pos + i)) { Some(v) -> v, None -> 0 as Int64, };
         b.push(v);
         i = i + (1 as Int64);
     }
-    val sign = if (b[7] >= (128 as Int64)) { 0.0 - 1.0 } else { 1.0 };
-    val exp = (b[7] % (128 as Int64)) * (16 as Int64) + b[6] / (16 as Int64);
-    val mant = (b[6] % (16 as Int64)) * pow2(48) + b[5] * pow2(40) + b[4] * pow2(32) + b[3] * pow2(24) + b[2] * pow2(16) + b[1] * pow2(8) + b[0];
+    var sign = if (b[7] >= (128 as Int64)) { 0.0 - 1.0 } else { 1.0 };
+    var exp = (b[7] % (128 as Int64)) * (16 as Int64) + b[6] / (16 as Int64);
+    var mant = (b[6] % (16 as Int64)) * pow2(48) + b[5] * pow2(40) + b[4] * pow2(32) + b[3] * pow2(24) + b[2] * pow2(16) + b[1] * pow2(8) + b[0];
     if (exp == (2047 as Int64)) {
         if (mant == (0 as Int64)) {
             return DoubleState { ok: true, value: sign * (1.0 / 0.0), next: pos + (8 as Int64) };
@@ -175,35 +175,35 @@ fun read_double_at(data: &String, pos: Int64): DoubleState {
 }
 
 fun read_binary_at(data: &String, pos: Int64): StrState {
-    val z = read_varint_at(data, pos);
+    var z = read_varint_at(data, pos);
     if (!z.ok) {
         return StrState { ok: false, value: "", next: pos };
     }
     if (z.value < (0 as Int64) || z.next + z.value > (*data).len()) {
         return StrState { ok: false, value: "", next: pos };
     }
-    val s = bytes_slice(data, z.next, z.next + z.value);
-    val ok = match (s) { Some(x) -> true, None -> false, };
+    var s = bytes_slice(data, z.next, z.next + z.value);
+    var ok = match (s) { Some(x) -> true, None -> false, };
     if (!ok) {
         return StrState { ok: false, value: "", next: pos };
     }
-    val out = match (bytes_slice(data, z.next, z.next + z.value)) { Some(x) -> x, None -> "", };
+    var out = match (bytes_slice(data, z.next, z.next + z.value)) { Some(x) -> x, None -> "", };
     return StrState { ok: true, value: out, next: z.next + z.value };
 }
 
 fun read_list_at(data: &String, pos: Int64): ListState {
-    val b = bytes_u8(data, pos);
-    val ok = match (b) { Some(x) -> true, None -> false, };
+    var b = bytes_u8(data, pos);
+    var ok = match (b) { Some(x) -> true, None -> false, };
     if (!ok) {
         return ListState { ok: false, kind: 0 as Int64, count: 0 as Int64, next: pos };
     }
-    val byte = match (bytes_u8(data, pos)) { Some(x) -> x, None -> 0 as Int64, };
-    val kind = byte % (16 as Int64);
-    val short = byte / (16 as Int64);
+    var byte = match (bytes_u8(data, pos)) { Some(x) -> x, None -> 0 as Int64, };
+    var kind = byte % (16 as Int64);
+    var short = byte / (16 as Int64);
     if (short < (15 as Int64)) {
         return ListState { ok: true, kind: kind, count: short, next: pos + (1 as Int64) };
     }
-    val z = read_varint_at(data, pos + (1 as Int64));
+    var z = read_varint_at(data, pos + (1 as Int64));
     if (!z.ok) {
         return ListState { ok: false, kind: 0 as Int64, count: 0 as Int64, next: pos };
     }
@@ -224,7 +224,7 @@ fun skip_at(data: &String, pos: Int64, kind: Int64, depth: Int64): SkipState {
         return SkipState { ok: true, next: pos + (1 as Int64) };
     }
     if (kind == (4 as Int64) || kind == (5 as Int64) || kind == (6 as Int64)) {
-        val z = read_varint_at(data, pos);
+        var z = read_varint_at(data, pos);
         return SkipState { ok: z.ok, next: z.next };
     }
     if (kind == (7 as Int64)) {
@@ -234,21 +234,21 @@ fun skip_at(data: &String, pos: Int64, kind: Int64, depth: Int64): SkipState {
         return SkipState { ok: true, next: pos + (8 as Int64) };
     }
     if (kind == (8 as Int64)) {
-        val z = read_varint_at(data, pos);
+        var z = read_varint_at(data, pos);
         if (!z.ok || z.value < (0 as Int64) || z.next + z.value > (*data).len()) {
             return SkipState { ok: false, next: pos };
         }
         return SkipState { ok: true, next: z.next + z.value };
     }
     if (kind == (9 as Int64) || kind == (10 as Int64)) {
-        val l = read_list_at(data, pos);
+        var l = read_list_at(data, pos);
         if (!l.ok) {
             return SkipState { ok: false, next: pos };
         }
-        var at = l.next;
-        var i = 0 as Int64;
+        var at: Write<Int64> = l.next;
+        var i: Write<Int64> = 0 as Int64;
         while (i < l.count) {
-            val s = skip_at(data, at, l.kind, depth + (1 as Int64));
+            var s = skip_at(data, at, l.kind, depth + (1 as Int64));
             if (!s.ok) {
                 return SkipState { ok: false, next: pos };
             }
@@ -258,34 +258,34 @@ fun skip_at(data: &String, pos: Int64, kind: Int64, depth: Int64): SkipState {
         return SkipState { ok: true, next: at };
     }
     if (kind == (11 as Int64)) {
-        val z = read_varint_at(data, pos);
+        var z = read_varint_at(data, pos);
         if (!z.ok || z.value < (0 as Int64)) {
             return SkipState { ok: false, next: pos };
         }
         if (z.value == (0 as Int64)) {
             return SkipState { ok: true, next: z.next };
         }
-        val kb = bytes_u8(data, z.next);
-        val vok = match (kb) { Some(x) -> true, None -> false, };
+        var kb = bytes_u8(data, z.next);
+        var vok = match (kb) { Some(x) -> true, None -> false, };
         if (!vok) {
             return SkipState { ok: false, next: pos };
         }
-        val kk = match (bytes_u8(data, z.next)) { Some(x) -> x, None -> 0 as Int64, };
-        val vb = bytes_u8(data, z.next + (1 as Int64));
-        val vok2 = match (vb) { Some(x) -> true, None -> false, };
+        var kk = match (bytes_u8(data, z.next)) { Some(x) -> x, None -> 0 as Int64, };
+        var vb = bytes_u8(data, z.next + (1 as Int64));
+        var vok2 = match (vb) { Some(x) -> true, None -> false, };
         if (!vok2) {
             return SkipState { ok: false, next: pos };
         }
-        val vk = match (bytes_u8(data, z.next + (1 as Int64))) { Some(x) -> x, None -> 0 as Int64, };
-        var at = z.next + (2 as Int64);
-        var i = 0 as Int64;
-        var map_ok = true;
+        var vk = match (bytes_u8(data, z.next + (1 as Int64))) { Some(x) -> x, None -> 0 as Int64, };
+        var at: Write<Int64> = z.next + (2 as Int64);
+        var i: Write<Int64> = 0 as Int64;
+        var map_ok: Write<Bool> = true;
         while (i < z.value && map_ok) {
-            val ks = skip_at(data, at, kk, depth + (1 as Int64));
+            var ks = skip_at(data, at, kk, depth + (1 as Int64));
             if (!ks.ok) {
                 map_ok = false;
             } else {
-                val vs = skip_at(data, ks.next, vk, depth + (1 as Int64));
+                var vs = skip_at(data, ks.next, vk, depth + (1 as Int64));
                 if (!vs.ok) {
                     map_ok = false;
                 } else {
@@ -300,12 +300,12 @@ fun skip_at(data: &String, pos: Int64, kind: Int64, depth: Int64): SkipState {
         return SkipState { ok: true, next: at };
     }
     if (kind == (12 as Int64)) {
-        var at = pos;
-        var last = 0 as Int64;
-        var done = false;
-        var struct_ok = true;
+        var at: Write<Int64> = pos;
+        var last: Write<Int64> = 0 as Int64;
+        var done: Write<Bool> = false;
+        var struct_ok: Write<Bool> = true;
         while (!done && struct_ok) {
-            val f = read_field_at(data, at, last);
+            var f = read_field_at(data, at, last);
             if (!f.ok) {
                 struct_ok = false;
             } else {
@@ -314,7 +314,7 @@ fun skip_at(data: &String, pos: Int64, kind: Int64, depth: Int64): SkipState {
                 if (f.kind == (0 as Int64)) {
                     done = true;
                 } else {
-                    val s = skip_at(data, at, f.kind, depth + (1 as Int64));
+                    var s = skip_at(data, at, f.kind, depth + (1 as Int64));
                     if (!s.ok) {
                         struct_ok = false;
                     } else {
@@ -332,7 +332,7 @@ fun skip_at(data: &String, pos: Int64, kind: Int64, depth: Int64): SkipState {
 }
 
 pub fun thrift_read_field(r: &mut ThriftReader): Option<ThriftField> {
-    val st = read_field_at(&(*r).data, (*r).pos, (*r).last_id);
+    var st = read_field_at(&(*r).data, (*r).pos, (*r).last_id);
     if (!st.ok) {
         (*r).last_ok = false;
         return None;
@@ -344,7 +344,7 @@ pub fun thrift_read_field(r: &mut ThriftReader): Option<ThriftField> {
 }
 
 pub fun thrift_next_field(r: &mut ThriftReader): ThriftField {
-    val st = read_field_at(&(*r).data, (*r).pos, (*r).last_id);
+    var st = read_field_at(&(*r).data, (*r).pos, (*r).last_id);
     if (!st.ok) {
         (*r).last_ok = false;
         return ThriftField { id: 0 as Int64, kind: 0 as Int64, next: st.next };
@@ -360,7 +360,7 @@ pub fun thrift_read_bool(r: &mut ThriftReader, value: Bool): Option<Bool> {
 }
 
 pub fun thrift_read_i32(r: &mut ThriftReader): Option<Int64> {
-    val st = read_i32_at(&(*r).data, (*r).pos);
+    var st = read_i32_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
     }
@@ -373,7 +373,7 @@ pub fun thrift_read_i64(r: &mut ThriftReader): Option<Int64> {
 }
 
 pub fun thrift_read_double(r: &mut ThriftReader): Option<Float64> {
-    val st = read_double_at(&(*r).data, (*r).pos);
+    var st = read_double_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
     }
@@ -382,7 +382,7 @@ pub fun thrift_read_double(r: &mut ThriftReader): Option<Float64> {
 }
 
 pub fun thrift_read_binary(r: &mut ThriftReader): Option<String> {
-    val st = read_binary_at(&(*r).data, (*r).pos);
+    var st = read_binary_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
     }
@@ -391,7 +391,7 @@ pub fun thrift_read_binary(r: &mut ThriftReader): Option<String> {
 }
 
 pub fun thrift_read_list_header(r: &mut ThriftReader): Option<ThriftList> {
-    val st = read_list_at(&(*r).data, (*r).pos);
+    var st = read_list_at(&(*r).data, (*r).pos);
     if (!st.ok) {
         return None;
     }
@@ -400,7 +400,7 @@ pub fun thrift_read_list_header(r: &mut ThriftReader): Option<ThriftList> {
 }
 
 pub fun thrift_skip(r: &mut ThriftReader, kind: Int64): Bool {
-    val st = skip_at(&(*r).data, (*r).pos, kind, 0 as Int64);
+    var st = skip_at(&(*r).data, (*r).pos, kind, 0 as Int64);
     if (!st.ok) {
         return false;
     }
@@ -415,17 +415,17 @@ pub struct ThriftWriter {
 }
 
 pub fun thrift_writer(): ThriftWriter {
-    val d: Vec<Int64> = vec![];
-    val st: Vec<Int64> = vec![];
+    var d: Write<Vec<Int64>> = vec![];
+    var st: Write<Vec<Int64>> = vec![];
     return ThriftWriter { data: d, last_id: 0 as Int64, stack: st };
 }
 
 fun tw_varint(out: &mut Vec<Int64>, v: Int64) {
-    var x = v;
+    var x: Write<Int64> = v;
     if (x < (0 as Int64)) {
         x = 0 as Int64;
     }
-    var done = false;
+    var done: Write<Bool> = false;
     while (!done) {
         if (x < (128 as Int64)) {
             (*out).push(x);
@@ -442,7 +442,7 @@ fun tw_zigzag(out: &mut Vec<Int64>, v: Int64) {
 }
 
 fun tw_field_data(out: &mut Vec<Int64>, last: Int64, id: Int64, kind: Int64): Int64 {
-    val delta = id - last;
+    var delta = id - last;
     if (delta >= (1 as Int64) && delta <= (15 as Int64)) {
         (*out).push(delta * (16 as Int64) + kind);
     } else {
@@ -453,17 +453,17 @@ fun tw_field_data(out: &mut Vec<Int64>, last: Int64, id: Int64, kind: Int64): In
 }
 
 pub fun thrift_write_bool(w: &mut ThriftWriter, field: Int64, value: Bool) {
-    var out = (*w).data.clone();
-    var last = (*w).last_id;
-    val kind = if (value) { 1 as Int64 } else { 2 as Int64 };
+    var out: Write<Vec<Int64>> = (*w).data.clone();
+    var last: Write<Int64> = (*w).last_id;
+    var kind = if (value) { 1 as Int64 } else { 2 as Int64 };
     last = tw_field_data(&mut out, last, field, kind);
     (*w).data = out;
     (*w).last_id = last;
 }
 
 pub fun thrift_write_i32(w: &mut ThriftWriter, field: Int64, value: Int64) {
-    var out = (*w).data.clone();
-    var last = (*w).last_id;
+    var out: Write<Vec<Int64>> = (*w).data.clone();
+    var last: Write<Int64> = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 5 as Int64);
     tw_zigzag(&mut out, value);
     (*w).data = out;
@@ -471,8 +471,8 @@ pub fun thrift_write_i32(w: &mut ThriftWriter, field: Int64, value: Int64) {
 }
 
 pub fun thrift_write_i64(w: &mut ThriftWriter, field: Int64, value: Int64) {
-    var out = (*w).data.clone();
-    var last = (*w).last_id;
+    var out: Write<Vec<Int64>> = (*w).data.clone();
+    var last: Write<Int64> = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 6 as Int64);
     tw_zigzag(&mut out, value);
     (*w).data = out;
@@ -480,11 +480,11 @@ pub fun thrift_write_i64(w: &mut ThriftWriter, field: Int64, value: Int64) {
 }
 
 pub fun thrift_write_binary(w: &mut ThriftWriter, field: Int64, value: String) {
-    var out = (*w).data.clone();
-    var last = (*w).last_id;
+    var out: Write<Vec<Int64>> = (*w).data.clone();
+    var last: Write<Int64> = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 8 as Int64);
     tw_varint(&mut out, value.len());
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < value.len()) {
         out.push(value.byte_at(i));
         i = i + (1 as Int64);
@@ -494,8 +494,8 @@ pub fun thrift_write_binary(w: &mut ThriftWriter, field: Int64, value: String) {
 }
 
 pub fun thrift_write_list_header(w: &mut ThriftWriter, field: Int64, count: Int64, kind: Int64) {
-    var out = (*w).data.clone();
-    var last = (*w).last_id;
+    var out: Write<Vec<Int64>> = (*w).data.clone();
+    var last: Write<Int64> = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 9 as Int64);
     if (count < (15 as Int64)) {
         out.push(count * (16 as Int64) + kind);
@@ -508,8 +508,8 @@ pub fun thrift_write_list_header(w: &mut ThriftWriter, field: Int64, count: Int6
 }
 
 pub fun thrift_write_struct_field(w: &mut ThriftWriter, field: Int64) {
-    var out = (*w).data.clone();
-    var last = (*w).last_id;
+    var out: Write<Vec<Int64>> = (*w).data.clone();
+    var last: Write<Int64> = (*w).last_id;
     last = tw_field_data(&mut out, last, field, 12 as Int64);
     (*w).stack.push(last);
     (*w).data = out;
@@ -523,7 +523,7 @@ pub fun thrift_write_struct_element(w: &mut ThriftWriter) {
 
 pub fun thrift_write_struct_end(w: &mut ThriftWriter) {
     (*w).data.push(0 as Int64);
-    val prev = (*w).stack.pop();
+    var prev = (*w).stack.pop();
     (*w).last_id = match (prev) { Some(v) -> v, None -> 0 as Int64 };
 }
 
@@ -532,15 +532,15 @@ pub fun thrift_write_finish(w: ThriftWriter): Result<String, String> {
 }
 
 pub fun thrift_write_i32_value(w: &mut ThriftWriter, value: Int64) {
-    var out = (*w).data.clone();
+    var out: Write<Vec<Int64>> = (*w).data.clone();
     tw_zigzag(&mut out, value);
     (*w).data = out;
 }
 
 pub fun thrift_write_binary_value(w: &mut ThriftWriter, value: String) {
-    var out = (*w).data.clone();
+    var out: Write<Vec<Int64>> = (*w).data.clone();
     tw_varint(&mut out, value.len());
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < value.len()) {
         out.push(value.byte_at(i));
         i = i + (1 as Int64);

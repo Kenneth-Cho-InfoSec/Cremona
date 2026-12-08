@@ -4,8 +4,8 @@ struct Node { value: Int64, next: Option<Idx<Node>> }
 
 fun main() {
     var a = Arena<Node>::new();
-    val first = a.alloc(Node { value: 1, next: None });
-    val second = a.alloc(Node { value: 2, next: None });
+    var first = a.alloc(Node { value: 1, next: None });
+    var second = a.alloc(Node { value: 2, next: None });
     println(a.set(second, Node { value: 2, next: Some(first) }));
     match (a.get(second)) {
         Some(n) -> println(n.value),

@@ -1,0 +1,6 @@
+[package]
+name = "graphs"
+version = "0.1.0"
+
+[dependencies]
+heap = { path = "../heap", version = "0.1.0" }

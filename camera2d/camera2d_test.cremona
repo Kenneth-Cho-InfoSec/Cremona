@@ -1,0 +1,11 @@
+import camera2d::cam_new;
+import camera2d::cam_to_screen;
+import camera2d::cam_to_world;
+
+var c = cam_new(100.0, 50.0, 2.0, 0.0);
+var sp = cam_to_screen(&c, 110.0, 60.0, 800.0, 600.0);
+if (sp.x != 420.0 || sp.y != 320.0) { return 1; }
+var wp = cam_to_world(&c, sp.x, sp.y, 800.0, 600.0);
+if (wp.x != 110.0 || wp.y != 60.0) { return 1; }
+println("camera2d ok");
+return 0;

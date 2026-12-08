@@ -18,16 +18,16 @@ pub struct CVec2 {
 }
 
 pub fun solve2x2_complex(m: &CMat2, rhs: &CVec2): CVec2 {
-    val ad = cmul(&m.a, &m.d);
-    val bc = cmul(&m.b, &m.c);
-    val det = csub(&ad, &bc);
-    val dx = cmul(&m.d, &rhs.x);
-    val by = cmul(&m.b, &rhs.y);
-    val nx = csub(&dx, &by);
-    val x = cdiv(&nx, &det);
-    val ay = cmul(&m.a, &rhs.y);
-    val cx = cmul(&m.c, &rhs.x);
-    val ny = csub(&ay, &cx);
-    val y = cdiv(&ny, &det);
+    var ad = cmul(&m.a, &m.d);
+    var bc = cmul(&m.b, &m.c);
+    var det = csub(&ad, &bc);
+    var dx = cmul(&m.d, &rhs.x);
+    var by = cmul(&m.b, &rhs.y);
+    var nx = csub(&dx, &by);
+    var x = cdiv(&nx, &det);
+    var ay = cmul(&m.a, &rhs.y);
+    var cx = cmul(&m.c, &rhs.x);
+    var ny = csub(&ay, &cx);
+    var y = cdiv(&ny, &det);
     CVec2 { x: x, y: y }
 }

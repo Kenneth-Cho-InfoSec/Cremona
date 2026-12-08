@@ -1,0 +1,39 @@
+import fs::currentdir;
+import fs::mkdir_p;
+import fs::walk_dir;
+import fs::remove_tree;
+import fs::attributes;
+import fs::fs_ok_exists;
+import fs::fs_ok_is_dir;
+import fs::fs_ok_is_file;
+
+var base: Write<String> = "/tmp/cremona_fs_test_dir";
+let Ok(_c1) = remove_tree(base.clone()) else { return 1; };
+let Ok(_c2) = mkdir_p(base.clone() + "/sub/nested") else { return 1; };
+let Ok(_w) = write_file(base.clone() + "/sub/hello.txt", "hello fs") else { return 1; };
+
+if (!fs_ok_exists(base.clone()) || !fs_ok_is_dir(base.clone() + "/sub")) {
+    return 1;
+}
+if (!fs_ok_is_file(base.clone() + "/sub/hello.txt")) {
+    return 1;
+}
+
+let Ok(st) = attributes(base.clone() + "/sub/hello.txt") else { return 1; };
+println(st.size);
+if (st.size != 8 || !st.is_file || st.is_dir) {
+    return 1;
+}
+
+let Ok(entries) = walk_dir(base.clone()) else { return 1; };
+println(entries.len());
+if (entries.len() != 3) {
+    return 1;
+}
+
+let Ok(_rm) = remove_tree(base.clone()) else { return 1; };
+if (fs_ok_exists(base)) {
+    return 1;
+}
+println("fs ok: " + currentdir());
+return 0;

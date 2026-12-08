@@ -26,10 +26,10 @@ pub fun dual_const(x: Float64): Dual {
 }
 
 pub fun seed(x: Vec<Float64>, k: Int64): Vec<Dual> {
-    var out: Vec<Dual> = vec![]
-    var i = 0 as Int64
+    var out: Write<Vec<Dual>> = vec![]
+    var i: Write<Int64> = 0 as Int64
     while (i < x.len()) {
-        val d = if (i == k) { 1.0 } else { 0.0 };
+        var d = if (i == k) { 1.0 } else { 0.0 };
         out.push(Dual { v: x[i], d: d });
         i += 1 as Int64
     }
@@ -57,7 +57,7 @@ pub fun dual_div(a: Dual, b: Dual): Dual {
 }
 
 pub fun dual_exp(a: Dual): Dual {
-    val e = exp(a.v);
+    var e = exp(a.v);
     return Dual { v: e, d: a.d * e };
 }
 
@@ -66,6 +66,6 @@ pub fun dual_log(a: Dual): Dual {
 }
 
 pub fun dual_sigmoid(a: Dual): Dual {
-    val s = 1.0 / (1.0 + exp(0.0 - a.v));
+    var s = 1.0 / (1.0 + exp(0.0 - a.v));
     return Dual { v: s, d: a.d * s * (1.0 - s) };
 }

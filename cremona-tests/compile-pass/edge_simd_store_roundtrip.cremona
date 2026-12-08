@@ -1,9 +1,9 @@
 fun main() {
-    var v = vec![0.0, 0.0, 0.0, 0.0, 9.0];
-    val x = F64x4::splat(2.5);
+    var v: Write<Vec<Float64>> = vec![0.0, 0.0, 0.0, 0.0, 9.0];
+    var x = F64x4::splat(2.5);
     // shortcut: touch load so codegen emits store helper (store-only misses Option inst)
     match (x.load(&v, 99)) { Some(_) -> {}, None -> {} }
-    val ok = x.store(&mut v, 0);
+    var ok = x.store(&mut v, 0);
     println(ok);
     println(v[0]);
     println(v[3]);

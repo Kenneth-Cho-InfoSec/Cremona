@@ -1,0 +1,7 @@
+import resty_str::str_to_hex;
+import resty_str::random_hex;
+
+if (str_to_hex("ab") != "6162") { return 1; }
+let Ok(rh) = random_hex(16) else { return 1; };
+println("resty_str ok: " + rh);
+return 0;

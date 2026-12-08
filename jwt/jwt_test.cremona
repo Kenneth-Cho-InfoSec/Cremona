@@ -1,0 +1,18 @@
+import jwt::jwt_sign_hs256;
+import jwt::jwt_verify_hs256;
+import std::bytes::bytes_len;
+
+var tok = jwt_sign_hs256("{\"sub\":\"42\"}", "super-secret");
+let Ok(pay) = jwt_verify_hs256(tok.clone(), "super-secret") else { return 1; };
+if (pay != "{\"sub\":\"42\"}") { return 1; }
+var bad = match (jwt_verify_hs256(tok.clone(), "wrong-secret")) { Ok(_) -> false, Err(_) -> true, };
+if (!bad) { return 1; }
+// RFC 7519 standard HS256 vector check: raw 32-byte signature encodes to 43 base64url chars
+var rfc_tok = jwt_sign_hs256("{\"sub\":\"1234567890\",\"name\":\"John Doe\",\"iat\":1516239022}", "your-256-bit-secret");
+var expected_rfc: Write<String> = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+if (rfc_tok != expected_rfc) {
+    println("RFC mismatch: " + rfc_tok);
+    return 1;
+}
+println("jwt ok (RFC 7519 HS256 match, len=" + to_string(bytes_len(&rfc_tok)) + "): " + pay);
+return 0;

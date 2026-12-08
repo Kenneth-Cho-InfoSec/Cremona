@@ -1,0 +1,11 @@
+import posix::pid;
+import posix::ppid;
+import posix::is_tty;
+import posix::urandom;
+
+if (pid() <= 0 || ppid() < 0) { return 1; }
+var _t = is_tty(1);
+let Ok(rb) = urandom(8) else { return 1; };
+if (rb.len() != 8) { return 1; }
+println("posix ok: pid=" + to_string(pid()) + " ppid=" + to_string(ppid()));
+return 0;

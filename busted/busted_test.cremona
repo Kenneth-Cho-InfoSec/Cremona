@@ -1,0 +1,18 @@
+import busted::Suite;
+import busted::suite_new;
+import busted::assert_true;
+import busted::assert_false;
+import busted::assert_eq_i64;
+import busted::assert_eq_f64;
+import busted::assert_eq_str;
+import busted::assert_eq_bool;
+import busted::suite_report;
+
+var s: Write<Suite> = suite_new("busted self-test");
+assert_true(&mut s, "truthy", 1 + 1 == 2);
+assert_false(&mut s, "falsy", 2 > 5);
+assert_eq_i64(&mut s, "i64 eq", 40 + 2, 42);
+assert_eq_f64(&mut s, "f64 eq", 3.14159, 3.14, 0.01);
+assert_eq_str(&mut s, "str eq", "cremona", "cremona");
+assert_eq_bool(&mut s, "bool eq", true, true);
+return suite_report(&s);

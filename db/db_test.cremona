@@ -1,0 +1,13 @@
+import db::PreparedStmt;
+import db::db_prepare;
+import db::db_bind_i64;
+import db::db_bind_str;
+import db::db_render;
+
+var st: Write<PreparedStmt> = db_prepare("SELECT * FROM users WHERE id = ? AND name = ?");
+st = db_bind_i64(st, 7);
+st = db_bind_str(st, "O'Reilly");
+let Ok(sql) = db_render(&st) else { return 1; };
+println(sql);
+if (sql != "SELECT * FROM users WHERE id = 7 AND name = 'O''Reilly'") { return 1; }
+return 0;

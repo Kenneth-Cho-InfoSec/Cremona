@@ -1,0 +1,14 @@
+import zlib::compress;
+import zlib::uncompress;
+import zlib::adler32_str;
+
+var payload: Write<String> = "cremona-zlib-test-cremona-zlib-test-cremona-zlib-test-cremona-zlib-test";
+let Ok(comp) = compress(payload.clone()) else { println("compress failed"); return 1; };
+println("zlib compressed 71 -> " + to_string(comp.len()) + " bytes");
+if (comp.len() >= 71) { return 1; }
+
+let Ok(decomp) = uncompress(comp, 256) else { println("uncompress failed"); return 1; };
+if (decomp != payload) { return 1; }
+if (adler32_str("Wikipedia") != 300286872) { return 1; }
+println("zlib roundtrip ok");
+return 0;

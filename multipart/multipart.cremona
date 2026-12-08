@@ -1,0 +1,75 @@
+module multipart;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// RFC 7578 multipart/form-data parser & builder.
+
+pub struct MultipartPart {
+    name: String,
+    filename: String,
+    body: String,
+}
+
+fun find_sub(s: &String, pat: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var pn: Write<Int64> = bytes_len(&pat);    if (pn == 0) { return start; }
+    var i: Write<Int64> = start;
+    while (i + pn <= n) {
+        var sl = match (bytes_slice(s, i, i + pn)) { Some(v) -> v, None -> "", };
+        if (sl == pat) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun extract_attr(head: &String, key: String): String {
+    var pat = key + "=\"";
+    var p = find_sub(head, pat.clone(), 0);
+    if (p < 0) { return ""; }
+    var start = p + bytes_len(&pat);
+    var q = find_sub(head, "\"", start);
+    if (q < 0) { return ""; }
+    match (bytes_slice(head, start, q)) { Some(v) -> v, None -> "", }
+}
+
+pub fun parse_multipart(body: String, boundary: String): Result<Vec<MultipartPart>, String> {
+    var parts: Write<Vec<MultipartPart>> = vec![];    var delim = "--" + boundary;
+    var dlen: Write<Int64> = bytes_len(&delim);    var pos: Write<Int64> = find_sub(&body, delim.clone(), 0);
+    if (pos < 0) { return Err("missing multipart boundary"); }
+    pos = pos + dlen;
+    var n: Write<Int64> = bytes_len(&body);    while (pos < n) {
+        var next2 = match (bytes_slice(&body, pos, if (pos + 2 <= n) { pos + 2 } else { n })) { Some(v) -> v, None -> "", };
+        if (next2 == "--") { break; }
+        if (next2 == "\r\n") { pos = pos + 2; }
+        var hdr_end = find_sub(&body, "\r\n\r\n", pos);
+        if (hdr_end < 0) { break; }
+        var head = match (bytes_slice(&body, pos, hdr_end)) { Some(v) -> v, None -> "", };
+        var data_start = hdr_end + 4;
+        var next_b = find_sub(&body, "\r\n" + delim.clone(), data_start);
+        if (next_b < 0) { break; }
+        var pbody = match (bytes_slice(&body, data_start, next_b)) { Some(v) -> v, None -> "", };
+        parts.push(MultipartPart {
+            name: extract_attr(&head, "name"),
+            filename: extract_attr(&head, "filename"),
+            body: pbody,
+        });
+        pos = next_b + 2 + dlen;
+    }
+    return Ok(parts);
+}
+
+pub fun build_multipart(parts: &Vec<MultipartPart>, boundary: String): String {
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < (*parts).len()) {
+        var p = (*parts)[i];
+        out = out + "--" + boundary.clone() + "\r\n";
+        out = out + "Content-Disposition: form-data; name=\"" + p.name.clone() + "\"";
+        if (p.filename != "") {
+            out = out + "; filename=\"" + p.filename.clone() + "\"";
+        }
+        out = out + "\r\n\r\n" + p.body.clone() + "\r\n";
+        i = i + 1;
+    }
+    return out + "--" + boundary + "--\r\n";
+}

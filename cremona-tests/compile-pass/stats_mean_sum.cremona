@@ -14,7 +14,7 @@ fun main() {
     println(mean(col(), MissingPolicy::Propagate));
     println(sum_v(col(), MissingPolicy::Skip));
     println(sum_v(col(), MissingPolicy::Propagate));
-    val e: Vec<Missing<Float64>> = vec![];
+    var e: Vec<Missing<Float64>> = vec![];
     println(mean(e, MissingPolicy::Skip));
     println(na());
 }

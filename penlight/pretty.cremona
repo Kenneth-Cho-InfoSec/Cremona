@@ -1,0 +1,31 @@
+module pretty;
+
+// Penlight-inspired pretty formatting for vectors.
+
+pub fun pretty_vec_str(v: &Vec<String>): String {
+    var out: Write<String> = "[\n";
+    var i: Write<Int64> = 0;
+    while (i < (*v).len()) {
+        out = out + "  \"" + (*v)[i] + "\"";
+        if (i + 1 < (*v).len()) {
+            out = out + ",";
+        }
+        out = out + "\n";
+        i = i + 1;
+    }
+    return out + "]";
+}
+
+pub fun pretty_vec_i64(v: &Vec<Int64>): String {
+    var out: Write<String> = "[\n";
+    var i: Write<Int64> = 0;
+    while (i < (*v).len()) {
+        out = out + "  " + to_string((*v)[i]);
+        if (i + 1 < (*v).len()) {
+            out = out + ",";
+        }
+        out = out + "\n";
+        i = i + 1;
+    }
+    return out + "]";
+}

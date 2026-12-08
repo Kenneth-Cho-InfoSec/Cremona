@@ -1,0 +1,132 @@
+module protobuf;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::bxor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// starwing/lua-protobuf-inspired Protobuf v2/v3 wire-format encoder & decoder.
+// Wire types: 0=Varint, 1=64-bit, 2=Length-delimited, 5=32-bit.
+
+pub struct PbField {
+    field_num: Int64,
+    wire_type: Int64,
+    int_val: Int64,
+    str_val: String,
+    next: Int64,
+}
+
+pub fun pb_encode_varint(out: &mut Vec<Int64>, v_in: Int64) {
+    var v: Write<Int64> = v_in;
+    loop {
+        var low = band(v, 127);
+        v = rshift(v, 7);
+        if (v == 0) {
+            (*out).push(low);
+            break;
+        }
+        (*out).push(bor(low, 128));
+    }
+}
+
+pub fun pb_zigzag_encode(n: Int64): Int64 {
+    if (n >= 0) { return lshift(n, 1); }
+    return bxor(lshift(n, 1), -1);
+}
+
+pub fun pb_zigzag_decode(n: Int64): Int64 {
+    var half = rshift(n, 1);
+    if (band(n, 1) == 0) { return half; }
+    return bxor(half, -1);
+}
+
+fun append_varint(buf: Vec<Int64>, v_in: Int64): Vec<Int64> {
+    var out = buf;
+    var v: Write<Int64> = v_in;
+    loop {
+        var low = band(v, 127);
+        v = rshift(v, 7);
+        if (v == 0) {
+            out.push(low);
+            break;
+        }
+        out.push(bor(low, 128));
+    }
+    return out;
+}
+
+pub fun pb_encode_int_field(out: &mut Vec<Int64>, field_num: Int64, v: Int64) {
+    var tmp: Write<Vec<Int64>> = (*out).clone();
+    tmp = append_varint(tmp, lshift(field_num, 3));
+    tmp = append_varint(tmp, v);
+    *out = tmp;
+}
+
+pub fun pb_encode_str_field(out: &mut Vec<Int64>, field_num: Int64, s: String) {
+    var tmp: Write<Vec<Int64>> = (*out).clone();
+    tmp = append_varint(tmp, bor(lshift(field_num, 3), 2));
+    var n: Write<Int64> = bytes_len(&s);    tmp = append_varint(tmp, n);
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        tmp.push(match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0 as Int64, });
+        i = i + 1;
+    }
+    *out = tmp;
+}
+
+struct VarintStep {
+    val_out: Int64,
+    next: Int64,
+}
+
+fun decode_varint(buf: &Vec<Int64>, pos: Int64): Result<VarintStep, String> {
+    var acc: Write<Int64> = 0;
+    var shift: Write<Int64> = 0;
+    var p: Write<Int64> = pos;
+    var n = (*buf).len();
+    while (p < n && shift < 64) {
+        var b = (*buf)[p];
+        acc = bor(acc, lshift(band(b, 127), shift));
+        p = p + 1;
+        if (band(b, 128) == 0) {
+            return Ok(VarintStep { val_out: acc, next: p });
+        }
+        shift = shift + 7;
+    }
+    return Err("truncated or overflow protobuf varint");
+}
+
+fun byte_str(v: Int64): String {
+    var ch = Bytes::from_string(" ");
+    var _w = ch.write_u8(v, 0);
+    match (ch.to_string()) { Ok(s) -> s, Err(_) -> "", }
+}
+
+pub fun pb_decode_field(buf: &Vec<Int64>, pos: Int64): Result<PbField, String> {
+    var tag_step = decode_varint(buf, pos)?;
+    var tag = tag_step.val_out;
+    var fnum = rshift(tag, 3);
+    var wtype = band(tag, 7);
+    var p: Write<Int64> = tag_step.next;
+    if (wtype == 0) {
+        var vs = decode_varint(buf, p)?;
+        return Ok(PbField { field_num: fnum, wire_type: 0, int_val: vs.val_out, str_val: "", next: vs.next });
+    }
+    if (wtype == 2) {
+        var ls = decode_varint(buf, p)?;
+        var slen = ls.val_out;
+        p = ls.next;
+        if (p + slen > (*buf).len()) { return Err("truncated protobuf bytes field"); }
+        var text: Write<String> = "";
+        var i: Write<Int64> = 0;
+        while (i < slen) {
+            text = text + byte_str((*buf)[p + i]);
+            i = i + 1;
+        }
+        return Ok(PbField { field_num: fnum, wire_type: 2, int_val: slen, str_val: text, next: p + slen });
+    }
+    return Err("unsupported protobuf wire type " + to_string(wtype));
+}

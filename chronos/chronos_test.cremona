@@ -1,0 +1,12 @@
+import chronos::sw_start;
+import chronos::sw_elapsed_ns;
+import chronos::sw_elapsed_ms;
+import chronos::pause_ms;
+
+var sw = sw_start();
+var _s = pause_ms(5);
+var ns = sw_elapsed_ns(&sw);
+var ms = sw_elapsed_ms(&sw);
+println("chronos ok: ns=" + to_string(ns) + " ms=" + to_string(ms));
+if (ns <= 0) { return 1; }
+return 0;

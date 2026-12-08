@@ -1,0 +1,22 @@
+import graphs::WGraph;
+import graphs::wgraph_new;
+import graphs::wgraph_add_edge;
+import graphs::bfs;
+import graphs::dfs;
+import graphs::dijkstra;
+
+var g: Write<WGraph> = wgraph_new(4);
+wgraph_add_edge(&mut g, 0, 1, 4);
+wgraph_add_edge(&mut g, 0, 2, 1);
+wgraph_add_edge(&mut g, 2, 1, 2);
+wgraph_add_edge(&mut g, 1, 3, 1);
+
+var b = bfs(&g, 0);
+if (b.len() != 4) { return 1; }
+var df = dfs(&g, 0);
+// 0 -> 1 -> 3 -> 2
+if (df.len() != 4 || df[0] != 0 || df[1] != 1 || df[2] != 3 || df[3] != 2) { return 1; }
+var d = dijkstra(&g, 0);
+if (d[0] != 0 || d[2] != 1 || d[1] != 3 || d[3] != 4) { return 1; }
+println("graphs ok: dist[3]=" + to_string(d[3]) + " dfs[2]=" + to_string(df[2]));
+return 0;

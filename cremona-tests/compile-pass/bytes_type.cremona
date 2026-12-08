@@ -1,7 +1,7 @@
 // Phase 4 `Bytes`: non-Copy byte string with checked little-endian readers;
 // no `transmute`. `le_*` return Option when there aren't enough bytes.
 fun main() {
-    val b = Bytes::from_string("abcd");
+    var b = Bytes::from_string("abcd");
     println(b.len());
     println(b.byte_at(0));
     println(b.le_u32(0));

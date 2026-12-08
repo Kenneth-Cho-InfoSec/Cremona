@@ -1,4 +1,4 @@
 fun main() {
-    val b = true
+    var b = true
     println(b as Int32)
 }

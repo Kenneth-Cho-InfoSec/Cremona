@@ -1,5 +1,5 @@
 mode exp;
 fun main() {
-    val x = 1i64;
+    var x: Read<Int64> = 1i64;
     println(x);
 }

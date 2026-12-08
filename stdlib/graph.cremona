@@ -8,7 +8,7 @@ pub fun add_node(g: &mut Graph): Idx<Vec<Int64>> { return g.adj.alloc(vec![]); }
 
 pub fun add_edge(g: &mut Graph, a: Idx<Vec<Int64>>, b: Idx<Vec<Int64>>) {
     match (g.adj.get(a)) {
-        Some(nb) -> { var copy = nb; copy.push(b.slot()); val _ok = g.adj.set(a, copy); },
+        Some(nb) -> { var copy = nb; copy.push(b.slot()); var _ok = g.adj.set(a, copy); },
         None -> {},
     }
 }

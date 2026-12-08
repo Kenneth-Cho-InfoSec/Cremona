@@ -1,0 +1,12 @@
+import bloom::BloomFilter;
+import bloom::bloom_new;
+import bloom::bloom_add;
+import bloom::bloom_might_contain;
+
+var bf: Write<BloomFilter> = bloom_new(1024, 4);
+bloom_add(&mut bf, "cremona");
+bloom_add(&mut bf, "luarocks");
+if (!bloom_might_contain(&bf, "cremona") || !bloom_might_contain(&bf, "luarocks")) { return 1; }
+if (bloom_might_contain(&bf, "definitely-not-present-xyz")) { return 1; }
+println("bloom ok");
+return 0;

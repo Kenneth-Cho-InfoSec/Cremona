@@ -159,34 +159,34 @@ fun empty_bool_values(): Vec<Missing<Bool>> {
 }
 
 fun require_column(f: &TypedFrame, name: String): Result<Column, String> {
-    val c = tf_col(f, name.clone());
-    val have = match (c) { Some(v) -> true, None -> false, };
+    var c = tf_col(f, name.clone());
+    var have = match (c) { Some(v) -> true, None -> false, };
     if (!have) {
         return Err("grouped: missing column: " + name);
     }
-    val c2 = tf_col(f, name);
-    val v = match (c2) { Some(v) -> v, None -> empty_column(), };
+    var c2 = tf_col(f, name);
+    var v = match (c2) { Some(v) -> v, None -> empty_column(), };
     return Ok(v);
 }
 
 pub fun tf_group_index(f: &TypedFrame, keys: Vec<String>): Result<GroupIndex, String> {
-    val seen = StringIndex::new();
-    var k = 0 as Int64;
+    var seen = StringIndex::new();
+    var k: Write<Int64> = 0 as Int64;
     while (k < keys.len()) {
         if (!tf_has_col_checked(f, keys[k].clone())) {
             return Err("grouped: missing key column: " + keys[k].clone());
         }
-        val pos = seen.get_or_insert(keys[k].clone());
+        var pos = seen.get_or_insert(keys[k].clone());
         if (pos != k) {
             return Err("grouped: duplicate key column: " + keys[k].clone());
         }
         k = k + (1 as Int64);
     }
-    val n = tf_nrows(f);
+    var n = tf_nrows(f);
     if (keys.len() == (0 as Int64)) {
-        var ids: Vec<Int64> = vec![];
-        var first: Vec<Int64> = vec![];
-        var r = 0 as Int64;
+        var ids: Write<Vec<Int64>> = vec![];
+        var first: Write<Vec<Int64>> = vec![];
+        var r: Write<Int64> = 0 as Int64;
         while (r < n) {
             ids.push(0 as Int64);
             if (r == (0 as Int64)) {
@@ -194,36 +194,36 @@ pub fun tf_group_index(f: &TypedFrame, keys: Vec<String>): Result<GroupIndex, St
             }
             r = r + (1 as Int64);
         }
-        val ng = if (n > (0 as Int64)) { 1 as Int64 } else { 0 as Int64 };
+        var ng = if (n > (0 as Int64)) { 1 as Int64 } else { 0 as Int64 };
         return Ok(GroupIndex { ids: ids, first_rows: first, n_groups: ng });
     }
-    var key_tokens: Vec<Vec<String>> = vec![];
+    var key_tokens: Write<Vec<Vec<String>>> = vec![];
     k = 0 as Int64;
     while (k < keys.len()) {
-        val c = require_column(f, keys[k].clone())?;
+        var c = require_column(f, keys[k].clone())?;
         key_tokens.push(col_key_tokens(c));
         k = k + (1 as Int64);
     }
-    var row_keys: Vec<String> = vec![];
-    var r = 0 as Int64;
+    var row_keys: Write<Vec<String>> = vec![];
+    var r: Write<Int64> = 0 as Int64;
     while (r < n) {
-        var s = "";
+        var s: Write<String> = "";
         k = 0 as Int64;
         while (k < key_tokens.len()) {
-            val t = key_tokens[k][r].clone();
+            var t = key_tokens[k][r].clone();
             s = s + to_string(t.len()) + ":" + t;
             k = k + (1 as Int64);
         }
         row_keys.push(s);
         r = r + (1 as Int64);
     }
-    val idx = StringIndex::new();
-    var ids: Vec<Int64> = vec![];
-    var first: Vec<Int64> = vec![];
-    var ng = 0 as Int64;
+    var idx = StringIndex::new();
+    var ids: Write<Vec<Int64>> = vec![];
+    var first: Write<Vec<Int64>> = vec![];
+    var ng: Write<Int64> = 0 as Int64;
     r = 0 as Int64;
     while (r < n) {
-        val g = idx.get_or_insert(row_keys[r].clone());
+        var g = idx.get_or_insert(row_keys[r].clone());
         if (g == ng) {
             first.push(r);
             ng = ng + (1 as Int64);
@@ -235,7 +235,7 @@ pub fun tf_group_index(f: &TypedFrame, keys: Vec<String>): Result<GroupIndex, St
 }
 
 fun tf_has_col_checked(f: &TypedFrame, name: String): Bool {
-    val k = tf_kind(f, name);
+    var k = tf_kind(f, name);
     match (k) {
         Some(v) -> true,
         None -> false,
@@ -243,16 +243,16 @@ fun tf_has_col_checked(f: &TypedFrame, name: String): Bool {
 }
 
 pub fun tf_group_by(f: TypedFrame, keys: Vec<String>): Result<GroupedFrame, String> {
-    val idx = tf_group_index(&f, keys.clone())?;
+    var idx = tf_group_index(&f, keys.clone())?;
     return Ok(GroupedFrame { frame: f, keys: keys, index: idx });
 }
 
 fun group_rows(index: &GroupIndex, n: Int64): Vec<Vec<Int64>> {
-    var groups: Vec<Vec<Int64>> = vec![];
-    var g = 0 as Int64;
+    var groups: Write<Vec<Vec<Int64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < index.n_groups) {
-        var e: Vec<Int64> = vec![];
-        var r = 0 as Int64;
+        var e: Write<Vec<Int64>> = vec![];
+        var r: Write<Int64> = 0 as Int64;
         while (r < n) {
             if (index.ids[r] == g) {
                 e.push(r);
@@ -277,8 +277,8 @@ fun opt_float(o: Option<Float64>): Missing<Float64> {
 }
 
 fun int_min(v: Vec<Int64>): Int64 {
-    var m = v[0];
-    var i = 1 as Int64;
+    var m: Write<Int64> = v[0];
+    var i: Write<Int64> = 1 as Int64;
     while (i < v.len()) {
         if (v[i] < m) {
             m = v[i];
@@ -289,8 +289,8 @@ fun int_min(v: Vec<Int64>): Int64 {
 }
 
 fun int_max(v: Vec<Int64>): Int64 {
-    var m = v[0];
-    var i = 1 as Int64;
+    var m: Write<Int64> = v[0];
+    var i: Write<Int64> = 1 as Int64;
     while (i < v.len()) {
         if (v[i] > m) {
             m = v[i];
@@ -301,18 +301,18 @@ fun int_max(v: Vec<Int64>): Int64 {
 }
 
 fun str_min(v: Vec<String>): String {
-    val ord = v.order();
+    var ord = v.order();
     return v[ord[0]].clone();
 }
 
 fun str_max(v: Vec<String>): String {
-    val ord = v.order();
+    var ord = v.order();
     return v[ord[ord.len() - (1 as Int64)]].clone();
 }
 
 fun agg_count_column(grows: Vec<Vec<Int64>>): Column {
-    var out: Vec<Missing<Int64>> = vec![];
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Int64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
         out.push(Missing::Present(grows[g].len()));
         g = g + (1 as Int64);
@@ -321,12 +321,12 @@ fun agg_count_column(grows: Vec<Vec<Int64>>): Column {
 }
 
 fun agg_nonmissing_column(grows: Vec<Vec<Int64>>, c: Column): Column {
-    val mask = col_missing_mask(c);
-    var out: Vec<Missing<Int64>> = vec![];
-    var g = 0 as Int64;
+    var mask = col_missing_mask(c);
+    var out: Write<Vec<Missing<Int64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var n = 0 as Int64;
-        var i = 0 as Int64;
+        var n: Write<Int64> = 0 as Int64;
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
             if (!mask[grows[g][i]]) {
                 n = n + (1 as Int64);
@@ -340,12 +340,12 @@ fun agg_nonmissing_column(grows: Vec<Vec<Int64>>, c: Column): Column {
 }
 
 fun agg_missing_column(grows: Vec<Vec<Int64>>, c: Column): Column {
-    val mask = col_missing_mask(c);
-    var out: Vec<Missing<Int64>> = vec![];
-    var g = 0 as Int64;
+    var mask = col_missing_mask(c);
+    var out: Write<Vec<Missing<Int64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var n = 0 as Int64;
-        var i = 0 as Int64;
+        var n: Write<Int64> = 0 as Int64;
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
             if (mask[grows[g][i]]) {
                 n = n + (1 as Int64);
@@ -359,16 +359,16 @@ fun agg_missing_column(grows: Vec<Vec<Int64>>, c: Column): Column {
 }
 
 fun agg_sum_int(grows: Vec<Vec<Int64>>, v: Vec<Missing<Int64>>, policy: MissingPolicy): Column {
-    val skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
-    var out: Vec<Missing<Int64>> = vec![];
-    var g = 0 as Int64;
+    var skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
+    var out: Write<Vec<Missing<Int64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var sum = 0 as Int64;
-        var n = 0 as Int64;
-        var bad = false;
-        var i = 0 as Int64;
+        var sum: Write<Int64> = 0 as Int64;
+        var n: Write<Int64> = 0 as Int64;
+        var bad: Write<Bool> = false;
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
-            val r = grows[g][i];
+            var r = grows[g][i];
             match (v[r]) {
                 Missing::Present(x) -> {
                     sum = sum + x;
@@ -393,16 +393,16 @@ fun agg_sum_int(grows: Vec<Vec<Int64>>, v: Vec<Missing<Int64>>, policy: MissingP
 }
 
 fun agg_mean_int(grows: Vec<Vec<Int64>>, v: Vec<Missing<Int64>>, policy: MissingPolicy): Column {
-    val skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
-    var out: Vec<Missing<Float64>> = vec![];
-    var g = 0 as Int64;
+    var skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
+    var out: Write<Vec<Missing<Float64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var sum = 0 as Int64;
-        var n = 0 as Int64;
-        var bad = false;
-        var i = 0 as Int64;
+        var sum: Write<Int64> = 0 as Int64;
+        var n: Write<Int64> = 0 as Int64;
+        var bad: Write<Bool> = false;
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
-            val r = grows[g][i];
+            var r = grows[g][i];
             match (v[r]) {
                 Missing::Present(x) -> {
                     sum = sum + x;
@@ -427,11 +427,11 @@ fun agg_mean_int(grows: Vec<Vec<Int64>>, v: Vec<Missing<Int64>>, policy: Missing
 }
 
 fun agg_float_column(grows: Vec<Vec<Int64>>, v: Vec<Missing<Float64>>, policy: MissingPolicy, which: Int64): Column {
-    var out: Vec<Missing<Float64>> = vec![];
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Float64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var vals: Vec<Missing<Float64>> = vec![];
-        var i = 0 as Int64;
+        var vals: Write<Vec<Missing<Float64>>> = vec![];
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
             vals.push(v[grows[g][i]]);
             i = i + (1 as Int64);
@@ -455,15 +455,15 @@ fun agg_float_column(grows: Vec<Vec<Int64>>, v: Vec<Missing<Float64>>, policy: M
 }
 
 fun agg_min_int(grows: Vec<Vec<Int64>>, v: Vec<Missing<Int64>>, policy: MissingPolicy, is_max: Bool): Column {
-    val skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
-    var out: Vec<Missing<Int64>> = vec![];
-    var g = 0 as Int64;
+    var skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
+    var out: Write<Vec<Missing<Int64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var vals: Vec<Int64> = vec![];
-        var bad = false;
-        var i = 0 as Int64;
+        var vals: Write<Vec<Int64>> = vec![];
+        var bad: Write<Bool> = false;
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
-            val r = grows[g][i];
+            var r = grows[g][i];
             match (v[r]) {
                 Missing::Present(x) -> vals.push(x),
                 Missing -> {
@@ -489,11 +489,11 @@ fun agg_min_int(grows: Vec<Vec<Int64>>, v: Vec<Missing<Int64>>, policy: MissingP
 }
 
 fun agg_min_float(grows: Vec<Vec<Int64>>, v: Vec<Missing<Float64>>, policy: MissingPolicy, is_max: Bool): Column {
-    var out: Vec<Missing<Float64>> = vec![];
-    var g = 0 as Int64;
+    var out: Write<Vec<Missing<Float64>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var vals: Vec<Missing<Float64>> = vec![];
-        var i = 0 as Int64;
+        var vals: Write<Vec<Missing<Float64>>> = vec![];
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
             vals.push(v[grows[g][i]]);
             i = i + (1 as Int64);
@@ -509,15 +509,15 @@ fun agg_min_float(grows: Vec<Vec<Int64>>, v: Vec<Missing<Float64>>, policy: Miss
 }
 
 fun agg_min_str(grows: Vec<Vec<Int64>>, v: Vec<Missing<String>>, policy: MissingPolicy, is_max: Bool): Column {
-    val skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
-    var out: Vec<Missing<String>> = vec![];
-    var g = 0 as Int64;
+    var skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
+    var out: Write<Vec<Missing<String>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var vals: Vec<String> = vec![];
-        var bad = false;
-        var i = 0 as Int64;
+        var vals: Write<Vec<String>> = vec![];
+        var bad: Write<Bool> = false;
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
-            val r = grows[g][i];
+            var r = grows[g][i];
             match (v[r]) {
                 Missing::Present(x) -> vals.push(x),
                 Missing -> {
@@ -543,16 +543,16 @@ fun agg_min_str(grows: Vec<Vec<Int64>>, v: Vec<Missing<String>>, policy: Missing
 }
 
 fun agg_min_bool(grows: Vec<Vec<Int64>>, v: Vec<Missing<Bool>>, policy: MissingPolicy, is_max: Bool): Column {
-    val skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
-    var out: Vec<Missing<Bool>> = vec![];
-    var g = 0 as Int64;
+    var skip = match (policy) { MissingPolicy::Skip -> true, MissingPolicy::Propagate -> false, };
+    var out: Write<Vec<Missing<Bool>>> = vec![];
+    var g: Write<Int64> = 0 as Int64;
     while (g < grows.len()) {
-        var any = false;
-        var best = false;
-        var bad = false;
-        var i = 0 as Int64;
+        var any: Write<Bool> = false;
+        var best: Write<Bool> = false;
+        var bad: Write<Bool> = false;
+        var i: Write<Int64> = 0 as Int64;
         while (i < grows[g].len()) {
-            val r = grows[g][i];
+            var r = grows[g][i];
             match (v[r]) {
                 Missing::Present(x) -> {
                     if (!any) {
@@ -587,8 +587,8 @@ fun agg_min_bool(grows: Vec<Vec<Int64>>, v: Vec<Missing<Bool>>, policy: MissingP
 }
 
 fun agg_float_from_int(grows: Vec<Vec<Int64>>, v: Vec<Missing<Int64>>, policy: MissingPolicy, which: Int64): Column {
-    var vals: Vec<Missing<Float64>> = vec![];
-    var i = 0 as Int64;
+    var vals: Write<Vec<Missing<Float64>>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < v.len()) {
         match (v[i]) {
             Missing::Present(x) -> vals.push(Missing::Present(x as Float64)),
@@ -604,77 +604,77 @@ fun agg_column(f: &TypedFrame, grows: Vec<Vec<Int64>>, kind: Int64, name: String
         return Ok(agg_count_column(grows));
     }
     if (kind == (1 as Int64)) {
-        val c = require_column(f, name)?;
+        var c = require_column(f, name)?;
         return Ok(agg_nonmissing_column(grows, c));
     }
     if (kind == (2 as Int64)) {
-        val c = require_column(f, name)?;
+        var c = require_column(f, name)?;
         return Ok(agg_missing_column(grows, c));
     }
-    val kk = match (tf_kind(f, name.clone())) { Some(v) -> v, None -> "", };
+    var kk = match (tf_kind(f, name.clone())) { Some(v) -> v, None -> "", };
     if (kk == "") {
         return Err("grouped: missing column: " + name);
     }
     if (kind == (3 as Int64)) {
         if (kk == "int") {
-            val v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
+            var v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
             return Ok(agg_sum_int(grows, v, policy));
         }
         if (kk == "float") {
-            val v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
+            var v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
             return Ok(agg_float_column(grows, v, policy, 0 as Int64));
         }
         return Err("grouped: sum requires numeric column: " + name);
     }
     if (kind == (4 as Int64)) {
         if (kk == "int") {
-            val v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
+            var v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
             return Ok(agg_mean_int(grows, v, policy));
         }
         if (kk == "float") {
-            val v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
+            var v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
             return Ok(agg_float_column(grows, v, policy, 1 as Int64));
         }
         return Err("grouped: mean requires numeric column: " + name);
     }
     if (kind == (5 as Int64) || kind == (6 as Int64)) {
-        val is_max = kind == (6 as Int64);
+        var is_max = kind == (6 as Int64);
         if (kk == "int") {
-            val v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
+            var v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
             return Ok(agg_min_int(grows, v, policy, is_max));
         }
         if (kk == "float") {
-            val v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
+            var v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
             return Ok(agg_min_float(grows, v, policy, is_max));
         }
         if (kk == "string") {
-            val v = match (tf_str_col(f, name)) { Some(x) -> x, None -> empty_str_values(), };
+            var v = match (tf_str_col(f, name)) { Some(x) -> x, None -> empty_str_values(), };
             return Ok(agg_min_str(grows, v, policy, is_max));
         }
         if (kk == "bool") {
-            val v = match (tf_bool_col(f, name)) { Some(x) -> x, None -> empty_bool_values(), };
+            var v = match (tf_bool_col(f, name)) { Some(x) -> x, None -> empty_bool_values(), };
             return Ok(agg_min_bool(grows, v, policy, is_max));
         }
         return Err("grouped: min/max requires int/float/string/bool: " + name);
     }
     if (kind == (7 as Int64)) {
         if (kk == "int") {
-            val v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
+            var v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
             return Ok(agg_float_from_int(grows, v, policy, 4 as Int64));
         }
         if (kk == "float") {
-            val v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
+            var v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
             return Ok(agg_float_column(grows, v, policy, 4 as Int64));
         }
         return Err("grouped: var requires numeric column: " + name);
     }
     if (kind == (8 as Int64)) {
         if (kk == "int") {
-            val v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
+            var v = match (tf_int_col(f, name)) { Some(x) -> x, None -> empty_int_values(), };
             return Ok(agg_float_from_int(grows, v, policy, 5 as Int64));
         }
         if (kk == "float") {
-            val v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
+            var v = match (tf_float_col(f, name)) { Some(x) -> x, None -> empty_float_values(), };
             return Ok(agg_float_column(grows, v, policy, 5 as Int64));
         }
         return Err("grouped: sd requires numeric column: " + name);
@@ -683,30 +683,30 @@ fun agg_column(f: &TypedFrame, grows: Vec<Vec<Int64>>, kind: Int64, name: String
 }
 
 pub fun tf_summarise(g: GroupedFrame, specs: Vec<AggSpec>): Result<TypedFrame, String> {
-    val seen = StringIndex::new();
-    var k = 0 as Int64;
+    var seen = StringIndex::new();
+    var k: Write<Int64> = 0 as Int64;
     while (k < g.keys.len()) {
-        val pos = seen.get_or_insert(g.keys[k].clone());
+        var pos = seen.get_or_insert(g.keys[k].clone());
         if (pos != k) {
             return Err("grouped: duplicate key column: " + g.keys[k].clone());
         }
         k = k + (1 as Int64);
     }
-    var s = 0 as Int64;
+    var s: Write<Int64> = 0 as Int64;
     while (s < specs.len()) {
-        val pos = seen.get_or_insert(specs[s].name.clone());
+        var pos = seen.get_or_insert(specs[s].name.clone());
         if (pos != g.keys.len() + s) {
             return Err("grouped: duplicate output column: " + specs[s].name.clone());
         }
         s = s + (1 as Int64);
     }
-    val grows = group_rows(&g.index, tf_nrows(&g.frame));
-    val keyframe = tf_take_rows(&g.frame, g.index.first_rows.clone())?;
-    var out = tf_select(&keyframe, g.keys.clone())?;
+    var grows = group_rows(&g.index, tf_nrows(&g.frame));
+    var keyframe = tf_take_rows(&g.frame, g.index.first_rows.clone())?;
+    var out: Write<TypedFrame> = tf_select(&keyframe, g.keys.clone())?;
     s = 0 as Int64;
     while (s < specs.len()) {
-        val spec = specs[s];
-        val col = agg_column(&g.frame, grows.clone(), spec.kind, spec.col.clone(), spec.policy)?;
+        var spec = specs[s];
+        var col = agg_column(&g.frame, grows.clone(), spec.kind, spec.col.clone(), spec.policy)?;
         out = tf_set_column(out, spec.name, col)?;
         s = s + (1 as Int64);
     }

@@ -1,0 +1,49 @@
+module regex_pcre;
+
+import std::re::re_detect;
+import std::re::re_extract;
+import std::str::str_replace;
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// rrthomas/lrexlib-inspired regex helpers over std::re + libpcre2-8 ABI check.
+
+foreign "C" {
+    fun pcre2_config_8(what: Int32, where_ptr: Int64): Int32;
+}
+
+pub fun has_match(text: String, pat: String): Bool {
+    return re_detect(pat, text);
+}
+
+pub fun find_first(text: String, pat: String): Option<String> {
+    return re_extract(pat, text);
+}
+
+pub fun find_all(text: String, pat: String): Vec<String> {
+    var out: Write<Vec<String>> = vec![];    var cur: Write<String> = text;
+    loop {
+        let Some(m) = re_extract(pat.clone(), cur.clone()) else { break; };
+        var mlen: Write<Int64> = bytes_len(&m);        if (mlen == 0) { break; }
+        out.push(m.clone());
+        // advance past first occurrence
+        var clen: Write<Int64> = bytes_len(&cur);        var pos: Write<Int64> = 0;
+        var found_at: Write<Int64> = -1;
+        while (pos + mlen <= clen) {
+            var sl = match (bytes_slice(&cur, pos, pos + mlen)) { Some(v) -> v, None -> "", };
+            if (sl == m) { found_at = pos; break; }
+            pos = pos + 1;
+        }
+        if (found_at < 0) { break; }
+        cur = match (bytes_slice(&cur, found_at + mlen, clen)) { Some(v) -> v, None -> "", };
+    }
+    return out;
+}
+
+pub fun gsub_literal(text: String, target: String, repl: String): String {
+    return str_replace(text, target, repl);
+}
+
+pub fun pcre2_available(): Bool {
+    return pcre2_config_8(9, 0 as Int64) >= 0;
+}

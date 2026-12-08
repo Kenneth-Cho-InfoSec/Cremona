@@ -1,0 +1,13 @@
+import flux::FluxGroup;
+import flux::flux_new;
+import flux::flux_to;
+import flux::flux_update;
+import flux::flux_get;
+
+var fg: Write<FluxGroup> = flux_new();
+flux_to(&mut fg, 1, 0.0, 100.0, 2.0, 0.5);
+flux_update(&mut fg, 1.5);
+var v = match (flux_get(&fg, 1)) { Some(x) -> x, None -> -1.0, };
+if (v != 50.0) { return 1; }
+println("flux ok: v=" + to_string(v));
+return 0;

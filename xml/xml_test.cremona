@@ -1,0 +1,19 @@
+import xml::parse_xml;
+import xml::xml_find_node;
+import xml::xml_find_text;
+import xml::xml_attr;
+import xml::xml_encode;
+
+var src: Write<String> = "<root ver=\"1\"><item id=\"42\">hello</item></root>";
+let Ok(doc) = parse_xml(src.clone()) else { return 1; };
+let Some(item_idx) = xml_find_node(&doc, "item") else { return 1; };
+var id = match (xml_attr(&doc, item_idx, "id")) { Some(v) -> v, None -> "", };
+var txt = match (xml_find_text(&doc, "item")) { Some(v) -> v, None -> "", };
+println("id=" + id + " txt=" + txt);
+println(doc.tags);
+println(doc.texts);
+if (id != "42" || txt != "hello") { return 1; }
+var enc = xml_encode(&doc);
+println(enc);
+if (enc != src) { return 1; }
+return 0;

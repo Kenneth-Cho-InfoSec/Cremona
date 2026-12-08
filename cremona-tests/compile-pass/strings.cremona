@@ -3,9 +3,9 @@ fun greet(name: String): String {
 }
 
 fun main() {
-    val who = "ada"
+    var who = "ada"
     println(greet(who))
-    var msg = "hi"
+    var msg: Write<String> = "hi"
     msg = msg + "!"
     println(msg)
 }

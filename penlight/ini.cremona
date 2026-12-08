@@ -1,0 +1,116 @@
+module ini;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// Penlight-inspired INI config parser (pl.config).
+
+pub struct IniDoc {
+    sections: Vec<String>,
+    keys: Vec<String>,
+    vals: Vec<String>,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) {
+        Some(v) -> v,
+        None -> "",
+    }
+}
+
+fun trim_ws(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var lo: Write<Int64> = 0;
+    while (lo < n) {
+        var c = char_at(&s, lo);
+        if (c == " " || c == "\t" || c == "\r") {
+            lo = lo + 1;
+        } else {
+            break;
+        }
+    }
+    var hi: Write<Int64> = n;
+    while (hi > lo) {
+        var c = char_at(&s, hi - 1);
+        if (c == " " || c == "\t" || c == "\r") {
+            hi = hi - 1;
+        } else {
+            break;
+        }
+    }
+    match (bytes_slice(&s, lo, hi)) {
+        Some(v) -> v,
+        None -> "",
+    }
+}
+
+fun split_lines(text: &String): Vec<String> {
+    var n: Write<Int64> = bytes_len(text);    var lines: Write<Vec<String>> = vec![];    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= n) {
+        var is_nl = if (i == n) { true } else { char_at(text, i) == "\n" };
+        if (is_nl) {
+            var line = match (bytes_slice(text, start, i)) { Some(v) -> v, None -> "", };
+            lines.push(line);
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    return lines;
+}
+
+fun find_eq(s: &String): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        if (char_at(s, i) == "=") {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun parse_ini(text: String): Result<IniDoc, String> {
+    var sections: Write<Vec<String>> = vec![];    var keys: Write<Vec<String>> = vec![];    var vals: Write<Vec<String>> = vec![];    var current_sec: Write<String> = "";
+    var ini_err: Write<String> = "";
+
+    var lines = split_lines(&text);
+    var i: Write<Int64> = 0;
+    while (i < lines.len() && ini_err == "") {
+        var raw = trim_ws(lines[i]);
+        var rlen: Write<Int64> = bytes_len(&raw);        if (rlen > 0) {
+            var first = char_at(&raw, 0);
+            if (first != "#" && first != ";") {
+                if (first == "[" && char_at(&raw, rlen - 1) == "]") {
+                    var sec_name = match (bytes_slice(&raw, 1, rlen - 1)) { Some(v) -> v, None -> "", };
+                    current_sec = trim_ws(sec_name);
+                } else {
+                    var eq = find_eq(&raw);
+                    if (eq < 0) {
+                        ini_err = "invalid INI line " + to_string(i + 1) + ": " + raw;
+                    } else {
+                        var k_raw = match (bytes_slice(&raw, 0, eq)) { Some(v) -> v, None -> "", };
+                        var v_raw = match (bytes_slice(&raw, eq + 1, rlen)) { Some(v) -> v, None -> "", };
+                        sections.push(current_sec.clone());
+                        keys.push(trim_ws(k_raw));
+                        vals.push(trim_ws(v_raw));
+                    }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    if (ini_err != "") {
+        return Err(ini_err);
+    }
+    return Ok(IniDoc { sections: sections, keys: keys, vals: vals });
+}
+
+pub fun ini_get(doc: &IniDoc, section: String, key: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < doc.keys.len()) {
+        if (doc.sections[i] == section && doc.keys[i] == key) {
+            return Some(doc.vals[i]);
+        }
+        i = i + 1;
+    }
+    return None;
+}

@@ -37,9 +37,9 @@ pub fun exact_matrix_zeros(rows: Int64, cols: Int64): Option<ExactMatrix> {
     let Some(count) = mul_i64(rows, cols) else {
         return None;
     };
-    var data: Vec<Rational> = vec![];
+    var data: Write<Vec<Rational>> = vec![];
     data.reserve(count);
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i < count) {
         data.push(rational_zero());
         i = i + 1;
@@ -59,7 +59,7 @@ pub fun exact_matrix_get(m: &ExactMatrix, row: Int64, col: Int64): Option<Ration
     if (row < 0 || row >= m.rows || col < 0 || col >= m.cols) {
         return None;
     }
-    val item = m.data[row * m.cols + col];
+    var item = m.data[row * m.cols + col];
     return Some(rational_clone(&item));
 }
 
@@ -72,11 +72,11 @@ pub fun exact_matrix_set(m: &mut ExactMatrix, row: Int64, col: Int64, value: Rat
 }
 
 pub fun exact_matrix_clone(m: &ExactMatrix): ExactMatrix {
-    var data: Vec<Rational> = vec![];
+    var data: Write<Vec<Rational>> = vec![];
     data.reserve(m.data.len());
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i < m.data.len()) {
-        val item = m.data[i];
+        var item = m.data[i];
         data.push(rational_clone(&item));
         i = i + 1;
     }
@@ -84,13 +84,13 @@ pub fun exact_matrix_clone(m: &ExactMatrix): ExactMatrix {
 }
 
 pub fun exact_matrix_transpose(m: &ExactMatrix): ExactMatrix {
-    var out: Vec<Rational> = vec![];
+    var out: Write<Vec<Rational>> = vec![];
     out.reserve(m.data.len());
-    var row: Int64 = 0;
+    var row: Write<Int64> = 0;
     while (row < m.cols) {
-        var col: Int64 = 0;
+        var col: Write<Int64> = 0;
         while (col < m.rows) {
-            val item = m.data[col * m.cols + row];
+            var item = m.data[col * m.cols + row];
             out.push(rational_clone(&item));
             col = col + 1;
         }
@@ -106,18 +106,18 @@ pub fun exact_matrix_mul(a: &ExactMatrix, b: &ExactMatrix): Option<ExactMatrix> 
     let Some(out_matrix) = exact_matrix_zeros(a.rows, b.cols) else {
         return None;
     };
-    var out = out_matrix;
-    var row: Int64 = 0;
+    var out: Write<ExactMatrix> = out_matrix;
+    var row: Write<Int64> = 0;
     while (row < a.rows) {
-        var col: Int64 = 0;
+        var col: Write<Int64> = 0;
         while (col < b.cols) {
-            var sum = rational_zero();
-            var k: Int64 = 0;
+            var sum: Write<Rational> = rational_zero();
+            var k: Write<Int64> = 0;
             while (k < a.cols) {
-                val av = a.data[row * a.cols + k];
-                val bv = b.data[k * b.cols + col];
-                val product = rational_mul(&av, &bv);
-                val next_sum = rational_add(&sum, &product);
+                var av = a.data[row * a.cols + k];
+                var bv = b.data[k * b.cols + col];
+                var product = rational_mul(&av, &bv);
+                var next_sum = rational_add(&sum, &product);
                 sum = next_sum;
                 k = k + 1;
             }
@@ -133,12 +133,12 @@ fun exact_matrix_swap_rows(m: &mut ExactMatrix, a: Int64, b: Int64) {
     if (a == b) {
         return;
     }
-    var col: Int64 = 0;
+    var col: Write<Int64> = 0;
     while (col < m.cols) {
-        val ai = a * m.cols + col;
-        val bi = b * m.cols + col;
-        val av = m.data[ai];
-        val bv = m.data[bi];
+        var ai = a * m.cols + col;
+        var bi = b * m.cols + col;
+        var av = m.data[ai];
+        var bv = m.data[bi];
         m.data[ai] = bv;
         m.data[bi] = av;
         col = col + 1;
@@ -151,15 +151,15 @@ pub fun exact_determinant(a: &ExactMatrix): Option<Rational> {
     if (a.rows != a.cols) {
         return None;
     }
-    var work = exact_matrix_clone(a);
-    var determinant = rational_one();
-    var sign: Int64 = 1;
-    var pivot_col: Int64 = 0;
+    var work: Write<ExactMatrix> = exact_matrix_clone(a);
+    var determinant: Write<Rational> = rational_one();
+    var sign: Write<Int64> = 1;
+    var pivot_col: Write<Int64> = 0;
     while (pivot_col < a.cols) {
-        var pivot_row = pivot_col;
-        var found_pivot = false;
+        var pivot_row: Write<Int64> = pivot_col;
+        var found_pivot: Write<Bool> = false;
         while (pivot_row < a.rows && !found_pivot) {
-            val candidate = work.data[pivot_row * work.cols + pivot_col];
+            var candidate = work.data[pivot_row * work.cols + pivot_col];
             if (!rational_is_zero(&candidate)) {
                 found_pivot = true;
             } else {
@@ -173,21 +173,21 @@ pub fun exact_determinant(a: &ExactMatrix): Option<Rational> {
             exact_matrix_swap_rows(&mut work, pivot_col, pivot_row);
             sign = 0 - sign;
         }
-        val pivot = work.data[pivot_col * work.cols + pivot_col];
-        val next_determinant = rational_mul(&determinant, &pivot);
+        var pivot = work.data[pivot_col * work.cols + pivot_col];
+        var next_determinant = rational_mul(&determinant, &pivot);
         determinant = next_determinant;
-        var row = pivot_col + 1;
+        var row: Write<Int64> = pivot_col + 1;
         while (row < a.rows) {
-            val leading = work.data[row * work.cols + pivot_col];
+            var leading = work.data[row * work.cols + pivot_col];
             let Some(factor) = rational_div(&leading, &pivot) else {
                 return None;
             };
-            var col = pivot_col + 1;
+            var col: Write<Int64> = pivot_col + 1;
             while (col < a.cols) {
-                val pivot_value = work.data[pivot_col * work.cols + col];
-                val product = rational_mul(&factor, &pivot_value);
-                val current = work.data[row * work.cols + col];
-                val next = rational_sub(&current, &product);
+                var pivot_value = work.data[pivot_col * work.cols + col];
+                var product = rational_mul(&factor, &pivot_value);
+                var current = work.data[row * work.cols + col];
+                var next = rational_sub(&current, &product);
                 work.data[row * work.cols + col] = next;
                 col = col + 1;
             }
@@ -214,26 +214,26 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
     let Some(aug_matrix) = exact_matrix_zeros(a.rows, augmented_cols) else {
         return None;
     };
-    var aug = aug_matrix;
-    var row: Int64 = 0;
+    var aug: Write<ExactMatrix> = aug_matrix;
+    var row: Write<Int64> = 0;
     while (row < a.rows) {
-        var col: Int64 = 0;
+        var col: Write<Int64> = 0;
         while (col < a.cols) {
-            val item = a.data[row * a.cols + col];
+            var item = a.data[row * a.cols + col];
             aug.data[row * augmented_cols + col] = rational_clone(&item);
             col = col + 1;
         }
-        val rhs = (*b)[row];
+        var rhs = (*b)[row];
         aug.data[row * augmented_cols + a.cols] = rational_clone(&rhs);
         row = row + 1;
     }
 
-    var pivot_col: Int64 = 0;
+    var pivot_col: Write<Int64> = 0;
     while (pivot_col < a.cols) {
-        var pivot_row = pivot_col;
-        var found_pivot = false;
+        var pivot_row: Write<Int64> = pivot_col;
+        var found_pivot: Write<Bool> = false;
         while (pivot_row < a.rows && !found_pivot) {
-            val candidate = aug.data[pivot_row * augmented_cols + pivot_col];
+            var candidate = aug.data[pivot_row * augmented_cols + pivot_col];
             if (!rational_is_zero(&candidate)) {
                 found_pivot = true;
             } else {
@@ -244,10 +244,10 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
             return None;
         }
         exact_matrix_swap_rows(&mut aug, pivot_col, pivot_row);
-        val pivot = aug.data[pivot_col * augmented_cols + pivot_col];
-        var col = pivot_col;
+        var pivot = aug.data[pivot_col * augmented_cols + pivot_col];
+        var col: Write<Int64> = pivot_col;
         while (col < augmented_cols) {
-            val current = aug.data[pivot_col * augmented_cols + col];
+            var current = aug.data[pivot_col * augmented_cols + col];
             let Some(normalized) = rational_div(&current, &pivot) else {
                 return None;
             };
@@ -257,14 +257,14 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
         row = 0;
         while (row < a.rows) {
             if (row != pivot_col) {
-                val factor = aug.data[row * augmented_cols + pivot_col];
+                var factor = aug.data[row * augmented_cols + pivot_col];
                 if (!rational_is_zero(&factor)) {
                     col = pivot_col;
                     while (col < augmented_cols) {
-                        val pivot_value = aug.data[pivot_col * augmented_cols + col];
-                        val product = rational_mul(&factor, &pivot_value);
-                        val current = aug.data[row * augmented_cols + col];
-                        val next = rational_sub(&current, &product);
+                        var pivot_value = aug.data[pivot_col * augmented_cols + col];
+                        var product = rational_mul(&factor, &pivot_value);
+                        var current = aug.data[row * augmented_cols + col];
+                        var next = rational_sub(&current, &product);
                         aug.data[row * augmented_cols + col] = next;
                         col = col + 1;
                     }
@@ -275,11 +275,11 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
         pivot_col = pivot_col + 1;
     }
 
-    var solution: Vec<Rational> = vec![];
+    var solution: Write<Vec<Rational>> = vec![];
     solution.reserve(a.rows);
     row = 0;
     while (row < a.rows) {
-        val item = aug.data[row * augmented_cols + a.cols];
+        var item = aug.data[row * augmented_cols + a.cols];
         solution.push(rational_clone(&item));
         row = row + 1;
     }

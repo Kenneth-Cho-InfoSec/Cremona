@@ -1,0 +1,77 @@
+module heap;
+
+// Tieske/binaryheap-inspired MinHeap & PriorityQueue over Vec.
+
+pub struct PqItem {
+    prio: Int64,
+    id: Int64,
+}
+
+pub struct MinHeap {
+    items: Vec<PqItem>,
+}
+
+pub fun heap_new(): MinHeap {
+    MinHeap { items: vec![] }
+}
+
+pub fun heap_len(h: &MinHeap): Int64 {
+    return h.items.len();
+}
+
+pub fun heap_push(h_in: MinHeap, prio: Int64, id: Int64): MinHeap {
+    var h: Write<MinHeap> = h_in;
+    h.items.push(PqItem { prio: prio, id: id });
+    var idx: Write<Int64> = h.items.len() - 1;
+    while (idx > 0) {
+        var parent = (idx - 1) / 2;
+        if (h.items[idx].prio < h.items[parent].prio) {
+            h.items.swap(idx, parent);
+            idx = parent;
+        } else {
+            break;
+        }
+    }
+    return h;
+}
+
+pub fun heap_peek(h: &MinHeap): Option<PqItem> {
+    if (h.items.len() == 0) { return None; }
+    return Some(h.items[0]);
+}
+
+pub struct HeapPop {
+    heap: MinHeap,
+    item: Option<PqItem>,
+}
+
+pub fun heap_pop(h_in: MinHeap): HeapPop {
+    var h: Write<MinHeap> = h_in;
+    if (h.items.len() == 0) {
+        return HeapPop { heap: h, item: None };
+    }
+    var top = h.items[0];
+    var last_i = h.items.len() - 1;
+    h.items[0] = h.items[last_i];
+    var _popped = h.items.pop();
+    var idx: Write<Int64> = 0;
+    var n = h.items.len();
+    loop {
+        var left = 2 * idx + 1;
+        var right = 2 * idx + 2;
+        var smallest: Write<Int64> = idx;
+        if (left < n && h.items[left].prio < h.items[smallest].prio) {
+            smallest = left;
+        }
+        if (right < n && h.items[right].prio < h.items[smallest].prio) {
+            smallest = right;
+        }
+        if (smallest != idx) {
+            h.items.swap(idx, smallest);
+            idx = smallest;
+        } else {
+            break;
+        }
+    }
+    return HeapPop { heap: h, item: Some(top) };
+}

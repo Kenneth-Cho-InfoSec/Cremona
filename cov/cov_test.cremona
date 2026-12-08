@@ -1,0 +1,14 @@
+import cov::CovTracker;
+import cov::cov_new;
+import cov::cov_hit;
+import cov::cov_covered_count;
+import cov::cov_report;
+
+var ct: Write<CovTracker> = cov_new("app.cremona", 4);
+cov_hit(&mut ct, 1);
+cov_hit(&mut ct, 3);
+cov_hit(&mut ct, 3);
+if (cov_covered_count(&ct) != 2) { return 1; }
+var rep = cov_report(&ct);
+println(rep);
+return 0;

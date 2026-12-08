@@ -1,0 +1,9 @@
+import dns::dns_encode_query;
+import dns::dns_decode_a_rdata;
+
+var q = dns_encode_query(4660, "example.com", 1);
+if (q.len() != 29 || q[12] != 7 || q[20] != 3) { return 1; }
+var ip_bytes: Write<Vec<Int64>> = vec![93, 184, 216, 34];let Ok(ip) = dns_decode_a_rdata(&ip_bytes, 0) else { return 1; };
+if (ip != "93.184.216.34") { return 1; }
+println("dns ok: qlen=" + to_string(q.len()) + " a=" + ip);
+return 0;

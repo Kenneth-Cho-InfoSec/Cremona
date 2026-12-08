@@ -1,0 +1,12 @@
+import tls::tls_ctx_new;
+import tls::tls_ctx_free;
+import tls::tls_rand_ok;
+
+let Ok(ctx) = tls_ctx_new() else {
+    println("tls_ctx_new failed");
+    return 1;
+};
+println("tls ctx handle != 0: " + to_string(ctx.handle != 0) + " rand=" + to_string(tls_rand_ok()));
+if (!tls_rand_ok()) { return 1; }
+var _f = tls_ctx_free(ctx);
+return 0;

@@ -1,0 +1,24 @@
+import pg::pg_startup_packet;
+import pg::pg_query_packet;
+import pg::pg_password_packet;
+import pg::pg_parse_messages;
+
+var su = pg_startup_packet("postgres", "mydb");
+if (su.len() < 12 || su[3] != su.len()) { return 1; }
+var pw = pg_password_packet("secret");
+if (pw[0] != 112) { return 1; }
+var q = pg_query_packet("SELECT 1;");
+if (q[0] != 81) { return 1; }
+
+// Build synthetic backend stream: AuthOk ('R',0), DataRow ('D', 1 col "42"), ReadyForQuery ('Z', 'I')
+var stream: Write<Vec<Int64>> = vec![    82, 0, 0, 0, 8, 0, 0, 0, 0,
+    68, 0, 0, 0, 12, 0, 1, 0, 0, 0, 2, 52, 50,
+    90, 0, 0, 0, 5, 73
+];
+let Ok(msgs) = pg_parse_messages(&stream) else { return 1; };
+if (msgs.len() != 3) { return 1; }
+if (msgs[0].tag != 82 || msgs[0].int_val != 0) { return 1; }
+if (msgs[1].tag != 68 || msgs[1].fields[0] != "42") { return 1; }
+if (msgs[2].tag != 90 || msgs[2].text != "I") { return 1; }
+println("pg ok: auth=0 row=" + msgs[1].fields[0] + " ready=" + msgs[2].text);
+return 0;

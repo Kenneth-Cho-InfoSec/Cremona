@@ -1,0 +1,210 @@
+module http;
+
+import std::net::TcpStream;
+import std::net::tcp_connect;
+import std::net::tcp_read;
+import std::net::tcp_write_str;
+import std::net::tcp_close;
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+
+// lua-resty-http / socket.http-inspired HTTP/1.1 client over std::net.
+
+pub struct HttpResponse {
+    status: Int64,
+    header_names: Vec<String>,
+    header_vals: Vec<String>,
+    body: String,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) {
+        Some(v) -> v,
+        None -> "",
+    }
+}
+
+fun ascii_lower(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0, };        if (b >= 65 && b <= 90) {
+            var buf = Bytes::from_string(" ");
+            var _w = buf.write_u8(b + 32, 0);
+            var ch = match (buf.to_string()) { Ok(v) -> v, Err(_) -> "", };
+            out = out + ch;
+        } else {
+            out = out + char_at(&s, i);
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+fun trim_ws(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var lo: Write<Int64> = 0;
+    while (lo < n) {
+        var c = char_at(&s, lo);
+        if (c == " " || c == "\t" || c == "\r") { lo = lo + 1; } else { break; }
+    }
+    var hi: Write<Int64> = n;
+    while (hi > lo) {
+        var c = char_at(&s, hi - 1);
+        if (c == " " || c == "\t" || c == "\r") { hi = hi - 1; } else { break; }
+    }
+    match (bytes_slice(&s, lo, hi)) { Some(v) -> v, None -> "", }
+}
+
+fun find_substr(s: &String, pat: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var pn: Write<Int64> = bytes_len(&pat);    if (pn == 0) { return start; }
+    var i: Write<Int64> = start;
+    while (i + pn <= n) {
+        var sl = match (bytes_slice(s, i, i + pn)) { Some(v) -> v, None -> "", };
+        if (sl == pat) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun parse_hex(s: String): Int64 {
+    var t = trim_ws(s);
+    var n: Write<Int64> = bytes_len(&t);    var acc: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&t, i)) { Some(v) -> v, None -> -1, };        var d: Write<Int64> = if (b >= 48 && b <= 57) { b - 48 }            else { if (b >= 97 && b <= 102) { b - 87 }
+            else { if (b >= 65 && b <= 70) { b - 55 }
+            else { -1 } } };
+        if (d < 0) { return acc; }
+        acc = acc * 16 + d;
+        i = i + 1;
+    }
+    return acc;
+}
+
+fun decode_chunked(raw: String): String {
+    var n: Write<Int64> = bytes_len(&raw);    var pos: Write<Int64> = 0;
+    var out: Write<String> = "";
+    while (pos < n) {
+        var crlf = find_substr(&raw, "\r\n", pos);
+        if (crlf < 0) { break; }
+        var size_str = match (bytes_slice(&raw, pos, crlf)) { Some(v) -> v, None -> "0", };
+        var sz = parse_hex(size_str);
+        pos = crlf + 2;
+        if (sz <= 0) { break; }
+        var end_p = if (pos + sz <= n) { pos + sz } else { n };
+        var chunk = match (bytes_slice(&raw, pos, end_p)) { Some(v) -> v, None -> "", };
+        out = out + chunk;
+        pos = end_p + 2;
+    }
+    return out;
+}
+
+pub fun header_get(res: &HttpResponse, name: String): Option<String> {
+    var target = ascii_lower(name);
+    var i: Write<Int64> = 0;
+    while (i < res.header_names.len()) {
+        if (res.header_names[i] == target) {
+            return Some(res.header_vals[i]);
+        }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun parse_http_response(raw: String): Result<HttpResponse, String> {
+    var hdr_end = find_substr(&raw, "\r\n\r\n", 0);
+    if (hdr_end < 0) {
+        return Err("malformed HTTP response (missing header terminator)");
+    }
+    var head = match (bytes_slice(&raw, 0, hdr_end)) { Some(v) -> v, None -> "", };
+    var body: Write<String> = match (bytes_slice(&raw, hdr_end + 4, bytes_len(&raw))) { Some(v) -> v, None -> "", };
+
+    var first_nl = find_substr(&head, "\r\n", 0);
+    var status_line = if (first_nl >= 0) {
+        match (bytes_slice(&head, 0, first_nl)) { Some(v) -> v, None -> "", }
+    } else {
+        head.clone()
+    };
+    var sp1 = find_substr(&status_line, " ", 0);
+    if (sp1 < 0) {
+        return Err("malformed status line: " + status_line);
+    }
+    var sp2 = find_substr(&status_line, " ", sp1 + 1);
+    var code_end = if (sp2 >= 0) { sp2 } else { bytes_len(&status_line) };
+    var code_str = match (bytes_slice(&status_line, sp1 + 1, code_end)) { Some(v) -> v, None -> "", };
+    let Some(status_code) = code_str.parse_int() else {
+        return Err("invalid HTTP status code: " + code_str);
+    };
+
+    var hnames: Write<Vec<String>> = vec![];    var hvals: Write<Vec<String>> = vec![];    if (first_nl >= 0) {
+        var pos: Write<Int64> = first_nl + 2;
+        var hlen: Write<Int64> = bytes_len(&head);        while (pos < hlen) {
+            var nl = find_substr(&head, "\r\n", pos);
+            var line_end = if (nl >= 0) { nl } else { hlen };
+            var line = match (bytes_slice(&head, pos, line_end)) { Some(v) -> v, None -> "", };
+            var col = find_substr(&line, ":", 0);
+            if (col > 0) {
+                var k = ascii_lower(trim_ws(match (bytes_slice(&line, 0, col)) { Some(v) -> v, None -> "", }));
+                var v = trim_ws(match (bytes_slice(&line, col + 1, bytes_len(&line))) { Some(v) -> v, None -> "", });
+                hnames.push(k);
+                hvals.push(v);
+            }
+            pos = line_end + 2;
+        }
+    }
+
+    var resp: Write<HttpResponse> = HttpResponse {
+        status: status_code,
+        header_names: hnames,
+        header_vals: hvals,
+        body: "",
+    };
+    var te = match (header_get(&resp, "transfer-encoding")) { Some(v) -> ascii_lower(v), None -> "", };
+    if (te == "chunked") {
+        body = decode_chunked(body);
+    }
+    resp.body = body;
+    return Ok(resp);
+}
+
+pub fun http_request_with_headers(method: String, host: String, port: Int64, path: String, extra_headers: Vec<String>, req_body: String): Result<HttpResponse, String> {
+    var s = tcp_connect(host.clone(), port)?;
+    var req: Write<String> = method + " " + path + " HTTP/1.1\r\n";
+    req = req + "Host: " + host + "\r\n";
+    req = req + "Connection: close\r\n";
+    var hi: Write<Int64> = 0;
+    while (hi < extra_headers.len()) {
+        req = req + extra_headers[hi] + "\r\n";
+        hi = hi + 1;
+    }
+    var blen: Write<Int64> = bytes_len(&req_body);    if (blen > 0) {
+        req = req + "Content-Length: " + to_string(blen) + "\r\n";
+    }
+    req = req + "\r\n" + req_body;
+
+    var _w = tcp_write_str(&s, req)?;
+    var raw: Write<String> = "";
+    loop {
+        var chunk = tcp_read(&s, 4096)?;
+        if (bytes_len(&chunk) == 0) {
+            break;
+        }
+        raw = raw + chunk;
+    }
+    var _c = tcp_close(s);
+    return parse_http_response(raw);
+}
+
+pub fun http_request(method: String, host: String, port: Int64, path: String, req_body: String): Result<HttpResponse, String> {
+    return http_request_with_headers(method, host, port, path, vec![], req_body);
+}
+
+pub fun http_get(host: String, port: Int64, path: String): Result<HttpResponse, String> {
+    return http_request("GET", host, port, path, "");
+}
+
+pub fun http_post(host: String, port: Int64, path: String, body: String): Result<HttpResponse, String> {
+    return http_request("POST", host, port, path, body);
+}

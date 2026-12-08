@@ -1,0 +1,172 @@
+module yaml;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// gvvaughan/lyaml-inspired pure-Cremona YAML subset parser
+// (supports top-level & dotted nested keys, sequences, comments, quoted scalars).
+
+pub struct YamlDoc {
+    keys: Vec<String>,
+    vals: Vec<String>,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", }
+}
+
+fun trim_ws(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var lo: Write<Int64> = 0;
+    while (lo < n) {
+        var c = char_at(&s, lo);
+        if (c == " " || c == "\t" || c == "\r") { lo = lo + 1; } else { break; }
+    }
+    var hi: Write<Int64> = n;
+    while (hi > lo) {
+        var c = char_at(&s, hi - 1);
+        if (c == " " || c == "\t" || c == "\r") { hi = hi - 1; } else { break; }
+    }
+    match (bytes_slice(&s, lo, hi)) { Some(v) -> v, None -> "", }
+}
+
+fun unquote(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    if (n >= 2) {
+        var f = char_at(&s, 0);
+        var l = char_at(&s, n - 1);
+        if ((f == "\"" && l == "\"") || (f == "'" && l == "'")) {
+            return match (bytes_slice(&s, 1, n - 1)) { Some(v) -> v, None -> "", };
+        }
+    }
+    return s;
+}
+
+fun split_lines(text: &String): Vec<String> {
+    var n: Write<Int64> = bytes_len(text);    var lines: Write<Vec<String>> = vec![];    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= n) {
+        var is_nl = if (i == n) { true } else { char_at(text, i) == "\n" };
+        if (is_nl) {
+            lines.push(match (bytes_slice(text, start, i)) { Some(v) -> v, None -> "", });
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    return lines;
+}
+
+fun find_colon(s: &String): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        if (char_at(s, i) == ":") { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun build_prefix(stack_names: &Vec<String>): String {
+    var prefix: Write<String> = "";
+    var s_idx: Write<Int64> = 0;
+    while (s_idx < (*stack_names).len()) {
+        prefix = prefix + (*stack_names)[s_idx] + ".";
+        s_idx = s_idx + 1;
+    }
+    return prefix;
+}
+
+fun next_seq_index(keys: &Vec<String>, prefix: String): Int64 {
+    var idx: Write<Int64> = 0;
+    loop {
+        var candidate = prefix + to_string(idx);
+        var candidate_dot = candidate + ".";
+        var found: Write<Bool> = false;
+        var j: Write<Int64> = 0;
+        while (j < (*keys).len()) {
+            var k = (*keys)[j];
+            var starts_with = match (bytes_slice(&k, 0, bytes_len(&candidate_dot))) { Some(v) -> v == candidate_dot, None -> false, };
+            if (k == candidate || starts_with) {
+                found = true;
+                break;
+            }
+            j = j + 1;
+        }
+        if (!found) { return idx; }
+        idx = idx + 1;
+    }
+    return idx;
+}
+
+pub fun parse_yaml(text: String): Result<YamlDoc, String> {
+    var keys: Write<Vec<String>> = vec![];    var vals: Write<Vec<String>> = vec![];    var stack_indents: Write<Vec<Int64>> = vec![];    var stack_names: Write<Vec<String>> = vec![];    var err: Write<String> = "";
+
+    var lines = split_lines(&text);
+    var i: Write<Int64> = 0;
+    while (i < lines.len() && err == "") {
+        var line = lines[i];
+        var ln: Write<Int64> = bytes_len(&line);        var indent: Write<Int64> = 0;
+        while (indent < ln && char_at(&line, indent) == " ") {
+            indent = indent + 1;
+        }
+        var trimmed = trim_ws(line);
+        if (trimmed != "" && char_at(&trimmed, 0) != "#" && trimmed != "---") {
+            while (stack_indents.len() > 0 && indent <= stack_indents[stack_indents.len() - 1]) {
+                var _p1 = stack_indents.pop();
+                var _p2 = stack_names.pop();
+            }
+            var is_seq = trimmed == "-" || match (bytes_slice(&trimmed, 0, 2)) { Some(v) -> v == "- ", None -> false, };
+            if (is_seq) {
+                var item_raw = if (bytes_len(&trimmed) > 2) {
+                    trim_ws(match (bytes_slice(&trimmed, 2, bytes_len(&trimmed))) { Some(v) -> v, None -> "", })
+                } else { "" };
+                var prefix = build_prefix(&stack_names);
+                var seq_idx = next_seq_index(&keys, prefix.clone());
+                var seq_key = to_string(seq_idx);
+                var col = find_colon(&item_raw);
+                if (col > 0) {
+                    var k = trim_ws(match (bytes_slice(&item_raw, 0, col)) { Some(v) -> v, None -> "", });
+                    var v_raw = trim_ws(match (bytes_slice(&item_raw, col + 1, bytes_len(&item_raw))) { Some(v) -> v, None -> "", });
+                    stack_indents.push(indent);
+                    stack_names.push(seq_key.clone());
+                    if (v_raw == "") {
+                        stack_indents.push(indent + 1);
+                        stack_names.push(k);
+                    } else {
+                        keys.push(prefix + seq_key + "." + k);
+                        vals.push(unquote(v_raw));
+                    }
+                } else {
+                    keys.push(prefix + seq_key);
+                    vals.push(unquote(item_raw));
+                }
+            } else {
+                var col = find_colon(&trimmed);
+                if (col < 0) {
+                    err = "invalid YAML line " + to_string(i + 1) + ": " + trimmed;
+                } else {
+                    var k = trim_ws(match (bytes_slice(&trimmed, 0, col)) { Some(v) -> v, None -> "", });
+                    var v_raw = trim_ws(match (bytes_slice(&trimmed, col + 1, bytes_len(&trimmed))) { Some(v) -> v, None -> "", });
+                    var full_k = build_prefix(&stack_names) + k;
+                    if (v_raw == "") {
+                        stack_indents.push(indent);
+                        stack_names.push(k);
+                    } else {
+                        keys.push(full_k);
+                        vals.push(unquote(v_raw));
+                    }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    if (err != "") { return Err(err); }
+    return Ok(YamlDoc { keys: keys, vals: vals });
+}
+
+pub fun yaml_get(doc: &YamlDoc, key: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < doc.keys.len()) {
+        if (doc.keys[i] == key) {
+            return Some(doc.vals[i]);
+        }
+        i = i + 1;
+    }
+    return None;
+}

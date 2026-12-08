@@ -13,12 +13,12 @@ fun origin(): Point {
 }
 
 fun main() {
-    val p = Point { x: 1.5, y: 2.5 }
+    var p = Point { x: 1.5, y: 2.5 }
     println(p.x + p.y)
-    val u = User { name: "ada", age: 36 }
+    var u = User { name: "ada", age: 36 }
     println(u.age)
     println(origin().x)
-    var q = p
+    var q: Write<Point> = p
     q = Point { x: 9.0, y: 9.0 }
     println(q.x)
 }

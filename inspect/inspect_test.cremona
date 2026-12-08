@@ -1,0 +1,7 @@
+import inspect::inspect_frame;
+import std::frame::DynamicFrame;
+
+var f = DynamicFrame { names: vec!["x", "y"], cols: vec![vec!["1", "2"], vec!["a", "b"]], nrows: 2 };
+var out = inspect_frame(&f);
+println(out);
+return 0;

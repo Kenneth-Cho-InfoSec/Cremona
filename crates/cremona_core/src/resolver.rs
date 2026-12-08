@@ -889,13 +889,11 @@ pub fn apply_entry_script(
     }
     let ret = script_ret(&program.top);
     let span = program.span;
-    // Implicit script `args` (imp mode only): `val args: Vec<String>`
+    // Implicit script `args` (imp mode only): `var args: Vec<String>`
     // collected from argv, unless the user binds `args` themselves.
     if program.mode != crate::ast::Mode::Exp
         && !program.top.iter().any(|s| match s {
-            crate::ast::Stmt::Val { name, .. } | crate::ast::Stmt::Var { name, .. } => {
-                name == "args"
-            }
+            crate::ast::Stmt::Var { name, .. } => name == "args",
             _ => false,
         })
     {
@@ -909,7 +907,7 @@ pub fn apply_entry_script(
         };
         program.top.insert(
             0,
-            crate::ast::Stmt::Val {
+            crate::ast::Stmt::Var {
                 id: 0,
                 name: "args".to_string(),
                 name_span: span,
@@ -919,6 +917,8 @@ pub fn apply_entry_script(
                 }),
                 unit: None,
                 init: argv,
+                synthetic: true,
+                synthetic_writable: false,
                 span,
             },
         );
@@ -1004,7 +1004,7 @@ fn scan_block(b: &crate::ast::Block, saw_try: &mut bool, saw_ret_val: &mut bool)
 fn scan_stmt(s: &crate::ast::Stmt, saw_try: &mut bool, saw_ret_val: &mut bool) {
     use crate::ast::Stmt::*;
     match s {
-        Val { init, .. } | Var { init, .. } => scan_expr(init, saw_try, saw_ret_val),
+        Var { init, .. } => scan_expr(init, saw_try, saw_ret_val),
         Expr { expr, .. } => scan_expr(expr, saw_try, saw_ret_val),
         If {
             cond,
@@ -1182,6 +1182,7 @@ fn scan_expr(e: &crate::ast::Expr, saw_try: &mut bool, saw_ret_val: &mut bool) {
                 scan_expr(&a.expr, saw_try, saw_ret_val);
             }
         }
+        RawAddrOf { expr } => scan_expr(expr, saw_try, saw_ret_val),
     }
 }
 
@@ -1244,7 +1245,7 @@ fn renumber_block(b: &mut crate::ast::Block, next: &mut crate::ast::NodeId) {
 fn renumber_stmt(s: &mut crate::ast::Stmt, next: &mut crate::ast::NodeId) {
     use crate::ast::Stmt::*;
     match s {
-        Val { id, init, .. } | Var { id, init, .. } => {
+        Var { id, init, .. } => {
             *id = bump(next);
             renumber_expr(init, next);
         }
@@ -1428,6 +1429,7 @@ fn renumber_expr(e: &mut crate::ast::Expr, next: &mut crate::ast::NodeId) {
                 renumber_arm(a, next);
             }
         }
+        RawAddrOf { expr } => renumber_expr(expr, next),
         Loop { body } => renumber_block(body, next),
         Block(b) => renumber_block(b, next),
     }

@@ -1,0 +1,49 @@
+module cron;
+
+// kikito/cron.lua-inspired after() and every() tick scheduler.
+
+pub struct CronTask {
+    id: Int64,
+    interval: Float64,
+    running: Float64,
+    repeating: Bool,
+    active: Bool,
+}
+
+pub struct CronSched {
+    tasks: Vec<CronTask>,
+}
+
+pub fun cron_new(): CronSched {
+    CronSched { tasks: vec![] }
+}
+
+pub fun cron_after(s: &mut CronSched, id: Int64, delay: Float64) {
+    (*s).tasks.push(CronTask { id: id, interval: delay, running: 0.0, repeating: false, active: true });
+}
+
+pub fun cron_every(s: &mut CronSched, id: Int64, interval: Float64) {
+    (*s).tasks.push(CronTask { id: id, interval: interval, running: 0.0, repeating: true, active: true });
+}
+
+pub fun cron_update(s: &mut CronSched, dt: Float64): Vec<Int64> {
+    var fired: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < (*s).tasks.len()) {
+        var t = (*s).tasks[i];
+        if (t.active) {
+            var r: Write<Float64> = t.running + dt;
+            var act: Write<Bool> = t.active;
+            if (r >= t.interval) {
+                fired.push(t.id);
+                if (t.repeating) {
+                    r = r - t.interval;
+                } else {
+                    act = false;
+                }
+            }
+            (*s).tasks[i] = CronTask { id: t.id, interval: t.interval, running: r, repeating: t.repeating, active: act };
+        }
+        i = i + 1;
+    }
+    return fired;
+}

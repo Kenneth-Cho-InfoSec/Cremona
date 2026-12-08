@@ -1,5 +1,5 @@
-val name = "world"
-val n = 42
+var name = "world"
+var n = 42
 println("hello $name, n=$n!")
 println("${n + 1}")
 println("plain")

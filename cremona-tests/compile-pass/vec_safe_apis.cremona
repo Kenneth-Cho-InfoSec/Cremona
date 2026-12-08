@@ -3,7 +3,7 @@ fun is_even(x: Int64): Bool {
 }
 
 fun main() {
-    var v: Vec<Int64> = vec![10, 20, 30, 40, 50];
+    var v: Write<Vec<Int64>> = vec![10, 20, 30, 40, 50];
     v.swap(0, 4);
     println(v);
     v.set2(0, 1, 1, 2);
@@ -13,7 +13,7 @@ fun main() {
     println(v);
     println(v.remove(2));
     println(v.swap_remove(0));
-    val other: Vec<Int64> = vec![7, 8];
+    var other: Vec<Int64> = vec![7, 8];
     v.extend_from_slice(&other);
     println(v);
     v.truncate(3);
@@ -22,14 +22,14 @@ fun main() {
     v.clear();
     println(v.len());
 
-    val idx: Vec<Int64> = vec![5, 6, 7];
+    var idx: Vec<Int64> = vec![5, 6, 7];
     println(idx.indices());
     println(idx.chunks(2));
     println(idx.windows(2));
     println(idx.binary_search(6));
     println(idx.binary_search(4));
 
-    var keep: Vec<Int64> = vec![1, 2, 3, 4, 5, 6];
+    var keep: Write<Vec<Int64>> = vec![1, 2, 3, 4, 5, 6];
     keep.retain(is_even);
     println(keep);
 }

@@ -1,0 +1,25 @@
+module bitop;
+
+import std::bit::band;
+import std::bit::bor;
+import std::bit::bxor;
+import std::bit::bnot;
+import std::bit::lshift;
+import std::bit::rshift;
+import std::bit::arshift;
+import std::bit::rotl32;
+import std::bit::rotr32;
+import std::bit::rotr64;
+
+// LuaBitOp-compatible bitwise module backed by std::bit.
+
+pub fun bit_band(a: Int64, b: Int64): Int64 { return band(a, b); }
+pub fun bit_bor(a: Int64, b: Int64): Int64 { return bor(a, b); }
+pub fun bit_bxor(a: Int64, b: Int64): Int64 { return bxor(a, b); }
+pub fun bit_bnot(a: Int64): Int64 { return bnot(a); }
+pub fun bit_lshift(a: Int64, n: Int64): Int64 { return lshift(a, n); }
+pub fun bit_rshift(a: Int64, n: Int64): Int64 { return rshift(a, n); }
+pub fun bit_arshift(a: Int64, n: Int64): Int64 { return arshift(a, n); }
+pub fun bit_rol(a: Int64, n: Int64): Int64 { return rotl32(a, n); }
+pub fun bit_ror(a: Int64, n: Int64): Int64 { return rotr32(a, n); }
+pub fun bit_ror64(a: Int64, n: Int64): Int64 { return rotr64(a, n); }

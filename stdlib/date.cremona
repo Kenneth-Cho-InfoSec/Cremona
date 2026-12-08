@@ -13,8 +13,8 @@ pub struct Date { days: Int64 }
 pub struct Datetime { nanos: Int64 }
 
 fun fdiv(a: Int64, b: Int64): Int64 {
-    val q = a / b;
-    val r = a - q * b;
+    var q = a / b;
+    var r = a - q * b;
     if (r != (0 as Int64) && ((r < (0 as Int64)) != (b < (0 as Int64)))) {
         return q - (1 as Int64);
     }
@@ -45,18 +45,18 @@ fun dim(y: Int64, m: Int64): Int64 {
 }
 
 fun days_from_civil(y: Int64, m: Int64, d: Int64): Int64 {
-    var yy = y;
+    var yy: Write<Int64> = y;
     if (m <= (2 as Int64)) {
         yy = yy - (1 as Int64);
     }
-    val era = fdiv(yy, 400 as Int64);
-    val yoe = yy - era * (400 as Int64);
-    var mp = m + (9 as Int64);
+    var era = fdiv(yy, 400 as Int64);
+    var yoe = yy - era * (400 as Int64);
+    var mp: Write<Int64> = m + (9 as Int64);
     if (m > (2 as Int64)) {
         mp = m - (3 as Int64);
     }
-    val doy = ((153 as Int64) * mp + (2 as Int64)) / (5 as Int64) + d - (1 as Int64);
-    val doe = yoe * (365 as Int64) + yoe / (4 as Int64) - yoe / (100 as Int64) + doy;
+    var doy = ((153 as Int64) * mp + (2 as Int64)) / (5 as Int64) + d - (1 as Int64);
+    var doe = yoe * (365 as Int64) + yoe / (4 as Int64) - yoe / (100 as Int64) + doy;
     return era * (146097 as Int64) + doe - (719468 as Int64);
 }
 
@@ -74,25 +74,25 @@ pub fun date_from_ymd(y: Int64, m: Int64, d: Int64): Option<Date> {
 }
 
 fun civil_year(z: Int64): Int64 {
-    val era = fdiv(z, 146097 as Int64);
-    val doe = z - era * (146097 as Int64);
-    val yoe = (doe - doe / (1460 as Int64) + doe / (36524 as Int64) - doe / (146096 as Int64)) / (365 as Int64);
+    var era = fdiv(z, 146097 as Int64);
+    var doe = z - era * (146097 as Int64);
+    var yoe = (doe - doe / (1460 as Int64) + doe / (36524 as Int64) - doe / (146096 as Int64)) / (365 as Int64);
     return yoe + era * (400 as Int64);
 }
 
 fun civil_doy(z: Int64): Int64 {
-    val era = fdiv(z, 146097 as Int64);
-    val doe = z - era * (146097 as Int64);
-    val yoe = (doe - doe / (1460 as Int64) + doe / (36524 as Int64) - doe / (146096 as Int64)) / (365 as Int64);
+    var era = fdiv(z, 146097 as Int64);
+    var doe = z - era * (146097 as Int64);
+    var yoe = (doe - doe / (1460 as Int64) + doe / (36524 as Int64) - doe / (146096 as Int64)) / (365 as Int64);
     return doe - ((365 as Int64) * yoe + yoe / (4 as Int64) - yoe / (100 as Int64));
 }
 
 pub fun date_year(dt: Date): Int64 {
-    val z = dt.days + (719468 as Int64);
-    val y = civil_year(z);
-    val doy = civil_doy(z);
+    var z = dt.days + (719468 as Int64);
+    var y = civil_year(z);
+    var doy = civil_doy(z);
     var mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
-    var m = mp + (3 as Int64);
+    var m: Write<Int64> = mp + (3 as Int64);
     if (mp >= (10 as Int64)) {
         m = mp - (9 as Int64);
     }
@@ -103,9 +103,9 @@ pub fun date_year(dt: Date): Int64 {
 }
 
 pub fun date_month(dt: Date): Int64 {
-    val z = dt.days + (719468 as Int64);
-    val doy = civil_doy(z);
-    val mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
+    var z = dt.days + (719468 as Int64);
+    var doy = civil_doy(z);
+    var mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
     if (mp >= (10 as Int64)) {
         return mp - (9 as Int64);
     }
@@ -113,14 +113,14 @@ pub fun date_month(dt: Date): Int64 {
 }
 
 pub fun date_day(dt: Date): Int64 {
-    val z = dt.days + (719468 as Int64);
-    val doy = civil_doy(z);
-    val mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
+    var z = dt.days + (719468 as Int64);
+    var doy = civil_doy(z);
+    var mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
     return doy - (((153 as Int64) * mp + (2 as Int64)) / (5 as Int64)) + (1 as Int64);
 }
 
 fun pad_left(s: String, width: Int64): String {
-    var o = s;
+    var o: Write<String> = s;
     while (o.len() < width) {
         o = "0" + o;
     }
@@ -132,10 +132,10 @@ pub fun date_to_string(dt: Date): String {
 }
 
 fun digits(s: String, start: Int64, stop: Int64): Option<Int64> {
-    var v = 0 as Int64;
-    var i = start;
+    var v: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = start;
     while (i < stop) {
-        val b = s.byte_at(i);
+        var b = s.byte_at(i);
         if (b < (48 as Int64) || b > (57 as Int64)) {
             return None;
         }
@@ -152,15 +152,15 @@ pub fun date_parse(s: String): Option<Date> {
     if (s.byte_at(4 as Int64) != (45 as Int64) || s.byte_at(7 as Int64) != (45 as Int64)) {
         return None;
     }
-    val y = match (digits(s.clone(), 0 as Int64, 4 as Int64)) {
+    var y = match (digits(s.clone(), 0 as Int64, 4 as Int64)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    val m = match (digits(s.clone(), 5 as Int64, 7 as Int64)) {
+    var m = match (digits(s.clone(), 5 as Int64, 7 as Int64)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    val d = match (digits(s.clone(), 8 as Int64, 10 as Int64)) {
+    var d = match (digits(s.clone(), 8 as Int64, 10 as Int64)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
@@ -186,14 +186,14 @@ pub fun date_compare(a: Date, b: Date): Int64 {
 }
 
 pub fun datetime_from_ymdhms(y: Int64, mo: Int64, d: Int64, h: Int64, mi: Int64, s: Int64): Option<Datetime> {
-    val ok = match (date_from_ymd(y, mo, d)) {
+    var ok = match (date_from_ymd(y, mo, d)) {
         Some(_) -> true,
         None -> false,
     };
     if (!ok) {
         return None;
     }
-    val dt = match (date_from_ymd(y, mo, d)) {
+    var dt = match (date_from_ymd(y, mo, d)) {
         Some(v) -> v,
         None -> Date { days: 0 as Int64 },
     };
@@ -206,18 +206,18 @@ pub fun datetime_from_ymdhms(y: Int64, mo: Int64, d: Int64, h: Int64, mi: Int64,
     if (s < (0 as Int64) || s > (59 as Int64)) {
         return None;
     }
-    val nanos = dt.days * (86400 as Int64) * (1000000000 as Int64) + (h * (3600 as Int64) + mi * (60 as Int64) + s) * (1000000000 as Int64);
+    var nanos = dt.days * (86400 as Int64) * (1000000000 as Int64) + (h * (3600 as Int64) + mi * (60 as Int64) + s) * (1000000000 as Int64);
     return Some(Datetime { nanos: nanos });
 }
 
 pub fun datetime_to_string(t: Datetime): String {
-    val day_nanos = (86400 as Int64) * (1000000000 as Int64);
-    val days = fdiv(t.nanos, day_nanos);
-    var rem = (t.nanos - days * day_nanos) / (1000000000 as Int64);
-    val h = rem / (3600 as Int64);
+    var day_nanos = (86400 as Int64) * (1000000000 as Int64);
+    var days = fdiv(t.nanos, day_nanos);
+    var rem: Write<Int64> = (t.nanos - days * day_nanos) / (1000000000 as Int64);
+    var h = rem / (3600 as Int64);
     rem = rem - h * (3600 as Int64);
-    val mi = rem / (60 as Int64);
-    val s = rem - mi * (60 as Int64);
+    var mi = rem / (60 as Int64);
+    var s = rem - mi * (60 as Int64);
     return date_to_string(Date { days: days }) + "T" + pad_left(to_string(h), 2 as Int64) + ":" + pad_left(to_string(mi), 2 as Int64) + ":" + pad_left(to_string(s), 2 as Int64) + "Z";
 }
 
@@ -225,14 +225,14 @@ pub fun datetime_parse(s: String): Option<Datetime> {
     if (s.len() != (20 as Int64)) {
         return None;
     }
-    val dok = match (date_parse(s.slice(0 as Int64, 10 as Int64))) {
+    var dok = match (date_parse(s.slice(0 as Int64, 10 as Int64))) {
         Some(_) -> true,
         None -> false,
     };
     if (!dok) {
         return None;
     }
-    val d = match (date_parse(s.slice(0 as Int64, 10 as Int64))) {
+    var d = match (date_parse(s.slice(0 as Int64, 10 as Int64))) {
         Some(v) -> v,
         None -> Date { days: 0 as Int64 },
     };
@@ -245,15 +245,15 @@ pub fun datetime_parse(s: String): Option<Datetime> {
     if (s.byte_at(19 as Int64) != (90 as Int64)) {
         return None;
     }
-    val h = match (digits(s.clone(), 11 as Int64, 13 as Int64)) {
+    var h = match (digits(s.clone(), 11 as Int64, 13 as Int64)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    val mi = match (digits(s.clone(), 14 as Int64, 16 as Int64)) {
+    var mi = match (digits(s.clone(), 14 as Int64, 16 as Int64)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    val sec = match (digits(s.clone(), 17 as Int64, 19 as Int64)) {
+    var sec = match (digits(s.clone(), 17 as Int64, 19 as Int64)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
@@ -283,6 +283,6 @@ pub fun date_to_datetime(dt: Date): Datetime {
 }
 
 pub fun datetime_to_date(t: Datetime): Date {
-    val day_nanos = (86400 as Int64) * (1000000000 as Int64);
+    var day_nanos = (86400 as Int64) * (1000000000 as Int64);
     return Date { days: fdiv(t.nanos, day_nanos) };
 }

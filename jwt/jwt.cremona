@@ -1,0 +1,49 @@
+module jwt;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import sha2::hmac_sha256;
+import basexx::to_url64;
+import basexx::to_url64_bytes;
+import basexx::from_url64;
+import basexx::from_hex_bytes;
+
+// api7/lua-resty-jwt-inspired HS256 JWT sign & verify.
+
+fun find_dot(s: &String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = start;
+    while (i < n) {
+        var ch = match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", };
+        if (ch == ".") { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun hs256_url64(secret: String, signing_input: String): String {
+    var sig_hex = hmac_sha256(secret, signing_input);
+    var raw_sig: Write<Vec<Int64>> = match (from_hex_bytes(sig_hex)) { Ok(b) -> b, Err(_) -> vec![], };    return to_url64_bytes(&raw_sig);
+}
+
+pub fun jwt_sign_hs256(payload_json: String, secret: String): String {
+    var hdr = to_url64("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
+    var pay = to_url64(payload_json);
+    var signing_input = hdr + "." + pay;
+    var sig = hs256_url64(secret, signing_input.clone());
+    return signing_input + "." + sig;
+}
+
+pub fun jwt_verify_hs256(token: String, secret: String): Result<String, String> {
+    var d1 = find_dot(&token, 0);
+    if (d1 <= 0) { return Err("invalid JWT format"); }
+    var d2 = find_dot(&token, d1 + 1);
+    if (d2 <= d1 + 1) { return Err("invalid JWT signature separator"); }
+    var n: Write<Int64> = bytes_len(&token);    var signing_input = match (bytes_slice(&token, 0, d2)) { Some(v) -> v, None -> "", };
+    var got_sig = match (bytes_slice(&token, d2 + 1, n)) { Some(v) -> v, None -> "", };
+    var expected_sig = hs256_url64(secret, signing_input);
+    if (got_sig != expected_sig) {
+        return Err("JWT signature mismatch");
+    }
+    var pay_b64 = match (bytes_slice(&token, d1 + 1, d2)) { Some(v) -> v, None -> "", };
+    return from_url64(pay_b64);
+}

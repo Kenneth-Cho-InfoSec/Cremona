@@ -1,0 +1,61 @@
+import socket::connect;
+import socket::bind;
+import socket::accept;
+import socket::local_port;
+import socket::recv;
+import socket::recv_str;
+import socket::send_str;
+import socket::close_stream;
+import socket::close_listener;
+import url::parse_url;
+import mime::b64;
+
+// Test URL parsing
+let Ok(u) = parse_url("http://127.0.0.1:8080/hello?a=1") else { return 1; };
+println(u.scheme + "://" + u.host + ":" + to_string(u.port) + u.path);
+if (u.scheme != "http" || u.host != "127.0.0.1" || u.port != 8080 || u.path != "/hello?a=1") {
+    return 1;
+}
+
+// Test Base64
+var enc = b64("cremona");
+println(enc);
+if (enc != "Y3JlbW9uYQ==") {
+    return 1;
+}
+
+// Test real TCP loopback
+let Ok(srv) = bind("127.0.0.1", 0) else {
+    println("bind failed");
+    return 1;
+};
+let Ok(port) = local_port(&srv) else { return 1; };
+println("listening on " + to_string(port));
+
+let Ok(cli) = connect("127.0.0.1", port) else {
+    println("connect failed");
+    return 1;
+};
+let Ok(srv_conn) = accept(&srv) else {
+    println("accept failed");
+    return 1;
+};
+
+let Ok(wn) = send_str(&cli, "ping") else { println("send1 failed"); return 1; };
+println("sent1=" + to_string(wn));
+let Ok(msg) = recv_str(&srv_conn, 64) else { println("recv1 failed"); return 1; };
+println("server got: " + msg);
+if (msg != "ping") {
+    return 1;
+}
+let Ok(_w2) = send_str(&srv_conn, "pong") else { return 1; };
+let Ok(reply) = recv_str(&cli, 64) else { return 1; };
+println("client got: " + reply);
+if (reply != "pong") {
+    return 1;
+}
+
+var _c1 = close_stream(cli);
+var _c2 = close_stream(srv_conn);
+var _c3 = close_listener(srv);
+return 0;

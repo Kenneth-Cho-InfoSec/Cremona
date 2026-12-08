@@ -1,0 +1,55 @@
+module dns;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// openresty/lua-resty-dns-inspired RFC 1035 DNS wire-format query builder & A-record decoder.
+
+fun push_u16_be(out: &mut Vec<Int64>, v: Int64) {
+    (*out).push(band(rshift(v, 8), 255));
+    (*out).push(band(v, 255));
+}
+
+pub fun dns_encode_query(id: Int64, domain: String, qtype: Int64): Vec<Int64> {
+    var out: Write<Vec<Int64>> = vec![];    push_u16_be(&mut out, id);
+    push_u16_be(&mut out, 256); // RD=1
+    push_u16_be(&mut out, 1);   // QDCOUNT=1
+    push_u16_be(&mut out, 0);
+    push_u16_be(&mut out, 0);
+    push_u16_be(&mut out, 0);
+
+    var n: Write<Int64> = bytes_len(&domain);    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= n) {
+        var is_dot = if (i == n) { true } else {
+            match (bytes_slice(&domain, i, i + 1)) { Some(v) -> v == ".", None -> false, }
+        };
+        if (is_dot) {
+            var seg_len = i - start;
+            if (seg_len > 0) {
+                out.push(seg_len);
+                var j: Write<Int64> = start;
+                while (j < i) {
+                    out.push(match (bytes_u8(&domain, j)) { Some(v) -> v, None -> 0 as Int64, });
+                    j = j + 1;
+                }
+            }
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    out.push(0);
+    push_u16_be(&mut out, qtype);
+    push_u16_be(&mut out, 1); // IN
+    return out;
+}
+
+pub fun dns_decode_a_rdata(buf: &Vec<Int64>, offset: Int64): Result<String, String> {
+    if (offset + 4 > (*buf).len()) { return Err("truncated A record"); }
+    return Ok(to_string((*buf)[offset]) + "." + to_string((*buf)[offset + 1]) + "." +
+        to_string((*buf)[offset + 2]) + "." + to_string((*buf)[offset + 3]));
+}

@@ -1,0 +1,100 @@
+module websocket;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::bxor;
+import std::bit::lshift;
+import std::bit::rshift;
+import std::time::monotonic_ns;
+
+// openresty/lua-resty-websocket-inspired RFC 6455 frame encoder & decoder.
+
+pub struct WsFrame {
+    fin: Bool,
+    opcode: Int64,
+    payload: String,
+    next: Int64,
+}
+
+fun byte_str(v: Int64): String {
+    var ch = Bytes::from_string(" ");
+    var _w = ch.write_u8(v, 0);
+    match (ch.to_string()) { Ok(s) -> s, Err(_) -> "", }
+}
+
+fun generate_mask_key(seed: Int64): Vec<Int64> {
+    var x: Write<Int64> = bxor(monotonic_ns(), seed * 2654435761 + 1013904223);
+    var key: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < 4) {
+        x = bxor(x, lshift(x, 13));
+        x = bxor(x, rshift(x, 17));
+        x = bxor(x, lshift(x, 5));
+        key.push(band(x, 255));
+        i = i + 1;
+    }
+    return key;
+}
+
+pub fun ws_encode_frame(opcode: Int64, payload: String, mask: Bool): Vec<Int64> {
+    var out: Write<Vec<Int64>> = vec![];    out.push(bor(128, band(opcode, 15)));
+    var n: Write<Int64> = bytes_len(&payload);    var mbit: Write<Int64> = if (mask) { 128 } else { 0 };    if (n <= 125) {
+        out.push(bor(mbit, n));
+    } else {
+        out.push(bor(mbit, 126));
+        out.push(band(rshift(n, 8), 255));
+        out.push(band(n, 255));
+    }
+    var mask_key: Write<Vec<Int64>> = if (mask) { generate_mask_key(n + opcode) } else { vec![0, 0, 0, 0] };    if (mask) {
+        out.push(mask_key[0]);
+        out.push(mask_key[1]);
+        out.push(mask_key[2]);
+        out.push(mask_key[3]);
+    }
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&payload, i)) { Some(v) -> v, None -> 0 as Int64, };        if (mask) {
+            out.push(bxor(b, mask_key[i % 4]));
+        } else {
+            out.push(b);
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun ws_decode_frame(buf: &Vec<Int64>, pos: Int64): Result<WsFrame, String> {
+    var n = (*buf).len();
+    if (pos + 2 > n) { return Err("truncated ws frame"); }
+    var b0 = (*buf)[pos];
+    var b1 = (*buf)[pos + 1];
+    var fin = band(b0, 128) != 0;
+    var opcode = band(b0, 15);
+    var masked = band(b1, 128) != 0;
+    var plen: Write<Int64> = band(b1, 127);
+    var p: Write<Int64> = pos + 2;
+    if (plen == 126) {
+        if (p + 2 > n) { return Err("truncated ws ext len"); }
+        plen = bor(lshift((*buf)[p], 8), (*buf)[p + 1]);
+        p = p + 2;
+    }
+    var mkey: Write<Vec<Int64>> = vec![0, 0, 0, 0];    if (masked) {
+        if (p + 4 > n) { return Err("truncated ws mask"); }
+        mkey[0] = (*buf)[p];
+        mkey[1] = (*buf)[p + 1];
+        mkey[2] = (*buf)[p + 2];
+        mkey[3] = (*buf)[p + 3];
+        p = p + 4;
+    }
+    if (p + plen > n) { return Err("truncated ws payload"); }
+    var text: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < plen) {
+        var raw_b = (*buf)[p + i];
+        var dec = if (masked) { bxor(raw_b, mkey[i % 4]) } else { raw_b };
+        text = text + byte_str(dec);
+        i = i + 1;
+    }
+    return Ok(WsFrame { fin: fin, opcode: opcode, payload: text, next: p + plen });
+}

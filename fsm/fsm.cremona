@@ -1,0 +1,31 @@
+module fsm;
+
+// vrld/hump.gamestate-inspired state stack / finite-state machine.
+
+pub struct StateStack {
+    stack: Vec<String>,
+}
+
+pub fun fsm_new(initial: String): StateStack {
+    StateStack { stack: vec![initial] }
+}
+
+pub fun fsm_current(f: &StateStack): String {
+    if (f.stack.len() == 0) { return ""; }
+    return f.stack[f.stack.len() - 1];
+}
+
+pub fun fsm_push(f: &mut StateStack, state: String) {
+    (*f).stack.push(state);
+}
+
+pub fun fsm_pop(f: &mut StateStack): Option<String> {
+    return (*f).stack.pop();
+}
+
+pub fun fsm_switch(f: &mut StateStack, state: String) {
+    if ((*f).stack.len() > 0) {
+        var _p = (*f).stack.pop();
+    }
+    (*f).stack.push(state);
+}

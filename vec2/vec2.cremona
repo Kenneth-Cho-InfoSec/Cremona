@@ -1,0 +1,39 @@
+module vec2;
+
+import std::math::sqrt;
+
+// vrld/hump.vector-inspired 2D vector library.
+
+pub struct Vec2 {
+    x: Float64,
+    y: Float64,
+}
+
+pub fun v2(x: Float64, y: Float64): Vec2 { Vec2 { x: x, y: y } }
+pub fun v2_add(a: Vec2, b: Vec2): Vec2 { Vec2 { x: a.x + b.x, y: a.y + b.y } }
+pub fun v2_sub(a: Vec2, b: Vec2): Vec2 { Vec2 { x: a.x - b.x, y: a.y - b.y } }
+pub fun v2_scale(a: Vec2, s: Float64): Vec2 { Vec2 { x: a.x * s, y: a.y * s } }
+pub fun v2_dot(a: Vec2, b: Vec2): Float64 { a.x * b.x + a.y * b.y }
+pub fun v2_cross(a: Vec2, b: Vec2): Float64 { a.x * b.y - a.y * b.x }
+pub fun v2_len2(a: Vec2): Float64 { a.x * a.x + a.y * a.y }
+pub fun v2_len(a: Vec2): Float64 { sqrt(v2_len2(a)) }
+
+pub fun v2_norm(a: Vec2): Vec2 {
+    var l = v2_len(a);
+    if (l == 0.0) { return Vec2 { x: 0.0, y: 0.0 }; }
+    return Vec2 { x: a.x / l, y: a.y / l };
+}
+
+pub fun v2_dist(a: Vec2, b: Vec2): Float64 {
+    return v2_len(v2_sub(a, b));
+}
+
+pub fun v2_rotate(a: Vec2, rad: Float64): Vec2 {
+    var c = cos(rad);
+    var s = sin(rad);
+    return Vec2 { x: a.x * c - a.y * s, y: a.x * s + a.y * c };
+}
+
+pub fun v2_angle(a: Vec2): Float64 {
+    return atan2(a.y, a.x);
+}

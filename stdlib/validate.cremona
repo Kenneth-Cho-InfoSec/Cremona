@@ -32,25 +32,25 @@ fun is_bool_str(s: String): Bool {
 }
 
 pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>): ValidReport {
-    var errs: Vec<String> = vec![];
-    var si = 0 as Int64;
+    var errs: Write<Vec<String>> = vec![];
+    var si: Write<Int64> = 0 as Int64;
     while (si < specs.len()) {
-        val sp_col = specs[si].col.clone();
-        val sp_kind = specs[si].kind.clone();
-        val sp_lo = specs[si].lo;
-        val sp_hi = specs[si].hi;
-        val sp_nomissing = specs[si].nomissing;
-        val sp_unique = specs[si].unique;
-        val empty_col: Vec<String> = vec![];
-        val col = match (frame_col(f, sp_col.clone())) { Some(v) -> v, None -> empty_col, };
+        var sp_col = specs[si].col.clone();
+        var sp_kind = specs[si].kind.clone();
+        var sp_lo = specs[si].lo;
+        var sp_hi = specs[si].hi;
+        var sp_nomissing = specs[si].nomissing;
+        var sp_unique = specs[si].unique;
+        var empty_col: Write<Vec<String>> = vec![];
+        var col = match (frame_col(f, sp_col.clone())) { Some(v) -> v, None -> empty_col, };
         if (col.len() == (0 as Int64)) {
             errs.push("missing column: " + sp_col.clone());
         } else {
-            var seen: Vec<String> = vec![];
-            var i = 0 as Int64;
+            var seen: Write<Vec<String>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < col.len()) {
-                val cell = col[i].clone();
-                val missing = is_na(&cell);
+                var cell = col[i].clone();
+                var missing = is_na(&cell);
                 if (missing && sp_nomissing) {
                     errs.push(sp_col.clone() + " row " + to_string(i) + " missing");
                 }
@@ -65,7 +65,7 @@ pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>)
                         errs.push(sp_col.clone() + " row " + to_string(i) + " not bool");
                     }
                     if (sp_kind == "float" || sp_kind == "int") {
-                        val v = match (cell.parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
+                        var v = match (cell.parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
                         if (v == v) {
                             if (sp_lo == sp_lo && v < sp_lo) {
                                 errs.push(sp_col.clone() + " row " + to_string(i) + " below lo");
@@ -76,10 +76,10 @@ pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>)
                         }
                     }
                     if (si < allowed.len()) {
-                        val al = allowed[si].clone();
+                        var al = allowed[si].clone();
                         if (al.len() > (0 as Int64)) {
-                            var found = false;
-                            var a = 0 as Int64;
+                            var found: Write<Bool> = false;
+                            var a: Write<Int64> = 0 as Int64;
                             while (a < al.len()) {
                                 if (al[a] == cell) {
                                     found = true;
@@ -92,7 +92,7 @@ pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>)
                         }
                     }
                     if (sp_unique) {
-                        var d = 0 as Int64;
+                        var d: Write<Int64> = 0 as Int64;
                         while (d < seen.len()) {
                             if (seen[d] == cell) {
                                 errs.push(sp_col.clone() + " row " + to_string(i) + " duplicate");
@@ -114,8 +114,8 @@ pub fun report_string(r: &ValidReport): String {
     if (r.ok) {
         return "valid";
     }
-    var out = "invalid(" + to_string(r.errors.len()) + "): ";
-    var i = 0 as Int64;
+    var out: Write<String> = "invalid(" + to_string(r.errors.len()) + "): ";
+    var i: Write<Int64> = 0 as Int64;
     while (i < r.errors.len() && i < (5 as Int64)) {
         if (i > (0 as Int64)) {
             out = out + "; ";

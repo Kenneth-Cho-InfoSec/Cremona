@@ -1,6 +1,6 @@
 fun main() {
-    val j = "[{\"name\": \"ada\", \"age\": 36, \"ok\": true}, {\"name\": \"gr\", \"nick\": \"x\"}]";
-    val t = match (json_rows(j)) { Ok(v) -> v, Err(e) -> vec![vec!["e"]], };
+    var j = "[{\"name\": \"ada\", \"age\": 36, \"ok\": true}, {\"name\": \"gr\", \"nick\": \"x\"}]";
+    var t = match (json_rows(j)) { Ok(v) -> v, Err(e) -> vec![vec!["e"]], };
     println(t.len());
     println(t[0]);
     println(t[1]);

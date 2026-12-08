@@ -1,5 +1,5 @@
 fun main() {
-    val x = 1
-    val r = &x
+    var x = 1
+    var r = &x
     println(r)
 }

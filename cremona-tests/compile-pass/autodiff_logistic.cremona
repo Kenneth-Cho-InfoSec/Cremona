@@ -12,17 +12,17 @@ import std::autodiff::seed;
 // lr 0.5, 20 iters from zero). Final weights are bit-identical to a
 // Python reference implementing the same updates.
 fun bloss(p: Vec<Dual>): Dual {
-    val xs = vec![0.0, 1.0, 2.0, 3.0];
-    val ys = vec![0.0, 0.0, 1.0, 1.0];
-    var total = dual_const(0.0);
-    var i = 0 as Int64
+    var xs = vec![0.0, 1.0, 2.0, 3.0];
+    var ys = vec![0.0, 0.0, 1.0, 1.0];
+    var total: Write<Dual> = dual_const(0.0);
+    var i: Write<Int64> = 0 as Int64
     while (i < xs.len()) {
-        val z = dual_add(dual_mul(p[0], dual_const(xs[i])), p[1]);
-        val pr = dual_sigmoid(z);
-        val y = ys[i];
-        val one = dual_const(1.0);
-        val yc = dual_const(y);
-        val term = dual_add(dual_mul(yc, dual_log(pr)), dual_mul(dual_sub(one, yc), dual_log(dual_sub(one, pr))));
+        var z = dual_add(dual_mul(p[0], dual_const(xs[i])), p[1]);
+        var pr = dual_sigmoid(z);
+        var y = ys[i];
+        var one = dual_const(1.0);
+        var yc = dual_const(y);
+        var term = dual_add(dual_mul(yc, dual_log(pr)), dual_mul(dual_sub(one, yc), dual_log(dual_sub(one, pr))));
         total = dual_add(total, dual_neg(term));
         i += 1 as Int64
     }
@@ -30,11 +30,11 @@ fun bloss(p: Vec<Dual>): Dual {
 }
 
 fun main() {
-    var w = vec![0.0, 0.0];
-    var it = 0 as Int64
+    var w: Write<Vec<Float64>> = vec![0.0, 0.0];
+    var it: Write<Int64> = 0 as Int64
     while (it < 20 as Int64) {
-        val g0 = bloss(seed(w.clone(), 0 as Int64)).d;
-        val g1 = bloss(seed(w.clone(), 1 as Int64)).d;
+        var g0 = bloss(seed(w.clone(), 0 as Int64)).d;
+        var g1 = bloss(seed(w.clone(), 1 as Int64)).d;
         w[0] = w[0] - 0.5 * g0;
         w[1] = w[1] - 0.5 * g1;
         it += 1 as Int64

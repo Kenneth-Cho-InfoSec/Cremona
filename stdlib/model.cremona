@@ -25,8 +25,8 @@ import std::infer::chisq_p;
 import std::csv::is_na;
 
 fun vec_add(a: Vec<Float64>, b: Vec<Float64>): Vec<Float64> {
-    var out: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < a.len() && i < b.len()) {
         out.push(a[i] + b[i]);
         i = i + (1 as Int64);
@@ -52,8 +52,8 @@ fun has_colon(t: String): Bool {
 
 fun strip_i_call(t: String): String {
     if (t.len() > (3 as Int64)) {
-        val head = t.slice(0 as Int64, 2 as Int64);
-        val tail = t.slice(t.len() - (1 as Int64), t.len());
+        var head = t.slice(0 as Int64, 2 as Int64);
+        var tail = t.slice(t.len() - (1 as Int64), t.len());
         if (head == "I(" && tail == ")") {
             return t.slice(2 as Int64, t.len() - (1 as Int64)).trim();
         }
@@ -62,9 +62,9 @@ fun strip_i_call(t: String): String {
 }
 
 fun split_trim(s: String, sep: String): Vec<String> {
-    val parts = s.split(sep);
-    var out: Vec<String> = vec![];
-    var i = 0 as Int64;
+    var parts = s.split(sep);
+    var out: Write<Vec<String>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < parts.len()) {
         out.push(parts[i].trim());
         i = i + (1 as Int64);
@@ -73,7 +73,7 @@ fun split_trim(s: String, sep: String): Vec<String> {
 }
 
 fun has_empty(v: Vec<String>): Bool {
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < v.len()) {
         if (v[i] == "") {
             return true;
@@ -85,8 +85,8 @@ fun has_empty(v: Vec<String>): Bool {
 
 fun push_unique(v: Vec<String>, t: String): Vec<String> {
     var out = v.clone();
-    var i = 0 as Int64;
-    var seen = false;
+    var i: Write<Int64> = 0 as Int64;
+    var seen: Write<Bool> = false;
     while (i < out.len()) {
         if (out[i] == t) {
             seen = true;
@@ -103,7 +103,7 @@ fun same_terms(a: Vec<String>, b: Vec<String>): Bool {
     if (a.len() != b.len()) {
         return false;
     }
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < a.len()) {
         if (a[i] != b[i]) {
             return false;
@@ -115,8 +115,8 @@ fun same_terms(a: Vec<String>, b: Vec<String>): Bool {
 
 fun push_unique_inter(v: Vec<Interaction>, t: Vec<String>): Vec<Interaction> {
     var out = v.clone();
-    var i = 0 as Int64;
-    var seen = false;
+    var i: Write<Int64> = 0 as Int64;
+    var seen: Write<Bool> = false;
     while (i < out.len()) {
         if (same_terms(out[i].terms.clone(), t.clone())) {
             seen = true;
@@ -130,8 +130,8 @@ fun push_unique_inter(v: Vec<Interaction>, t: Vec<String>): Vec<Interaction> {
 }
 
 fun pow2(n: Int64): Int64 {
-    var r = 1 as Int64;
-    var i = 0 as Int64;
+    var r: Write<Int64> = 1 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         r = r * (2 as Int64);
         i = i + (1 as Int64);
@@ -144,8 +144,8 @@ fun bit_set(m: Int64, b: Int64): Bool {
 }
 
 fun mask_terms(parts: Vec<String>, m: Int64): Vec<String> {
-    var out: Vec<String> = vec![];
-    var b = 0 as Int64;
+    var out: Write<Vec<String>> = vec![];
+    var b: Write<Int64> = 0 as Int64;
     while (b < parts.len()) {
         if (bit_set(m, b)) {
             out.push(parts[b].clone());
@@ -156,45 +156,45 @@ fun mask_terms(parts: Vec<String>, m: Int64): Vec<String> {
 }
 
 pub fun formula_parse(s: String): Option<Formula> {
-    val sides = s.split("~");
+    var sides = s.split("~");
     if (sides.len() != (2 as Int64)) {
         return None;
     }
-    val lhs = sides[0 as Int64].trim();
+    var lhs = sides[0 as Int64].trim();
     if (lhs == "") {
         return None;
     }
-    val rhs = sides[1 as Int64].clone();
-    val raw = split_trim(rhs, "+");
+    var rhs = sides[1 as Int64].clone();
+    var raw = split_trim(rhs, "+");
     if (raw.len() == (0 as Int64) || has_empty(raw.clone())) {
         return None;
     }
-    var terms: Vec<String> = vec![];
-    var interactions: Vec<Interaction> = vec![];
-    var i = 0 as Int64;
+    var terms: Write<Vec<String>> = vec![];
+    var interactions: Write<Vec<Interaction>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < raw.len()) {
-        val t = raw[i].clone();
-        val dot = t == ".";
+        var t = raw[i].clone();
+        var dot = t == ".";
         if (dot) {
             terms = push_unique(terms, t.clone());
         }
         if (!dot) {
-            val m_ok = match (term_mains(t.clone())) { Some(_) -> true, None -> false, };
+            var m_ok = match (term_mains(t.clone())) { Some(_) -> true, None -> false, };
             if (!m_ok) {
                 return None;
             }
-            val ms = match (term_mains(t.clone())) { Some(v) -> v, None -> no_strs(), };
-            var mi = 0 as Int64;
+            var ms = match (term_mains(t.clone())) { Some(v) -> v, None -> no_strs(), };
+            var mi: Write<Int64> = 0 as Int64;
             while (mi < ms.len()) {
                 terms = push_unique(terms, ms[mi].clone());
                 mi = mi + (1 as Int64);
             }
-            val q_ok = match (term_inters(t.clone())) { Some(_) -> true, None -> false, };
+            var q_ok = match (term_inters(t.clone())) { Some(_) -> true, None -> false, };
             if (!q_ok) {
                 return None;
             }
-            val qs = match (term_inters(t.clone())) { Some(v) -> v, None -> no_inter(), };
-            var qi = 0 as Int64;
+            var qs = match (term_inters(t.clone())) { Some(v) -> v, None -> no_inter(), };
+            var qi: Write<Int64> = 0 as Int64;
             while (qi < qs.len()) {
                 interactions = push_unique_inter(interactions, qs[qi].terms.clone());
                 qi = qi + (1 as Int64);
@@ -209,24 +209,24 @@ pub fun formula_parse(s: String): Option<Formula> {
 }
 
 fun no_inter(): Vec<Interaction> {
-    var e: Vec<Interaction> = vec![];
+    var e: Write<Vec<Interaction>> = vec![];
     return e;
 }
 
 fun term_mains(t: String): Option<Vec<String>> {
-    val inner = strip_i_call(t);
+    var inner = strip_i_call(t);
     if (inner == "") {
         return None;
     }
-    val star = has_star(inner.clone());
-    val colon = has_colon(inner.clone());
+    var star = has_star(inner.clone());
+    var colon = has_colon(inner.clone());
     if (star) {
-        val parts = split_trim(inner.clone(), "*");
+        var parts = split_trim(inner.clone(), "*");
         if (has_empty(parts.clone())) {
             return None;
         }
-        var bad = false;
-        var k = 0 as Int64;
+        var bad: Write<Bool> = false;
+        var k: Write<Int64> = 0 as Int64;
         while (k < parts.len()) {
             if (has_colon(parts[k].clone())) {
                 bad = true;
@@ -236,8 +236,8 @@ fun term_mains(t: String): Option<Vec<String>> {
         if (bad) {
             return None;
         }
-        var out: Vec<String> = vec![];
-        var j = 0 as Int64;
+        var out: Write<Vec<String>> = vec![];
+        var j: Write<Int64> = 0 as Int64;
         while (j < parts.len()) {
             out = push_unique(out, parts[j].clone());
             j = j + (1 as Int64);
@@ -245,32 +245,32 @@ fun term_mains(t: String): Option<Vec<String>> {
         return Some(out);
     }
     if (!star && colon) {
-        var e: Vec<String> = vec![];
+        var e: Write<Vec<String>> = vec![];
         return Some(e);
     }
     if (!star && !colon) {
-        var out: Vec<String> = vec![];
+        var out: Write<Vec<String>> = vec![];
         out.push(inner.clone());
         return Some(out);
     }
-    var e2: Vec<String> = vec![];
+    var e2: Write<Vec<String>> = vec![];
     return Some(e2);
 }
 
 fun term_inters(t: String): Option<Vec<Interaction>> {
-    val inner = strip_i_call(t);
+    var inner = strip_i_call(t);
     if (inner == "") {
         return None;
     }
-    val star = has_star(inner.clone());
-    val colon = has_colon(inner.clone());
+    var star = has_star(inner.clone());
+    var colon = has_colon(inner.clone());
     if (star) {
-        val parts = split_trim(inner.clone(), "*");
+        var parts = split_trim(inner.clone(), "*");
         if (has_empty(parts.clone())) {
             return None;
         }
-        var bad = false;
-        var k = 0 as Int64;
+        var bad: Write<Bool> = false;
+        var k: Write<Int64> = 0 as Int64;
         while (k < parts.len()) {
             if (has_colon(parts[k].clone())) {
                 bad = true;
@@ -280,11 +280,11 @@ fun term_inters(t: String): Option<Vec<Interaction>> {
         if (bad) {
             return None;
         }
-        var out: Vec<Interaction> = vec![];
-        var m = 0 as Int64;
-        val total = pow2(parts.len());
+        var out: Write<Vec<Interaction>> = vec![];
+        var m: Write<Int64> = 0 as Int64;
+        var total = pow2(parts.len());
         while (m < total) {
-            val sub = mask_terms(parts.clone(), m);
+            var sub = mask_terms(parts.clone(), m);
             if (sub.len() >= (2 as Int64)) {
                 out = push_unique_inter(out, sub);
             }
@@ -293,14 +293,14 @@ fun term_inters(t: String): Option<Vec<Interaction>> {
         return Some(out);
     }
     if (!star && colon) {
-        val parts = split_trim(inner.clone(), ":");
+        var parts = split_trim(inner.clone(), ":");
         if (parts.len() < (2 as Int64) || has_empty(parts.clone())) {
             return None;
         }
-        var out: Vec<Interaction> = vec![];
+        var out: Write<Vec<Interaction>> = vec![];
         return Some(push_unique_inter(out, parts));
     }
-    var e: Vec<Interaction> = vec![];
+    var e: Write<Vec<Interaction>> = vec![];
     return Some(e);
 }
 
@@ -334,16 +334,16 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     if (!has_col(f, fo.response.clone())) {
         return Err("missing column: " + fo.response.clone());
     }
-    val yc = need_col(f, fo.response.clone());
+    var yc = need_col(f, fo.response.clone());
     // Expand `.` to every column but the response; dedupe defensively
     // (`formula_new` callers bypass the parser).
-    var mains: Vec<String> = vec![];
-    var ti = 0 as Int64;
+    var mains: Write<Vec<String>> = vec![];
+    var ti: Write<Int64> = 0 as Int64;
     while (ti < fo.terms.len()) {
-        val t = fo.terms[ti].clone();
+        var t = fo.terms[ti].clone();
         if (t == ".") {
-            val all = frame_names(f);
-            var ai = 0 as Int64;
+            var all = frame_names(f);
+            var ai: Write<Int64> = 0 as Int64;
             while (ai < all.len()) {
                 if (all[ai] != fo.response) {
                     mains = push_unique(mains, all[ai].clone());
@@ -358,27 +358,27 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     // Expanded design registry: parallel name and float-column lists.
     // Numeric mains parse to floats (NaN = missing); factors expand to
     // treatment dummies (reference dropped, NaN = missing cell).
-    var xnames: Vec<String> = vec![];
-    var xcols: Vec<Vec<Float64>> = vec![];
-    var xsrc: Vec<String> = vec![];
-    var mi = 0 as Int64;
+    var xnames: Write<Vec<String>> = vec![];
+    var xcols: Write<Vec<Vec<Float64>>> = vec![];
+    var xsrc: Write<Vec<String>> = vec![];
+    var mi: Write<Int64> = 0 as Int64;
     while (mi < mains.len()) {
         if (!has_col(f, mains[mi].clone())) {
             return Err("missing column: " + mains[mi].clone());
         }
-        val col = need_col(f, mains[mi].clone());
+        var col = need_col(f, mains[mi].clone());
         if (col_is_numeric(col.clone())) {
             xnames.push(mains[mi].clone());
             xcols.push(parse_num_col(col));
             xsrc.push(mains[mi].clone());
         } else {
-            val levels = factor_levels(col.clone());
+            var levels = factor_levels(col.clone());
             if (levels.len() < (2 as Int64)) {
                 return Err("single-level factor: " + mains[mi].clone());
             }
-            val dummies = dummy_expand(col, levels.clone());
-            val tnames = treatment_names(mains[mi].clone(), levels);
-            var di = 1 as Int64;
+            var dummies = dummy_expand(col, levels.clone());
+            var tnames = treatment_names(mains[mi].clone(), levels);
+            var di: Write<Int64> = 1 as Int64;
             while (di < dummies.len()) {
                 xnames.push(tnames[di - (1 as Int64)].clone());
                 xcols.push(dummies[di].clone());
@@ -393,36 +393,36 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     // dummies for factors); every combination becomes a product column
     // labeled from the expanded names. Empty term lists (hand-built
     // `Formula`s only) are filtered first.
-    var inters: Vec<Interaction> = vec![];
-    var fi = 0 as Int64;
+    var inters: Write<Vec<Interaction>> = vec![];
+    var fi: Write<Int64> = 0 as Int64;
     while (fi < fo.interactions.len()) {
-        val ts = fo.interactions[fi].terms.clone();
+        var ts = fo.interactions[fi].terms.clone();
         if (ts.len() != (0 as Int64)) {
             inters.push(Interaction { terms: ts });
         }
         fi = fi + (1 as Int64);
     }
-    var ixs: Vec<Vec<Int64>> = vec![];
-    var ixnames: Vec<String> = vec![];
-    var ii = 0 as Int64;
+    var ixs: Write<Vec<Vec<Int64>>> = vec![];
+    var ixnames: Write<Vec<String>> = vec![];
+    var ii: Write<Int64> = 0 as Int64;
     while (ii < inters.len()) {
-        val inter = inters[ii].terms.clone();
-        var groups: Vec<Vec<Int64>> = vec![];
-        var gi = 0 as Int64;
+        var inter = inters[ii].terms.clone();
+        var groups: Write<Vec<Vec<Int64>>> = vec![];
+        var gi: Write<Int64> = 0 as Int64;
         while (gi < inter.len()) {
-            val g = find_indices(xsrc.clone(), inter[gi].clone());
+            var g = find_indices(xsrc.clone(), inter[gi].clone());
             if (g.len() == (0 as Int64)) {
                 return Err("missing column: " + inter[gi].clone());
             }
             groups.push(g);
             gi = gi + (1 as Int64);
         }
-        val combos = cross_groups(groups);
-        var qi = 0 as Int64;
+        var combos = cross_groups(groups);
+        var qi: Write<Int64> = 0 as Int64;
         while (qi < combos.len()) {
-            val combo = combos[qi].clone();
-            var label = xnames[combo[0 as Int64]].clone();
-            var li = 1 as Int64;
+            var combo = combos[qi].clone();
+            var label: Write<String> = xnames[combo[0 as Int64]].clone();
+            var li: Write<Int64> = 1 as Int64;
             while (li < combo.len()) {
                 label = label + ":" + xnames[combo[li]].clone();
                 li = li + (1 as Int64);
@@ -435,32 +435,32 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     }
     // na.omit: keep rows where the response and every registered and
     // interaction column parse (NaN = missing).
-    var rows: Vec<Vec<Float64>> = vec![];
-    var ys: Vec<Float64> = vec![];
-    var r = 0 as Int64;
+    var rows: Write<Vec<Vec<Float64>>> = vec![];
+    var ys: Write<Vec<Float64>> = vec![];
+    var r: Write<Int64> = 0 as Int64;
     while (r < f.nrows) {
-        val yv = match (yc[r].parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
+        var yv = match (yc[r].parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
         if (yv == yv) {
-            var row: Vec<Float64> = vec![];
+            var row: Write<Vec<Float64>> = vec![];
             row.push(1.0);
-            var ok = true;
-            var vals: Vec<Float64> = vec![];
-            var k = 0 as Int64;
+            var ok: Write<Bool> = true;
+            var vals: Write<Vec<Float64>> = vec![];
+            var k: Write<Int64> = 0 as Int64;
             while (k < xcols.len()) {
-                val xv = xcols[k][r];
+                var xv = xcols[k][r];
                 if (xv != xv) {
                     ok = false;
                 }
                 vals.push(xv);
                 k = k + (1 as Int64);
             }
-            var q = 0 as Int64;
+            var q: Write<Int64> = 0 as Int64;
             while (q < ixs.len()) {
-                val cols = ixs[q].clone();
-                var prod = 1.0;
-                var j = 0 as Int64;
+                var cols = ixs[q].clone();
+                var prod: Write<Float64> = 1.0;
+                var j: Write<Int64> = 0 as Int64;
                 while (j < cols.len()) {
-                    val xv = xcols[cols[j]][r];
+                    var xv = xcols[cols[j]][r];
                     if (xv != xv) {
                         ok = false;
                     }
@@ -471,7 +471,7 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
                 q = q + (1 as Int64);
             }
             if (ok) {
-                var c = 0 as Int64;
+                var c: Write<Int64> = 0 as Int64;
                 while (c < vals.len()) {
                     row.push(vals[c]);
                     c = c + (1 as Int64);
@@ -485,21 +485,21 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     if (rows.len() == (0 as Int64)) {
         return Err("no complete rows");
     }
-    var names: Vec<String> = vec![];
+    var names: Write<Vec<String>> = vec![];
     names.push("(Intercept)");
-    var ni = 0 as Int64;
+    var ni: Write<Int64> = 0 as Int64;
     while (ni < xnames.len()) {
         names.push(xnames[ni].clone());
         ni = ni + (1 as Int64);
     }
-    var nq = 0 as Int64;
+    var nq: Write<Int64> = 0 as Int64;
     while (nq < ixnames.len()) {
         names.push(ixnames[nq].clone());
         nq = nq + (1 as Int64);
     }
-    var ragged = false;
+    var ragged: Write<Bool> = false;
     var w = rows[0 as Int64].len();
-    var ri = 1 as Int64;
+    var ri: Write<Int64> = 1 as Int64;
     while (ri < rows.len()) {
         if (rows[ri].len() != w) {
             ragged = true;
@@ -509,7 +509,7 @@ pub fun model_frame(f: &DynamicFrame, fo: Formula): Result<ModelFrame, String> {
     if (ragged) {
         return Err("design matrix failed");
     }
-    val m = match (mat_from_rows(rows)) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var m = match (mat_from_rows(rows)) { Ok(v) -> v, Err(_) -> no_mat(), };
     return Ok(ModelFrame { x: m, y: ys, names: names });
 }
 
@@ -524,8 +524,8 @@ pub struct LmFit {
 }
 
 fun vec_sub(a: Vec<Float64>, b: Vec<Float64>): Vec<Float64> {
-    var out: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < a.len() && i < b.len()) {
         out.push(a[i] - b[i]);
         i = i + (1 as Int64);
@@ -537,8 +537,8 @@ fun vec_mean(v: Vec<Float64>): Float64 {
     if (v.len() == (0 as Int64)) {
         return 0.0 / 0.0;
     }
-    var s = 0.0;
-    var i = 0 as Int64;
+    var s: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0 as Int64;
     while (i < v.len()) {
         s = s + v[i];
         i = i + (1 as Int64);
@@ -547,10 +547,10 @@ fun vec_mean(v: Vec<Float64>): Float64 {
 }
 
 fun sum_sq(v: Vec<Float64>, c: Float64): Float64 {
-    var s = 0.0;
-    var i = 0 as Int64;
+    var s: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0 as Int64;
     while (i < v.len()) {
-        val d = v[i] - c;
+        var d = v[i] - c;
         s = s + d * d;
         i = i + (1 as Int64);
     }
@@ -558,43 +558,43 @@ fun sum_sq(v: Vec<Float64>, c: Float64): Float64 {
 }
 
 pub fun lm(mf: ModelFrame): Result<LmFit, String> {
-    val xt = mf.x.transpose();
+    var xt = mf.x.transpose();
     if (xt.cols() != mf.x.rows()) {
         return Err("X'X failed");
     }
-    val xtx = match (xt.clone().matmul(mf.x.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var xtx = match (xt.clone().matmul(mf.x.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
     if (xt.cols() != mf.y.len()) {
         return Err("X'y failed");
     }
-    val xty = match (xt.clone().mat_vec(mf.y.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var xty = match (xt.clone().mat_vec(mf.y.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
     if (xtx.rows() != xtx.cols() || xtx.rows() != xty.len() || xtx.det() == 0.0) {
         return Err("singular design");
     }
-    val beta = match (xtx.clone().lu_solve(xty)) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var beta = match (xtx.clone().lu_solve(xty)) { Ok(v) -> v, Err(_) -> no_vec(), };
     if (mf.x.cols() != beta.len()) {
         return Err("fitted failed");
     }
-    val fitted = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
-    val resid = vec_sub(mf.y.clone(), fitted.clone());
-    val n = mf.y.len();
-    val p = beta.len();
-    val rss = sum_sq(resid.clone(), 0.0);
-    val tss = sum_sq(mf.y.clone(), vec_mean(mf.y.clone()));
-    var r2 = 0.0 / 0.0;
+    var fitted = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var resid = vec_sub(mf.y.clone(), fitted.clone());
+    var n = mf.y.len();
+    var p = beta.len();
+    var rss = sum_sq(resid.clone(), 0.0);
+    var tss = sum_sq(mf.y.clone(), vec_mean(mf.y.clone()));
+    var r2: Write<Float64> = 0.0 / 0.0;
     if (tss != 0.0) {
         r2 = 1.0 - rss / tss;
     }
-    var sigma = 0.0;
+    var sigma: Write<Float64> = 0.0;
     if (n > p) {
         sigma = sqrt(rss / ((n - p) as Float64));
     }
     if (xtx.rows() != xtx.cols() || xtx.det() == 0.0) {
         return Err("singular design");
     }
-    val xtx_inv = match (xtx.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val dg = xtx_inv.mat_diag();
-    var se: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var xtx_inv = match (xtx.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var dg = xtx_inv.mat_diag();
+    var se: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < dg.len()) {
         se.push(sigma * sqrt(dg[i]));
         i = i + (1 as Int64);
@@ -606,8 +606,8 @@ pub fun lm_p(fit: &LmFit, j: Int64): Float64 {
     if (j < (0 as Int64) || j >= fit.coef.len() || j >= fit.se.len()) {
         return 0.0 / 0.0;
     }
-    val z = fit.coef[j] / fit.se[j];
-    val az = if (z < 0.0) { 0.0 - z } else { z };
+    var z = fit.coef[j] / fit.se[j];
+    var az = if (z < 0.0) { 0.0 - z } else { z };
     return 2.0 * (1.0 - normal_cdf(az, 0.0, 1.0));
 }
 
@@ -627,67 +627,67 @@ pub fun glm_binomial(mf: ModelFrame, max_iter: Int64): Result<GlmFit, String> {
     if (max_iter < (1 as Int64)) {
         return Err("max_iter must be positive");
     }
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < mf.y.len()) {
         if (mf.y[i] != 0.0 && mf.y[i] != 1.0) {
             return Err("response must be 0/1");
         }
         i = i + (1 as Int64);
     }
-    val n = mf.y.len();
-    val p = mf.x.cols();
-    var beta: Vec<Float64> = vec![];
-    var b = 0 as Int64;
+    var n = mf.y.len();
+    var p = mf.x.cols();
+    var beta: Write<Vec<Float64>> = vec![];
+    var b: Write<Int64> = 0 as Int64;
     while (b < p) {
         beta.push(0.0);
         b = b + (1 as Int64);
     }
-    var it = 0 as Int64;
-    var done = 0 as Int64;
-    var converged = false;
+    var it: Write<Int64> = 0 as Int64;
+    var done: Write<Int64> = 0 as Int64;
+    var converged: Write<Bool> = false;
     while (it < max_iter) {
         if (mf.x.cols() != beta.len()) {
             return Err("eta failed");
         }
-        val eta = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
-        var w: Vec<Float64> = vec![];
-        var wz: Vec<Float64> = vec![];
-        var k = 0 as Int64;
+        var eta = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
+        var w: Write<Vec<Float64>> = vec![];
+        var wz: Write<Vec<Float64>> = vec![];
+        var k: Write<Int64> = 0 as Int64;
         while (k < n) {
-            var m = sigmoid(eta[k]);
+            var m: Write<Float64> = sigmoid(eta[k]);
             if (m < 0.000000000001) {
                 m = 0.000000000001;
             }
             if (m > 0.999999999999) {
                 m = 0.999999999999;
             }
-            val wk = m * (1.0 - m);
+            var wk = m * (1.0 - m);
             w.push(wk);
             wz.push(wk * eta[k] + (mf.y[k] - m));
             k = k + (1 as Int64);
         }
-        val xt = mf.x.transpose();
+        var xt = mf.x.transpose();
         if (mf.x.rows() != w.len()) {
             return Err("X'WX failed");
         }
-        val xw = match (mf.x.clone().mat_scale_rows(w.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
+        var xw = match (mf.x.clone().mat_scale_rows(w.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
         if (xt.cols() != xw.rows()) {
             return Err("X'WX failed");
         }
-        val xtwx = match (xt.clone().matmul(xw)) { Ok(v) -> v, Err(_) -> no_mat(), };
+        var xtwx = match (xt.clone().matmul(xw)) { Ok(v) -> v, Err(_) -> no_mat(), };
         if (xt.cols() != wz.len()) {
             return Err("X'Wz failed");
         }
-        val xtwz = match (xt.clone().mat_vec(wz)) { Ok(v) -> v, Err(_) -> no_vec(), };
+        var xtwz = match (xt.clone().mat_vec(wz)) { Ok(v) -> v, Err(_) -> no_vec(), };
         if (xtwx.rows() != xtwx.cols() || xtwx.rows() != xtwz.len() || xtwx.det() == 0.0) {
             return Err("singular IRLS step");
         }
-        val fresh = match (xtwx.clone().lu_solve(xtwz)) { Ok(v) -> v, Err(_) -> no_vec(), };
-        var delta = 0.0;
-        var q = 0 as Int64;
+        var fresh = match (xtwx.clone().lu_solve(xtwz)) { Ok(v) -> v, Err(_) -> no_vec(), };
+        var delta: Write<Float64> = 0.0;
+        var q: Write<Int64> = 0 as Int64;
         while (q < p) {
-            val d = fresh[q] - beta[q];
-            val ad = if (d < 0.0) { 0.0 - d } else { d };
+            var d = fresh[q] - beta[q];
+            var ad = if (d < 0.0) { 0.0 - d } else { d };
             if (ad > delta) {
                 delta = ad;
             }
@@ -705,11 +705,11 @@ pub fun glm_binomial(mf: ModelFrame, max_iter: Int64): Result<GlmFit, String> {
     if (mf.x.cols() != beta.len()) {
         return Err("eta failed");
     }
-    val eta2 = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
-    var w2: Vec<Float64> = vec![];
-    var k2 = 0 as Int64;
+    var eta2 = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var w2: Write<Vec<Float64>> = vec![];
+    var k2: Write<Int64> = 0 as Int64;
     while (k2 < n) {
-        var m = sigmoid(eta2[k2]);
+        var m: Write<Float64> = sigmoid(eta2[k2]);
         if (m < 0.000000000001) {
             m = 0.000000000001;
         }
@@ -719,22 +719,22 @@ pub fun glm_binomial(mf: ModelFrame, max_iter: Int64): Result<GlmFit, String> {
         w2.push(m * (1.0 - m));
         k2 = k2 + (1 as Int64);
     }
-    val xt2 = mf.x.transpose();
+    var xt2 = mf.x.transpose();
     if (mf.x.rows() != w2.len()) {
         return Err("X'WX failed");
     }
-    val xw2 = match (mf.x.clone().mat_scale_rows(w2)) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var xw2 = match (mf.x.clone().mat_scale_rows(w2)) { Ok(v) -> v, Err(_) -> no_mat(), };
     if (xt2.cols() != xw2.rows()) {
         return Err("X'WX failed");
     }
-    val xtwx2 = match (xt2.clone().matmul(xw2)) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var xtwx2 = match (xt2.clone().matmul(xw2)) { Ok(v) -> v, Err(_) -> no_mat(), };
     if (xtwx2.rows() != xtwx2.cols() || xtwx2.det() == 0.0) {
         return Err("singular IRLS step");
     }
-    val cov = match (xtwx2.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val dg = cov.mat_diag();
-    var se: Vec<Float64> = vec![];
-    var s2 = 0 as Int64;
+    var cov = match (xtwx2.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var dg = cov.mat_diag();
+    var se: Write<Vec<Float64>> = vec![];
+    var s2: Write<Int64> = 0 as Int64;
     while (s2 < dg.len()) {
         se.push(sqrt(dg[s2]));
         s2 = s2 + (1 as Int64);
@@ -746,17 +746,17 @@ pub fun predict_lm(fit: &LmFit, mf: ModelFrame): Result<Vec<Float64>, String> {
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
-    val pred = match (mf.x.clone().mat_vec(fit.coef.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var pred = match (mf.x.clone().mat_vec(fit.coef.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
     return Ok(pred);
 }
 
 pub fun predict_lm_frame(fit: &LmFit, f: &DynamicFrame, fo: Formula): Result<Vec<Float64>, String> {
-    val mfo = model_frame(f, fo);
-    val ok = match (mfo) { Ok(_) -> true, Err(_) -> false, };
+    var mfo = model_frame(f, fo);
+    var ok = match (mfo) { Ok(_) -> true, Err(_) -> false, };
     if (!ok) {
         return Err("model frame failed");
     }
-    val mf = match (mfo) { Ok(v) -> v, Err(_) -> no_mf(), };
+    var mf = match (mfo) { Ok(v) -> v, Err(_) -> no_mf(), };
     return predict_lm(fit, mf);
 }
 
@@ -764,9 +764,9 @@ pub fun predict_glm(fit: &GlmFit, mf: ModelFrame): Result<Vec<Float64>, String> 
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
-    val eta = match (mf.x.clone().mat_vec(fit.coef.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
-    var out: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var eta = match (mf.x.clone().mat_vec(fit.coef.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var out: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < eta.len()) {
         out.push(sigmoid(eta[i]));
         i = i + (1 as Int64);
@@ -785,29 +785,29 @@ pub struct AnovaLm {
 }
 
 pub fun anova_lm(fit: &LmFit): AnovaLm {
-    val n = fit.resid.len();
-    val p = fit.coef.len();
-    val ss_res = sum_sq(fit.resid.clone(), 0.0);
-    val ybar = vec_mean(vec_add(fit.fitted.clone(), fit.resid.clone()));
-    val tss = sum_sq(vec_add(fit.fitted.clone(), fit.resid.clone()), ybar);
-    val ss_reg = tss - ss_res;
-    val df_reg = ((p - (1 as Int64)) as Float64);
-    val df_res = ((n - p) as Float64);
+    var n = fit.resid.len();
+    var p = fit.coef.len();
+    var ss_res = sum_sq(fit.resid.clone(), 0.0);
+    var ybar = vec_mean(vec_add(fit.fitted.clone(), fit.resid.clone()));
+    var tss = sum_sq(vec_add(fit.fitted.clone(), fit.resid.clone()), ybar);
+    var ss_reg = tss - ss_res;
+    var df_reg = ((p - (1 as Int64)) as Float64);
+    var df_res = ((n - p) as Float64);
     if (df_res <= 0.0 || ss_res == 0.0) {
         return AnovaLm { ss_reg: ss_reg, ss_res: ss_res, df_reg: df_reg, df_res: df_res, f: 0.0 / 0.0, p: 0.0 / 0.0, r2: fit.r2 };
     }
-    val f = (ss_reg / df_reg) / (ss_res / df_res);
+    var f = (ss_reg / df_reg) / (ss_res / df_res);
     return AnovaLm { ss_reg: ss_reg, ss_res: ss_res, df_reg: df_reg, df_res: df_res, f: f, p: f_p(f, df_reg, df_res), r2: fit.r2 };
 }
 
 pub fun summary_lm(fit: &LmFit): String {
-    var out = "n=" + to_string(fit.resid.len()) + " r2=" + to_string(fit.r2) + " sigma=" + to_string(fit.sigma) + "\n";
+    var out: Write<String> = "n=" + to_string(fit.resid.len()) + " r2=" + to_string(fit.r2) + " sigma=" + to_string(fit.sigma) + "\n";
     out = out + "term coef se z p\n";
-    var j = 0 as Int64;
+    var j: Write<Int64> = 0 as Int64;
     while (j < fit.coef.len() && j < fit.se.len() && j < fit.names.len()) {
-        val z = fit.coef[j] / fit.se[j];
-        val az = if (z < 0.0) { 0.0 - z } else { z };
-        val p = 2.0 * (1.0 - normal_cdf(az, 0.0, 1.0));
+        var z = fit.coef[j] / fit.se[j];
+        var az = if (z < 0.0) { 0.0 - z } else { z };
+        var p = 2.0 * (1.0 - normal_cdf(az, 0.0, 1.0));
         out = out + fit.names[j] + " " + to_string(fit.coef[j]) + " " + to_string(fit.se[j]) + " " + to_string(z) + " " + to_string(p) + "\n";
         j = j + (1 as Int64);
     }
@@ -816,19 +816,19 @@ pub fun summary_lm(fit: &LmFit): String {
 }
 
 fun cor_plain(x: Vec<Float64>, y: Vec<Float64>): Float64 {
-    val n = x.len();
+    var n = x.len();
     if (n != y.len() || n < (2 as Int64)) {
         return 0.0 / 0.0;
     }
-    val mx = vec_mean(x.clone());
-    val my = vec_mean(y.clone());
-    var sxy = 0.0;
-    var sxx = 0.0;
-    var syy = 0.0;
-    var i = 0 as Int64;
+    var mx = vec_mean(x.clone());
+    var my = vec_mean(y.clone());
+    var sxy: Write<Float64> = 0.0;
+    var sxx: Write<Float64> = 0.0;
+    var syy: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
-        val dx = x[i] - mx;
-        val dy = y[i] - my;
+        var dx = x[i] - mx;
+        var dy = y[i] - my;
         sxy = sxy + dx * dy;
         sxx = sxx + dx * dx;
         syy = syy + dy * dy;
@@ -844,28 +844,28 @@ pub fun cooks_distance(mf: &ModelFrame, fit: &LmFit): Result<Vec<Float64>, Strin
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
-    val xt = mf.x.transpose();
-    val xtx = match (xt.clone().matmul(mf.x.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var xt = mf.x.transpose();
+    var xtx = match (xt.clone().matmul(mf.x.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
     if (xtx.rows() != xtx.cols() || xtx.det() == 0.0) {
         return Err("singular design");
     }
-    val inv = match (xtx.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var inv = match (xtx.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
     // Hat diagonal without cell reads: H = X inv X', then mat_diag.
-    val xt2 = mf.x.transpose();
-    val hmat = match (mf.x.clone().matmul(inv.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val hfull = match (hmat.matmul(xt2)) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val h = hfull.mat_diag();
-    val p = fit.coef.len();
-    val n = mf.y.len();
-    val s2 = fit.sigma * fit.sigma;
-    var out: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var xt2 = mf.x.transpose();
+    var hmat = match (mf.x.clone().matmul(inv.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var hfull = match (hmat.matmul(xt2)) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var h = hfull.mat_diag();
+    var p = fit.coef.len();
+    var n = mf.y.len();
+    var s2 = fit.sigma * fit.sigma;
+    var out: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
-        val hii = h[i];
+        var hii = h[i];
         if (hii == 1.0 || s2 == 0.0) {
             out.push(0.0 / 0.0);
         } else {
-            val e = fit.resid[i];
+            var e = fit.resid[i];
             out.push(e * e / ((p as Float64) * s2) * hii / ((1.0 - hii) * (1.0 - hii)));
         }
         i = i + (1 as Int64);
@@ -876,13 +876,13 @@ pub fun cooks_distance(mf: &ModelFrame, fit: &LmFit): Result<Vec<Float64>, Strin
 pub fun vif(mf: &ModelFrame): Result<Vec<Float64>, String> {
     // Constant columns (e.g. the intercept) carry no variance and would
     // singular-fail below; R drops them from VIF output, and so do we.
-    val p = mf.x.cols();
-    var keep: Vec<Int64> = vec![];
-    var a = 0 as Int64;
+    var p = mf.x.cols();
+    var keep: Write<Vec<Int64>> = vec![];
+    var a: Write<Int64> = 0 as Int64;
     while (a < p) {
-        val ca = mf.x.mat_col(a);
-        var constant = true;
-        var i = 1 as Int64;
+        var ca = mf.x.mat_col(a);
+        var constant: Write<Bool> = true;
+        var i: Write<Int64> = 1 as Int64;
         while (i < ca.len()) {
             if (ca[i] != ca[0 as Int64]) {
                 constant = false;
@@ -897,42 +897,42 @@ pub fun vif(mf: &ModelFrame): Result<Vec<Float64>, String> {
     if (keep.len() == (0 as Int64)) {
         return Err("no varying columns");
     }
-    var rm: Vec<Vec<Float64>> = vec![];
-    var ai = 0 as Int64;
+    var rm: Write<Vec<Vec<Float64>>> = vec![];
+    var ai: Write<Int64> = 0 as Int64;
     while (ai < keep.len()) {
-        val ca = mf.x.mat_col(keep[ai]);
-        var row: Vec<Float64> = vec![];
-        var bi = 0 as Int64;
+        var ca = mf.x.mat_col(keep[ai]);
+        var row: Write<Vec<Float64>> = vec![];
+        var bi: Write<Int64> = 0 as Int64;
         while (bi < keep.len()) {
-            val cb = mf.x.mat_col(keep[bi]);
+            var cb = mf.x.mat_col(keep[bi]);
             row.push(cor_plain(ca.clone(), cb.clone()));
             bi = bi + (1 as Int64);
         }
         rm.push(row);
         ai = ai + (1 as Int64);
     }
-    val rmat = match (mat_from_rows(rm)) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var rmat = match (mat_from_rows(rm)) { Ok(v) -> v, Err(_) -> no_mat(), };
     if (rmat.rows() != rmat.cols() || rmat.det() == 0.0) {
         return Err("singular correlation");
     }
-    val inv = match (rmat.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val dg = inv.mat_diag();
+    var inv = match (rmat.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var dg = inv.mat_diag();
     return Ok(dg);
 }
 
 
 pub fun durbin_watson(fit: &LmFit): Float64 {
-    val n = fit.resid.len();
+    var n = fit.resid.len();
     if (n < (2 as Int64)) {
         return 0.0 / 0.0;
     }
-    var num = 0.0;
-    var den = 0.0;
-    var i = 0 as Int64;
+    var num: Write<Float64> = 0.0;
+    var den: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         den = den + fit.resid[i] * fit.resid[i];
         if (i > (0 as Int64)) {
-            val d = fit.resid[i] - fit.resid[i - (1 as Int64)];
+            var d = fit.resid[i] - fit.resid[i - (1 as Int64)];
             num = num + d * d;
         }
         i = i + (1 as Int64);
@@ -949,49 +949,49 @@ pub fun breusch_pagan(mf: &ModelFrame, fit: &LmFit): Result<BpTest, String> {
     if (mf.x.cols() != fit.coef.len()) {
         return Err("design columns do not match fit");
     }
-    val n = mf.y.len();
-    val p = fit.coef.len();
-    var e2: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var n = mf.y.len();
+    var p = fit.coef.len();
+    var e2: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
         e2.push(fit.resid[i] * fit.resid[i]);
         i = i + (1 as Int64);
     }
     // Auxiliary regression of squared residuals on the design (mirrors
     // `lm`'s solve chain; see that function if this diverges).
-    val xt = mf.x.transpose();
-    val xtx = match (xt.clone().matmul(mf.x.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val xty = match (xt.clone().mat_vec(e2)) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var xt = mf.x.transpose();
+    var xtx = match (xt.clone().matmul(mf.x.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var xty = match (xt.clone().mat_vec(e2)) { Ok(v) -> v, Err(_) -> no_vec(), };
     if (xtx.rows() != xtx.cols() || xtx.rows() != xty.len() || xtx.det() == 0.0) {
         return Err("singular design");
     }
-    val beta = match (xtx.clone().lu_solve(xty)) { Ok(v) -> v, Err(_) -> no_vec(), };
-    val fitted = match (mf.x.clone().mat_vec(beta)) { Ok(v) -> v, Err(_) -> no_vec(), };
-    val m = vec_mean(e2.clone());
-    var sst = 0.0;
-    var ssr = 0.0;
-    var k = 0 as Int64;
+    var beta = match (xtx.clone().lu_solve(xty)) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var fitted = match (mf.x.clone().mat_vec(beta)) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var m = vec_mean(e2.clone());
+    var sst: Write<Float64> = 0.0;
+    var ssr: Write<Float64> = 0.0;
+    var k: Write<Int64> = 0 as Int64;
     while (k < n) {
-        val d = e2[k] - m;
+        var d = e2[k] - m;
         sst = sst + d * d;
-        val f = fitted[k] - m;
+        var f = fitted[k] - m;
         ssr = ssr + f * f;
         k = k + (1 as Int64);
     }
     if (sst == 0.0) {
         return Err("constant residuals");
     }
-    val r2 = ssr / sst;
-    val stat = (n as Float64) * r2;
-    val df = ((p - (1 as Int64)) as Float64);
+    var r2 = ssr / sst;
+    var stat = (n as Float64) * r2;
+    var df = ((p - (1 as Int64)) as Float64);
     return Ok(BpTest { statistic: stat, df: df, p: chisq_p(stat, df) });
 }
 
 pub fun factor_levels(col: Vec<String>): Vec<String> {
-    var out: Vec<String> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<String>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < col.len()) {
-        val cell = col[i].clone();
+        var cell = col[i].clone();
         if (!is_na(&cell)) {
             out = push_unique(out, cell);
         }
@@ -1001,13 +1001,13 @@ pub fun factor_levels(col: Vec<String>): Vec<String> {
 }
 
 pub fun dummy_expand(col: Vec<String>, levels: Vec<String>): Vec<Vec<Float64>> {
-    var out: Vec<Vec<Float64>> = vec![];
-    var li = 0 as Int64;
+    var out: Write<Vec<Vec<Float64>>> = vec![];
+    var li: Write<Int64> = 0 as Int64;
     while (li < levels.len()) {
-        var column: Vec<Float64> = vec![];
-        var i = 0 as Int64;
+        var column: Write<Vec<Float64>> = vec![];
+        var i: Write<Int64> = 0 as Int64;
         while (i < col.len()) {
-            val cell = col[i].clone();
+            var cell = col[i].clone();
             if (is_na(&cell)) {
                 column.push(0.0 / 0.0);
             } else {
@@ -1026,8 +1026,8 @@ pub fun dummy_expand(col: Vec<String>, levels: Vec<String>): Vec<Vec<Float64>> {
 }
 
 pub fun treatment_names(base: String, levels: Vec<String>): Vec<String> {
-    var out: Vec<String> = vec![];
-    var i = 1 as Int64;
+    var out: Write<Vec<String>> = vec![];
+    var i: Write<Int64> = 1 as Int64;
     while (i < levels.len()) {
         out.push(base + levels[i].clone());
         i = i + (1 as Int64);
@@ -1036,11 +1036,11 @@ pub fun treatment_names(base: String, levels: Vec<String>): Vec<String> {
 }
 
 fun col_is_numeric(col: Vec<String>): Bool {
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < col.len()) {
-        val cell = col[i].clone();
+        var cell = col[i].clone();
         if (!is_na(&cell)) {
-            val ok = match (cell.parse_float()) { Some(_) -> true, None -> false, };
+            var ok = match (cell.parse_float()) { Some(_) -> true, None -> false, };
             if (!ok) {
                 return false;
             }
@@ -1051,10 +1051,10 @@ fun col_is_numeric(col: Vec<String>): Bool {
 }
 
 fun parse_num_col(col: Vec<String>): Vec<Float64> {
-    var out: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < col.len()) {
-        val v = match (col[i].parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
+        var v = match (col[i].parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
         out.push(v);
         i = i + (1 as Int64);
     }
@@ -1062,8 +1062,8 @@ fun parse_num_col(col: Vec<String>): Vec<Float64> {
 }
 
 fun find_indices(xsrc: Vec<String>, term: String): Vec<Int64> {
-    var out: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < xsrc.len()) {
         if (xsrc[i] == term) {
             out.push(i);
@@ -1074,14 +1074,14 @@ fun find_indices(xsrc: Vec<String>, term: String): Vec<Int64> {
 }
 
 fun cross_groups(groups: Vec<Vec<Int64>>): Vec<Vec<Int64>> {
-    var first: Vec<Int64> = vec![];
-    var out: Vec<Vec<Int64>> = vec![first];
-    var gi = 0 as Int64;
+    var first: Write<Vec<Int64>> = vec![];
+    var out: Write<Vec<Vec<Int64>>> = vec![first];
+    var gi: Write<Int64> = 0 as Int64;
     while (gi < groups.len()) {
-        var next: Vec<Vec<Int64>> = vec![];
-        var ci = 0 as Int64;
+        var next: Write<Vec<Vec<Int64>>> = vec![];
+        var ci: Write<Int64> = 0 as Int64;
         while (ci < out.len()) {
-            var ki = 0 as Int64;
+            var ki: Write<Int64> = 0 as Int64;
             while (ki < groups[gi].len()) {
                 var combo = out[ci].clone();
                 combo.push(groups[gi][ki]);
@@ -1100,7 +1100,7 @@ pub fun wlm(mf: &ModelFrame, w: Vec<Float64>): Result<LmFit, String> {
     if (w.len() != mf.y.len()) {
         return Err("weights length must match rows");
     }
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < w.len()) {
         if (w[i] < 0.0) {
             return Err("weights must be non-negative");
@@ -1108,44 +1108,44 @@ pub fun wlm(mf: &ModelFrame, w: Vec<Float64>): Result<LmFit, String> {
         i = i + (1 as Int64);
     }
     // Scale rows by sqrt(w) (mirrors `lm`'s solve chain on X'WX, X'Wy).
-    var sw: Vec<Float64> = vec![];
-    var k = 0 as Int64;
+    var sw: Write<Vec<Float64>> = vec![];
+    var k: Write<Int64> = 0 as Int64;
     while (k < w.len()) {
         sw.push(sqrt(w[k]));
         k = k + (1 as Int64);
     }
-    val xs = match (mf.x.clone().mat_scale_rows(sw.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
-    var yw: Vec<Float64> = vec![];
-    var j = 0 as Int64;
+    var xs = match (mf.x.clone().mat_scale_rows(sw.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var yw: Write<Vec<Float64>> = vec![];
+    var j: Write<Int64> = 0 as Int64;
     while (j < mf.y.len()) {
         yw.push(mf.y[j] * sw[j]);
         j = j + (1 as Int64);
     }
-    val xt = xs.transpose();
-    val xtx = match (xt.clone().matmul(xs.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val xty = match (xt.clone().mat_vec(yw)) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var xt = xs.transpose();
+    var xtx = match (xt.clone().matmul(xs.clone())) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var xty = match (xt.clone().mat_vec(yw)) { Ok(v) -> v, Err(_) -> no_vec(), };
     if (xtx.rows() != xtx.cols() || xtx.rows() != xty.len() || xtx.det() == 0.0) {
         return Err("singular design");
     }
-    val beta = match (xtx.clone().lu_solve(xty)) { Ok(v) -> v, Err(_) -> no_vec(), };
-    val fitted = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
-    val resid = vec_sub(mf.y.clone(), fitted.clone());
-    val n = mf.y.len();
-    val p = beta.len();
-    val rss = sum_sq(resid.clone(), 0.0);
-    val tss = sum_sq(mf.y.clone(), vec_mean(mf.y.clone()));
-    var r2 = 0.0 / 0.0;
+    var beta = match (xtx.clone().lu_solve(xty)) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var fitted = match (mf.x.clone().mat_vec(beta.clone())) { Ok(v) -> v, Err(_) -> no_vec(), };
+    var resid = vec_sub(mf.y.clone(), fitted.clone());
+    var n = mf.y.len();
+    var p = beta.len();
+    var rss = sum_sq(resid.clone(), 0.0);
+    var tss = sum_sq(mf.y.clone(), vec_mean(mf.y.clone()));
+    var r2: Write<Float64> = 0.0 / 0.0;
     if (tss != 0.0) {
         r2 = 1.0 - rss / tss;
     }
-    var sigma = 0.0;
+    var sigma: Write<Float64> = 0.0;
     if (n > p) {
         sigma = sqrt(rss / ((n - p) as Float64));
     }
-    val xtx_inv = match (xtx.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
-    val dg = xtx_inv.mat_diag();
-    var se: Vec<Float64> = vec![];
-    var s = 0 as Int64;
+    var xtx_inv = match (xtx.clone().inverse()) { Ok(v) -> v, Err(_) -> no_mat(), };
+    var dg = xtx_inv.mat_diag();
+    var se: Write<Vec<Float64>> = vec![];
+    var s: Write<Int64> = 0 as Int64;
     while (s < dg.len()) {
         se.push(sigma * sqrt(dg[s]));
         s = s + (1 as Int64);

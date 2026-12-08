@@ -1,10 +1,10 @@
 fun main() {
-    var total = 0
+    var total: Write<Int32> = 0
     for (i in 0..5) {
         total += i
     }
     println(total)
-    var closed = 0
+    var closed: Write<Int32> = 0
     for (j in 1..=3) {
         closed += j
     }

@@ -1,0 +1,14 @@
+import multipart::MultipartPart;
+import multipart::build_multipart;
+import multipart::parse_multipart;
+
+var ps: Write<Vec<MultipartPart>> = vec![    MultipartPart { name: "user", filename: "", body: "alice" },
+    MultipartPart { name: "file", filename: "a.txt", body: "hello" },
+];
+var raw = build_multipart(&ps, "BOUND123");
+let Ok(parsed) = parse_multipart(raw, "BOUND123") else { return 1; };
+if (parsed.len() != 2 || parsed[0].name != "user" || parsed[0].body != "alice" || parsed[1].filename != "a.txt") {
+    return 1;
+}
+println("multipart ok: parts=" + to_string(parsed.len()));
+return 0;

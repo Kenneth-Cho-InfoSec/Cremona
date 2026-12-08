@@ -1,0 +1,57 @@
+module db;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::str::str_replace;
+
+// mwild1/luadbi & lunarmodules/luasql-inspired prepared statement & SQL binder.
+
+pub struct PreparedStmt {
+    sql_template: String,
+    params: Vec<String>,
+}
+
+pub fun db_prepare(sql_tmpl: String): PreparedStmt {
+    PreparedStmt { sql_template: sql_tmpl, params: vec![] }
+}
+
+pub fun db_bind_i64(st_in: PreparedStmt, v: Int64): PreparedStmt {
+    var st = st_in;
+    st.params.push(to_string(v));
+    return st;
+}
+
+pub fun db_bind_str(st_in: PreparedStmt, s: String): PreparedStmt {
+    var st = st_in;
+    var escaped = str_replace(s, "'", "''");
+    st.params.push("'" + escaped + "'");
+    return st;
+}
+
+pub fun db_bind_null(st_in: PreparedStmt): PreparedStmt {
+    var st = st_in;
+    st.params.push("NULL");
+    return st;
+}
+
+pub fun db_render(st: &PreparedStmt): Result<String, String> {
+    var n: Write<Int64> = bytes_len(&st.sql_template);    var out: Write<String> = "";
+    var pidx: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i < n) {
+        var ch = match (bytes_slice(&st.sql_template, i, i + 1)) { Some(v) -> v, None -> "", };
+        if (ch == "?") {
+            if (pidx >= st.params.len()) {
+                return Err("not enough bound parameters for SQL");
+            }
+            out = out + st.params[pidx];
+            pidx = pidx + 1;
+        } else {
+            out = out + ch;
+        }
+        i = i + 1;
+    }
+    if (pidx < st.params.len()) {
+        return Err("too many bound parameters for SQL");
+    }
+    return Ok(out);
+}

@@ -1,0 +1,26 @@
+import basexx::to_hex;
+import basexx::from_hex;
+import basexx::to_base64;
+import basexx::from_base64;
+import basexx::to_url64;
+import basexx::from_url64;
+import basexx::to_base32;
+import basexx::from_base32;
+
+var h = to_hex("cremona");
+if (h != "6372656d6f6e61") { return 1; }
+let Ok(dh) = from_hex(h.clone()) else { return 1; };
+if (dh != "cremona") { return 1; }
+var b = to_base64("hello!");
+if (b != "aGVsbG8h") { return 1; }
+let Ok(db) = from_base64(b.clone()) else { return 1; };
+if (db != "hello!") { return 1; }
+var u64 = to_url64("a+b/c?d=1");
+let Ok(du64) = from_url64(u64.clone()) else { return 1; };
+if (du64 != "a+b/c?d=1") { return 1; }
+var b32 = to_base32("foobar");
+if (b32 != "MZXW6YTBOI======") { return 1; }
+let Ok(db32) = from_base32(b32.clone()) else { return 1; };
+if (db32 != "foobar") { return 1; }
+println(h + " " + b + " " + u64 + " " + b32);
+return 0;

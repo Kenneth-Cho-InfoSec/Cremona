@@ -1,0 +1,158 @@
+module mustache;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::str::str_replace;
+
+// Olivine-Labs/lustache-inspired Mustache renderer:
+// supports {{var}}, {{{raw}}}, {{!comment}}, {{#section}}...{{/section}} (bool + list),
+// and {{^inverted}}...{{/inverted}}.
+
+pub struct TemplateCtx {
+    keys: Vec<String>,
+    vals: Vec<String>,
+    list_keys: Vec<String>,
+    list_vals: Vec<Vec<String>>,
+}
+
+pub fun ctx_new(): TemplateCtx {
+    TemplateCtx { keys: vec![], vals: vec![], list_keys: vec![], list_vals: vec![] }
+}
+
+pub fun ctx_set(c_in: TemplateCtx, k: String, v: String): TemplateCtx {
+    var c = c_in;
+    c.keys.push(k);
+    c.vals.push(v);
+    return c;
+}
+
+pub fun ctx_set_list(c_in: TemplateCtx, k: String, items: Vec<String>): TemplateCtx {
+    var c = c_in;
+    c.list_keys.push(k);
+    c.list_vals.push(items);
+    return c;
+}
+
+fun ctx_get_str(ctx: &TemplateCtx, k: &String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < ctx.keys.len()) {
+        if (ctx.keys[i] == *k) { return Some(ctx.vals[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+fun ctx_get_list(ctx: &TemplateCtx, k: &String): Option<Vec<String>> {
+    var i: Write<Int64> = 0;
+    while (i < ctx.list_keys.len()) {
+        if (ctx.list_keys[i] == *k) { return Some(ctx.list_vals[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+fun is_truthy(ctx: &TemplateCtx, k: &String): Bool {
+    var lst = ctx_get_list(ctx, k);
+    var has_list = match (lst) { Some(v) -> v.len() > 0, None -> false, };
+    if (has_list) { return true; }
+    var s = ctx_get_str(ctx, k);
+    return match (s) {
+        Some(v) -> v != "" && v != "false" && v != "0",
+        None -> false,
+    };
+}
+
+fun html_escape(s: String): String {
+    var out: Write<String> = str_replace(s, "&", "&amp;");
+    out = str_replace(out, "<", "&lt;");
+    out = str_replace(out, ">", "&gt;");
+    out = str_replace(out, "\"", "&quot;");
+    return out;
+}
+
+fun find_substr(s: &String, pat: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var pn: Write<Int64> = bytes_len(&pat);    if (pn == 0) { return start; }
+    var i: Write<Int64> = start;
+    while (i + pn <= n) {
+        var sl = match (bytes_slice(s, i, i + pn)) { Some(v) -> v, None -> "", };
+        if (sl == pat) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun render_mustache(tmpl: String, ctx: &TemplateCtx): String {
+    var out: Write<String> = "";
+    var n: Write<Int64> = bytes_len(&tmpl);    var pos: Write<Int64> = 0;
+    while (pos < n) {
+        var open = find_substr(&tmpl, "{{", pos);
+        if (open < 0) {
+            out = out + match (bytes_slice(&tmpl, pos, n)) { Some(v) -> v, None -> "", };
+            break;
+        }
+        if (open > pos) {
+            out = out + match (bytes_slice(&tmpl, pos, open)) { Some(v) -> v, None -> "", };
+        }
+        var is_triple = open + 2 < n && match (bytes_slice(&tmpl, open + 2, open + 3)) { Some(v) -> v, None -> "", } == "{";
+        if (is_triple) {
+            var close3 = find_substr(&tmpl, "}}}", open + 3);
+            if (close3 < 0) {
+                out = out + match (bytes_slice(&tmpl, open, n)) { Some(v) -> v, None -> "", };
+                break;
+            }
+            var key = match (bytes_slice(&tmpl, open + 3, close3)) { Some(v) -> v, None -> "", };
+            var v = match (ctx_get_str(ctx, &key)) { Some(s) -> s, None -> "", };
+            out = out + v;
+            pos = close3 + 3;
+        } else {
+            var close2 = find_substr(&tmpl, "}}", open + 2);
+            if (close2 < 0) {
+                out = out + match (bytes_slice(&tmpl, open, n)) { Some(v) -> v, None -> "", };
+                break;
+            }
+            var tag = match (bytes_slice(&tmpl, open + 2, close2)) { Some(v) -> v, None -> "", };
+            var tlen: Write<Int64> = bytes_len(&tag);            var prefix = if (tlen > 0) { match (bytes_slice(&tag, 0, 1)) { Some(v) -> v, None -> "", } } else { "" };
+            if (prefix == "!") {
+                pos = close2 + 2;
+            } else {
+                if (prefix == "#" || prefix == "^") {
+                    var key = match (bytes_slice(&tag, 1, tlen)) { Some(v) -> v, None -> "", };
+                    var end_tag: Write<String> = "{{/" + key.clone() + "}}";
+                    var end_pos = find_substr(&tmpl, end_tag.clone(), close2 + 2);
+                    if (end_pos < 0) {
+                        pos = close2 + 2;
+                    } else {
+                        var inner = match (bytes_slice(&tmpl, close2 + 2, end_pos)) { Some(v) -> v, None -> "", };
+                        if (prefix == "^") {
+                            if (!is_truthy(ctx, &key)) {
+                                out = out + render_mustache(inner, ctx);
+                            }
+                        } else {
+                            match (ctx_get_list(ctx, &key)) {
+                                Some(items) -> {
+                                    var k: Write<Int64> = 0;
+                                    while (k < items.len()) {
+                                        var item_rendered = str_replace(inner.clone(), "{{.}}", html_escape(items[k]));
+                                        out = out + render_mustache(item_rendered, ctx);
+                                        k = k + 1;
+                                    }
+                                },
+                                None -> {
+                                    if (is_truthy(ctx, &key)) {
+                                        out = out + render_mustache(inner, ctx);
+                                    }
+                                },
+                            }
+                        }
+                        pos = end_pos + bytes_len(&end_tag);
+                    }
+                } else {
+                    var v = match (ctx_get_str(ctx, &tag)) { Some(s) -> s, None -> "", };
+                    out = out + html_escape(v);
+                    pos = close2 + 2;
+                }
+            }
+        }
+    }
+    return out;
+}

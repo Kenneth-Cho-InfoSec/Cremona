@@ -1,0 +1,15 @@
+import cron::CronSched;
+import cron::cron_new;
+import cron::cron_after;
+import cron::cron_every;
+import cron::cron_update;
+
+var s: Write<CronSched> = cron_new();
+cron_after(&mut s, 1, 1.0);
+cron_every(&mut s, 2, 0.5);
+var f1 = cron_update(&mut s, 0.6);
+if (f1.len() != 1 || f1[0] != 2) { return 1; }
+var f2 = cron_update(&mut s, 0.5);
+if (f2.len() != 2) { return 1; }
+println("cron ok");
+return 0;

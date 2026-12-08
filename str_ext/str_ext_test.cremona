@@ -1,0 +1,18 @@
+import str_ext::str_reverse;
+import str_ext::pad_left;
+import str_ext::pad_right;
+import str_ext::capitalize;
+import str_ext::str_split;
+import str_ext::str_count;
+
+if (str_reverse("abc") != "cba") { return 1; }
+if (pad_left("7", 3, "0") != "007") { return 1; }
+if (pad_right("hi", 4, ".") != "hi..") { return 1; }
+if (capitalize("cremona") != "Cremona") { return 1; }
+var parts = str_split("a::b::c", "::");
+if (parts.len() != 3 || parts[1] != "b") { return 1; }
+if (str_count("banana", "na") != 2) { return 1; }
+if (str_count("aaaa", "aa") != 2) { return 1; }
+if (str_count("abc", "") != 0) { return 1; }
+println("str_ext ok");
+return 0;

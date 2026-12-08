@@ -1,0 +1,196 @@
+module sha2;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::bxor;
+import std::bit::bnot;
+import std::bit::lshift;
+import std::bit::rshift;
+import std::bit::rotr32;
+
+// Pure-Cremona FIPS 180-4 SHA-256 and RFC 2104 HMAC-SHA256 using std::bit.
+
+fun u32(x: Int64): Int64 {
+    return band(x, 4294967295);
+}
+
+fun add32(a: Write<Int64>, b: Write<Int64>): Int64 {
+    return u32(a + b);
+}
+
+fun hex_byte(v: Int64): String {
+    var h: Write<String> = "0123456789abcdef";
+    var hi = band(rshift(v, 4), 15);
+    var lo = band(v, 15);
+    var s1 = match (bytes_slice(&h, hi, hi + 1)) { Some(x) -> x, None -> "0", };
+    var s2 = match (bytes_slice(&h, lo, lo + 1)) { Some(x) -> x, None -> "0", };
+    return s1 + s2;
+}
+
+fun k_table(): Vec<Int64> {
+    var k: Write<Vec<Int64>> = vec![        1116352408, 1899447441, 3049323471, 3921009573,
+        961987163, 1508970993, 2453635748, 2870763221,
+        3624381080, 310598401, 607225278, 1426881987,
+        1925078388, 2162078206, 2614888103, 3248222580,
+        3835390401, 4022224774, 264347078, 604807628,
+        770255983, 1249150122, 1555081692, 1996064986,
+        2554220882, 2821834349, 2952996808, 3210313671,
+        3336571891, 3584528711, 113926993, 338241895,
+        666307205, 773529912, 1294757372, 1396182291,
+        1695183700, 1986661051, 2177026350, 2456956037,
+        2730485921, 2820302411, 3259730800, 3345764771,
+        3516065817, 3600352804, 4094571909, 275423344,
+        430227734, 506948616, 659060556, 883997877,
+        958139571, 1322822218, 1537002063, 1747873779,
+        1955562222, 2024104815, 2227730452, 2361852424,
+        2428436474, 2756734187, 3204031479, 3329325298
+    ];
+    return k;
+}
+
+pub fun sha256_bytes(data: &Vec<Int64>): Vec<Int64> {
+    var k: Write<Vec<Int64>> = k_table();
+    var h: Write<Vec<Int64>> = vec![        1779033703, 3144134277, 1013904242, 2773480762,
+        1359893119, 2600822924, 528734635, 1541459225
+    ];
+
+    var msg: Write<Vec<Int64>> = (*data).clone();    var orig_bits: Int64 = msg.len() * 8;
+    msg.push(128);
+    while ((msg.len() + 8) % 64 != 0) {
+        msg.push(0);
+    }
+    var bshift: Write<Int64> = 56;
+    while (bshift >= 0) {
+        msg.push(band(rshift(orig_bits, bshift), 255));
+        bshift = bshift - 8;
+    }
+
+    var offset: Write<Int64> = 0;
+    while (offset < msg.len()) {
+        var w: Write<Vec<Int64>> = vec![];        var i: Write<Int64> = 0;
+        while (i < 16) {
+            var base = offset + i * 4;
+            var word = bor(
+                bor(lshift(msg[base], 24), lshift(msg[base + 1], 16)),
+                bor(lshift(msg[base + 2], 8), msg[base + 3])
+            );
+            w.push(u32(word));
+            i = i + 1;
+        }
+        while (i < 64) {
+            var s0 = bxor(bxor(rotr32(w[i - 15], 7), rotr32(w[i - 15], 18)), u32(rshift(w[i - 15], 3)));
+            var s1 = bxor(bxor(rotr32(w[i - 2], 17), rotr32(w[i - 2], 19)), u32(rshift(w[i - 2], 10)));
+            w.push(add32(add32(w[i - 16], s0), add32(w[i - 7], s1)));
+            i = i + 1;
+        }
+
+        var a: Write<Int64> = h[0];
+        var b: Write<Int64> = h[1];
+        var c: Write<Int64> = h[2];
+        var d: Write<Int64> = h[3];
+        var e: Write<Int64> = h[4];
+        var f: Write<Int64> = h[5];
+        var g: Write<Int64> = h[6];
+        var hh: Write<Int64> = h[7];
+
+        var r: Write<Int64> = 0;
+        while (r < 64) {
+            var S1 = bxor(bxor(rotr32(e, 6), rotr32(e, 11)), rotr32(e, 25));
+            var ch = bxor(band(e, f), band(u32(bnot(e)), g));
+            var temp1 = add32(add32(add32(hh, S1), add32(ch, k[r])), w[r]);
+            var S0 = bxor(bxor(rotr32(a, 2), rotr32(a, 13)), rotr32(a, 22));
+            var maj = bxor(bxor(band(a, b), band(a, c)), band(b, c));
+            var temp2 = add32(S0, maj);
+
+            hh = g;
+            g = f;
+            f = e;
+            e = add32(d, temp1);
+            d = c;
+            c = b;
+            b = a;
+            a = add32(temp1, temp2);
+            r = r + 1;
+        }
+
+        h[0] = add32(h[0], a);
+        h[1] = add32(h[1], b);
+        h[2] = add32(h[2], c);
+        h[3] = add32(h[3], d);
+        h[4] = add32(h[4], e);
+        h[5] = add32(h[5], f);
+        h[6] = add32(h[6], g);
+        h[7] = add32(h[7], hh);
+        offset = offset + 64;
+    }
+
+    var digest: Write<Vec<Int64>> = vec![];    var wi: Write<Int64> = 0;
+    while (wi < 8) {
+        var word = h[wi];
+        digest.push(band(rshift(word, 24), 255));
+        digest.push(band(rshift(word, 16), 255));
+        digest.push(band(rshift(word, 8), 255));
+        digest.push(band(word, 255));
+        wi = wi + 1;
+    }
+    return digest;
+}
+
+fun str_to_byte_vec(s: &String): Vec<Int64> {
+    var n: Write<Int64> = bytes_len(s);    var out: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < n) {
+        out.push(match (bytes_u8(s, i)) { Some(v) -> v, None -> 0 as Int64, });
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun digest_to_hex(d: &Vec<Int64>): String {
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < (*d).len()) {
+        out = out + hex_byte((*d)[i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun sha256(text: String): String {
+    var bv = str_to_byte_vec(&text);
+    var d = sha256_bytes(&bv);
+    return digest_to_hex(&d);
+}
+
+pub fun hmac_sha256(key: String, msg: String): String {
+    var k: Write<Vec<Int64>> = str_to_byte_vec(&key);
+    if (k.len() > 64) {
+        var hk = sha256_bytes(&k);
+        k = hk;
+    }
+    while (k.len() < 64) {
+        k.push(0);
+    }
+    var o_pad: Write<Vec<Int64>> = vec![];    var i_pad: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < 64) {
+        o_pad.push(bxor(k[i], 92));
+        i_pad.push(bxor(k[i], 54));
+        i = i + 1;
+    }
+    var mv = str_to_byte_vec(&msg);
+    var j: Write<Int64> = 0;
+    while (j < mv.len()) {
+        i_pad.push(mv[j]);
+        j = j + 1;
+    }
+    var inner = sha256_bytes(&i_pad);
+    var m: Write<Int64> = 0;
+    while (m < inner.len()) {
+        o_pad.push(inner[m]);
+        m = m + 1;
+    }
+    var outer = sha256_bytes(&o_pad);
+    return digest_to_hex(&outer);
+}

@@ -7,7 +7,7 @@
 // =====================================================================
 
 fun parse_positive(s: String): Result<Int64, String> {
-    val n = match (s.clone().parse_int()) {
+    var n = match (s.clone().parse_int()) {
         Some(v) -> v,
         None -> -1 as Int64,
     };
@@ -18,11 +18,11 @@ fun parse_positive(s: String): Result<Int64, String> {
 }
 
 fun double_positive(s: String): Result<Int64, String> {
-    val n = parse_positive(s)?;   // propagate Err to the caller
+    var n = parse_positive(s)?;   // propagate Err to the caller
     return Ok(n * (2 as Int64));
 }
 
-val greeting = "script mode";
+var greeting = "script mode";
 println("hello from $greeting");
 
 // Script arguments come from `args` (after `--`).
@@ -30,7 +30,7 @@ println("args: " + to_string(args.len()));
 println(args);
 
 // Top-level loop and vector.
-var total = 0;
+var total: Write<Int64> = 0;
 for (i in 1..=5) {
     total += i;
 }

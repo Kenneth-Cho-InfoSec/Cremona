@@ -1,0 +1,126 @@
+module mlcache;
+
+import std::time::monotonic_ns;
+
+// thibaultcha/lua-resty-mlcache-inspired 2-level TTL cache (L1 hot + L2 backing).
+
+pub struct MlCache {
+    cap: Int64,
+    default_ttl_ms: Int64,
+    l1_keys: Vec<String>,
+    l1_vals: Vec<String>,
+    l1_exp: Vec<Int64>,
+    l2_keys: Vec<String>,
+    l2_vals: Vec<String>,
+}
+
+pub fun mlc_new_with_ttl(cap: Int64, default_ttl_ms: Int64): MlCache {
+    MlCache {
+        cap: if (cap > 0) { cap } else { 4 },
+        default_ttl_ms: if (default_ttl_ms > 0) { default_ttl_ms } else { 5000 },
+        l1_keys: vec![], l1_vals: vec![], l1_exp: vec![],
+        l2_keys: vec![], l2_vals: vec![],
+    }
+}
+
+pub fun mlc_new(cap: Int64): MlCache {
+    return mlc_new_with_ttl(cap, 5000);
+}
+
+fun l1_remove_at(c: &mut MlCache, idx: Int64) {
+    var nk: Write<Vec<String>> = vec![];    var nv: Write<Vec<String>> = vec![];    var ne: Write<Vec<Int64>> = vec![];    var j: Write<Int64> = 0;
+    while (j < (*c).l1_keys.len()) {
+        if (j != idx) {
+            nk.push((*c).l1_keys[j]);
+            nv.push((*c).l1_vals[j]);
+            ne.push((*c).l1_exp[j]);
+        }
+        j = j + 1;
+    }
+    (*c).l1_keys = nk;
+    (*c).l1_vals = nv;
+    (*c).l1_exp = ne;
+}
+
+fun l2_upsert(c: &mut MlCache, key: String, val_s: String) {
+    var j: Write<Int64> = 0;
+    while (j < (*c).l2_keys.len()) {
+        if ((*c).l2_keys[j] == key) {
+            (*c).l2_vals[j] = val_s;
+            return;
+        }
+        j = j + 1;
+    }
+    (*c).l2_keys.push(key);
+    (*c).l2_vals.push(val_s);
+}
+
+pub fun mlc_set(c: &mut MlCache, key: String, val_s: String, ttl_ms: Int64) {
+    var exp = monotonic_ns() + ttl_ms * 1000000;
+    var i: Write<Int64> = 0;
+    while (i < (*c).l1_keys.len()) {
+        if ((*c).l1_keys[i] == key) {
+            (*c).l1_vals[i] = val_s.clone();
+            (*c).l1_exp[i] = exp;
+            return;
+        }
+        i = i + 1;
+    }
+    if ((*c).l1_keys.len() >= (*c).cap) {
+        var ev_k = (*c).l1_keys[0];
+        var ev_v = (*c).l1_vals[0];
+        var l2_found: Write<Bool> = false;
+        var lj: Write<Int64> = 0;
+        while (lj < (*c).l2_keys.len()) {
+            if ((*c).l2_keys[lj] == ev_k) {
+                (*c).l2_vals[lj] = ev_v.clone();
+                l2_found = true;
+                break;
+            }
+            lj = lj + 1;
+        }
+        if (!l2_found) {
+            (*c).l2_keys.push(ev_k);
+            (*c).l2_vals.push(ev_v);
+        }
+        var nk: Write<Vec<String>> = vec![];        var nv: Write<Vec<String>> = vec![];        var ne: Write<Vec<Int64>> = vec![];        var j: Write<Int64> = 1;
+        while (j < (*c).l1_keys.len()) {
+            nk.push((*c).l1_keys[j]);
+            nv.push((*c).l1_vals[j]);
+            ne.push((*c).l1_exp[j]);
+            j = j + 1;
+        }
+        (*c).l1_keys = nk;
+        (*c).l1_vals = nv;
+        (*c).l1_exp = ne;
+    }
+    (*c).l1_keys.push(key);
+    (*c).l1_vals.push(val_s);
+    (*c).l1_exp.push(exp);
+}
+
+pub fun mlc_get(c: &mut MlCache, key: String): Option<String> {
+    var now = monotonic_ns();
+    var i: Write<Int64> = 0;
+    while (i < (*c).l1_keys.len()) {
+        if ((*c).l1_keys[i] == key) {
+            if (now <= (*c).l1_exp[i]) {
+                return Some((*c).l1_vals[i]);
+            }
+            l1_remove_at(c, i);
+            break;
+        }
+        i = i + 1;
+    }
+    var j: Write<Int64> = 0;
+    while (j < (*c).l2_keys.len()) {
+        if ((*c).l2_keys[j] == key) {
+            var v = (*c).l2_vals[j];
+            var ttl = (*c).default_ttl_ms;
+            mlc_set(c, key, v.clone(), ttl);
+            return Some(v);
+        }
+        j = j + 1;
+    }
+    return None;
+}

@@ -1,0 +1,89 @@
+module set;
+
+// Penlight-inspired string Set backed by Vec<String>.
+
+pub struct SetStr {
+    items: Vec<String>,
+}
+
+pub fun set_new(): SetStr {
+    SetStr { items: vec![] }
+}
+
+pub fun set_has(s: &SetStr, item: String): Bool {
+    var i: Write<Int64> = 0;
+    while (i < s.items.len()) {
+        if (s.items[i] == item) {
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+pub fun set_add(s_in: SetStr, item: String): SetStr {
+    var s = s_in;
+    if (!set_has(&s, item.clone())) {
+        s.items.push(item);
+    }
+    return s;
+}
+
+pub fun set_remove(s_in: SetStr, item: String): SetStr {
+    var out: Write<SetStr> = set_new();
+    var i: Write<Int64> = 0;
+    while (i < s_in.items.len()) {
+        if (s_in.items[i] != item) {
+            out.items.push(s_in.items[i]);
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun set_len(s: &SetStr): Int64 {
+    s.items.len()
+}
+
+pub fun set_items(s: &SetStr): Vec<String> {
+    s.items.clone()
+}
+
+pub fun set_union(a: &SetStr, b: &SetStr): SetStr {
+    var out: Write<SetStr> = set_new();
+    var i: Write<Int64> = 0;
+    while (i < a.items.len()) {
+        out = set_add(out, a.items[i]);
+        i = i + 1;
+    }
+    var j: Write<Int64> = 0;
+    while (j < b.items.len()) {
+        out = set_add(out, b.items[j]);
+        j = j + 1;
+    }
+    return out;
+}
+
+pub fun set_intersect(a: &SetStr, b: &SetStr): SetStr {
+    var out: Write<SetStr> = set_new();
+    var i: Write<Int64> = 0;
+    while (i < a.items.len()) {
+        if (set_has(b, a.items[i])) {
+            out = set_add(out, a.items[i]);
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun set_diff(a: &SetStr, b: &SetStr): SetStr {
+    var out: Write<SetStr> = set_new();
+    var i: Write<Int64> = 0;
+    while (i < a.items.len()) {
+        if (!set_has(b, a.items[i])) {
+            out = set_add(out, a.items[i]);
+        }
+        i = i + 1;
+    }
+    return out;
+}

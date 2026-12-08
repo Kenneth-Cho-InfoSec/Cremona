@@ -3,7 +3,7 @@ import std::re::re_extract;
 
 fun show(pat: String, s: String) {
     println(re_detect(pat.clone(), s.clone()));
-    val e = match (re_extract(pat, s)) {
+    var e = match (re_extract(pat, s)) {
         Some(v) -> v,
         None -> "<none>",
     };

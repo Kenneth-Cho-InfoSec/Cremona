@@ -1,7 +1,7 @@
 fun go(): Int32 {
-val a = 1i64
-val b = 5i32
-val c = 2.5f64
+var a = 1i64
+var b = 5i32
+var c = 2.5f64
 println(a)
 println(b)
 println(c)

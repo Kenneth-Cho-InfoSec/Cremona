@@ -1,0 +1,6 @@
+import md5::md5;
+
+if (md5("") != "d41d8cd98f00b204e9800998ecf8427e") { return 1; }
+if (md5("abc") != "900150983cd24fb0d6963f7d28e17f72") { return 1; }
+println("md5 ok: " + md5("abc"));
+return 0;

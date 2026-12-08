@@ -1,6 +1,6 @@
 fun main() {
-    val n = 1
-    val s = match (n) {
+    var n = 1
+    var s = match (n) {
         0 -> "zero",
     }
     println(s)

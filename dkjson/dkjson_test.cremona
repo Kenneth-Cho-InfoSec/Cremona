@@ -1,0 +1,62 @@
+import dkjson::JsonDoc;
+import dkjson::decode;
+import dkjson::encode;
+import dkjson::root_idx;
+import dkjson::obj_get;
+import dkjson::arr_get;
+import dkjson::as_str;
+import dkjson::as_f64;
+import dkjson::as_bool;
+import dkjson::is_null;
+import dkjson::doc_new;
+import dkjson::doc_add_str;
+import dkjson::doc_add_f64;
+import dkjson::doc_add_obj;
+import dkjson::doc_set_root;
+
+var sample: Write<String> = "{\"name\":\"cremona\",\"ok\":true,\"nums\":[1,2.5,-3],\"extra\":null}";
+let Ok(doc) = decode(sample) else {
+    println("decode failed");
+    return 1;
+};
+
+var r = root_idx(&doc);
+var name = match (obj_get(&doc, r, "name")) {
+    Some(i) -> match (as_str(&doc, i)) { Some(s) -> s, None -> "", },
+    None -> "",
+};
+var ok_v = match (obj_get(&doc, r, "ok")) {
+    Some(i) -> match (as_bool(&doc, i)) { Some(b) -> b, None -> false, },
+    None -> false,
+};
+var n1 = match (obj_get(&doc, r, "nums")) {
+    Some(arr) -> match (arr_get(&doc, arr, 1)) {
+        Some(el) -> match (as_f64(&doc, el)) { Some(v) -> v, None -> 0.0, },
+        None -> 0.0,
+    },
+    None -> 0.0,
+};
+var null_ok = match (obj_get(&doc, r, "extra")) {
+    Some(i) -> is_null(&doc, i),
+    None -> false,
+};
+
+println(name);
+println(ok_v);
+println(n1);
+println(null_ok);
+println(encode(&doc, false));
+
+var bdoc: Write<JsonDoc> = doc_new();
+var s_i = doc_add_str(&mut bdoc, "hello");
+var n_i = doc_add_f64(&mut bdoc, 99.0);
+var r_i = doc_add_obj(&mut bdoc, vec!["msg", "num"], vec![s_i, n_i]);
+doc_set_root(&mut bdoc, r_i);
+var built = encode(&bdoc, false);
+println(built);
+if (built != "{\"msg\":\"hello\",\"num\":99}") { return 1; }
+
+if (name != "cremona" || !ok_v || n1 != 2.5 || !null_ok) {
+    return 1;
+}
+return 0;

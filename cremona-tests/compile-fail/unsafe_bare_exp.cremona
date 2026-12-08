@@ -1,6 +1,6 @@
 mode exp;
 
 fun main() {
-    val x = unsafe { 1 };
+    var x = unsafe { 1 };
     println(x);
 }

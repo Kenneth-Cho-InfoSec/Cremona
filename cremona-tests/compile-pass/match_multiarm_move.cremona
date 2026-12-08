@@ -10,7 +10,7 @@ fun f(a: Vec<Int64>, tag: Int32): Vec<Int64> {
 }
 
 fun main() {
-    var v: Vec<Int64> = vec![1 as Int64]
+    var v: Write<Vec<Int64>> = vec![1 as Int64]
     v = f(v, 1)
     println(v.len())
 }

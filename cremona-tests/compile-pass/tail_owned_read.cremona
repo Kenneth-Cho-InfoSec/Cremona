@@ -1,5 +1,5 @@
 fun mean(v: Vec<Float64>): Float64 {
-    var total = 0.0
+    var total: Write<Float64> = 0.0
     for (x in v) {
         total += x
     }
@@ -11,7 +11,7 @@ fun plen(v: &Vec<Float64>): Int64 {
 }
 
 fun main() {
-    val speed = vec![4.0, 7.0, 8.0]
+    var speed = vec![4.0, 7.0, 8.0]
     // Tail-position read of an owned parameter (use-after-free before fix).
     println(mean(speed.clone()))
     // Method call through a borrow (lender's buffer was freed before fix).

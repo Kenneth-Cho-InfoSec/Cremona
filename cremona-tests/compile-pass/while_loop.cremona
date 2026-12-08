@@ -1,6 +1,6 @@
 fun main() {
-    var i = 0
-    var total = 0
+    var i: Write<Int32> = 0
+    var total: Write<Int32> = 0
     while (i < 5) {
         total += i
         i += 1

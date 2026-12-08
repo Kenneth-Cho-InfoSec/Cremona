@@ -1,8 +1,8 @@
 // Phase 7 safe SIMD `load`/`store`: bounds-checked copies between a SIMD value
 // and `Vec<Float64>`/`Vec<Int32>`. No intrinsics, no `unsafe`.
 fun main() {
-    var v: Vec<Float64> = vec![1.0, 2.0, 3.0, 4.0, 5.0];
-    val s = F64x4::splat(1.0);
+    var v: Write<Vec<Float64>> = vec![1.0, 2.0, 3.0, 4.0, 5.0];
+    var s = F64x4::splat(1.0);
     match (s.load(&v, 1)) {
         Some(x) -> println(x.sum()),
         None -> println(0.0),
@@ -14,8 +14,8 @@ fun main() {
     println(s.store(&mut v, 1));
     println(v[1]);
 
-    var w: Vec<Int32> = vec![1, 2, 3, 4, 5, 6, 7, 8];
-    val z = I32x8::splat(0);
+    var w: Write<Vec<Int32>> = vec![1, 2, 3, 4, 5, 6, 7, 8];
+    var z = I32x8::splat(0);
     match (z.load(&w, 0)) {
         Some(x) -> println(x.sum()),
         None -> println(0),

@@ -6,7 +6,7 @@ fun half(n: Int32): Result<Int32, String> {
 }
 
 fun main(): Result<Int32, String> {
-    val h = half(0)?;
+    var h = half(0)?;
     println(h)
     return Ok(0);
 }

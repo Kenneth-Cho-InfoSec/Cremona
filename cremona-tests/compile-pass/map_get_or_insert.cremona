@@ -1,12 +1,12 @@
 fun main() {
     // counts words via Map<String,Int64>
-    var m: Map<String, Int64> = Map<String,Int64>::new();
-    val words: Vec<String> = vec!["a", "b", "a", "c", "b", "a"];
-    var i: Int64 = 0;
+    var m: Write<Map<String, Int64>> = Map<String,Int64>::new();
+    var words: Vec<String> = vec!["a", "b", "a", "c", "b", "a"];
+    var i: Write<Int64> = 0;
     while (i < words.len()) {
-        val w = words[i];
-        val n = m.get_or_insert(w, 0);
-        val _u = m.insert(words[i], n + 1);
+        var w = words[i];
+        var n = m.get_or_insert(w, 0);
+        var _u = m.insert(words[i], n + 1);
         i = i + 1;
     }
     match (m.get("a")) { Some(v) -> println(v), None -> println(-1), }

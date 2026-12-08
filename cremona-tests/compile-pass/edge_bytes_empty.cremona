@@ -1,5 +1,5 @@
 fun main() {
-    val b = Bytes::from_string("");
+    var b = Bytes::from_string("");
     println(b.len());
     match (b.u8(0)) { Some(_) -> println(1), None -> println(0), }
     match (b.to_string()) { Ok(s) -> println(s.len()), Err(_) -> println(-1), }

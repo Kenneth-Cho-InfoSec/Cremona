@@ -1,5 +1,5 @@
 fun main() {
-    var a = Array<Int64, 8>::zeros(vec![1, 1, 1, 1, 1, 1, 1, 1])
+    var a: Write<Array<Int64, 8>> = Array<Int64, 8>::zeros(vec![1, 1, 1, 1, 1, 1, 1, 1])
     println(a.rank())
     println(a.len())
     println(a[0, 0, 0, 0, 0, 0, 0, 0])

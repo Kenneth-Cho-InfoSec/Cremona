@@ -21,7 +21,7 @@ fun main() {
     println(binom_pmf(9 as Int64, 10 as Int64, 1.0));
     println(poisson_pmf(0 as Int64, 0.0));
     // Seeded batches are deterministic (fork semantics: same seed, same batch).
-    val r = rng_seeded(7);
+    var r = rng_seeded(7);
     println(normal_sample(r, 0.0, 1.0, 4 as Int64));
     println(binom_sample(r, 10 as Int64, 0.5, 3 as Int64));
     println(poisson_sample(r, 2.0, 3 as Int64));

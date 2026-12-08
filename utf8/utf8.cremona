@@ -1,0 +1,23 @@
+module utf8;
+
+// starwing/luautf8-inspired UTF-8 helpers over Cremona's String::char_* API.
+
+pub fun utf8_len(s: String): Int64 {
+    return s.char_len();
+}
+
+pub fun utf8_sub(s: String, start: Int64, end_excl: Int64): String {
+    return s.char_slice(start, end_excl);
+}
+
+pub fun utf8_codepoints(s: String): Vec<Int64> {
+    return s.chars();
+}
+
+pub fun utf8_codepoint(s: String, idx: Int64): Option<Int64> {
+    var cps = s.chars();
+    if (idx < 0 || idx >= cps.len()) {
+        return None;
+    }
+    return Some(cps[idx]);
+}

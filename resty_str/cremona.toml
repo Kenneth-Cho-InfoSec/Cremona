@@ -1,0 +1,6 @@
+[package]
+name = "resty_str"
+version = "0.1.0"
+
+[dependencies]
+basexx = { path = "../basexx", version = "0.1.0" }

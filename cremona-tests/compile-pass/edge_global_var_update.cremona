@@ -1,2 +1,2 @@
-global var G: Int64 = 1;
+global var G: Write<Int64> = 1;
 fun main() { G = G + 1; println(G); }

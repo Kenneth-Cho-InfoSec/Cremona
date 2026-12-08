@@ -8,13 +8,13 @@ fun greet(u: User) {
 }
 
 fun main() {
-    val u = User { name: "ada", age: 36 }
+    var u = User { name: "ada", age: 36 }
     greet(u)
-    var v = User { name: "bob", age: 40 }
+    var v: Write<User> = User { name: "bob", age: 40 }
     println(v.age)
     v = User { name: "cy", age: 1 }
     println(v.name)
-    val w = User { name: "dee", age: 2 }
-    val n = w.name
+    var w = User { name: "dee", age: 2 }
+    var n = w.name
     println(n)
 }

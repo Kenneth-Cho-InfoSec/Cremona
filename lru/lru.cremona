@@ -1,0 +1,72 @@
+module lru;
+
+// openresty/lua-resty-lrucache-inspired bounded LRU cache.
+
+pub struct LruCache {
+    cap: Int64,
+    keys: Vec<String>,
+    vals: Vec<String>,
+    hits: Int64,
+    misses: Int64,
+}
+
+pub fun lru_new(cap: Int64): LruCache {
+    LruCache { cap: if (cap > 0) { cap } else { 1 }, keys: vec![], vals: vec![], hits: 0, misses: 0 }
+}
+
+fun remove_at(c: &mut LruCache, idx: Int64) {
+    var nk: Write<Vec<String>> = vec![];    var nv: Write<Vec<String>> = vec![];    var i: Write<Int64> = 0;
+    while (i < (*c).keys.len()) {
+        if (i != idx) {
+            nk.push((*c).keys[i]);
+            nv.push((*c).vals[i]);
+        }
+        i = i + 1;
+    }
+    (*c).keys = nk;
+    (*c).vals = nv;
+}
+
+pub fun lru_set(c: &mut LruCache, key: String, val_s: String) {
+    var i: Write<Int64> = 0;
+    while (i < (*c).keys.len()) {
+        if ((*c).keys[i] == key) {
+            remove_at(c, i);
+            break;
+        }
+        i = i + 1;
+    }
+    if ((*c).keys.len() >= (*c).cap) {
+        remove_at(c, 0);
+    }
+    (*c).keys.push(key);
+    (*c).vals.push(val_s);
+}
+
+pub fun lru_get(c: &mut LruCache, key: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < (*c).keys.len()) {
+        if ((*c).keys[i] == key) {
+            var v = (*c).vals[i];
+            remove_at(c, i);
+            (*c).keys.push(key);
+            (*c).vals.push(v.clone());
+            (*c).hits = (*c).hits + 1;
+            return Some(v);
+        }
+        i = i + 1;
+    }
+    (*c).misses = (*c).misses + 1;
+    return None;
+}
+
+pub fun lru_delete(c: &mut LruCache, key: String) {
+    var i: Write<Int64> = 0;
+    while (i < (*c).keys.len()) {
+        if ((*c).keys[i] == key) {
+            remove_at(c, i);
+            return;
+        }
+        i = i + 1;
+    }
+}

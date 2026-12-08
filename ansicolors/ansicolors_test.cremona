@@ -1,0 +1,6 @@
+import ansicolors::green;
+import ansicolors::red;
+import ansicolors::bold;
+
+println(bold(green("PASS")) + " / " + red("FAIL"));
+return 0;

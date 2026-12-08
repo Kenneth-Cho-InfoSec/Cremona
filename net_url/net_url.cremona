@@ -1,0 +1,261 @@
+module net_url;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// net-url-inspired RFC 3986 URI parser, percent-encoder/decoder & relative resolver.
+
+pub struct Uri {
+    scheme: String,
+    host: String,
+    port: Int64,
+    path: String,
+    query: String,
+    fragment: String,
+}
+
+fun is_unreserved(b: Int64): Bool {
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) ||
+    b == 45 || b == 46 || b == 95 || b == 126
+}
+
+fun hex_digit(n: Int64): String {
+    var h: Write<String> = "0123456789ABCDEF";
+    match (bytes_slice(&h, n, n + 1)) { Some(v) -> v, None -> "0", }
+}
+
+fun hex_val(b: Int64): Int64 {
+    if (b >= 48 && b <= 57) { return b - 48; }
+    if (b >= 97 && b <= 102) { return b - 87; }
+    if (b >= 65 && b <= 70) { return b - 55; }
+    return -1;
+}
+
+fun byte_str(v: Int64): String {
+    var b = Bytes::from_string(" ");
+    var _w = b.write_u8(v, 0);
+    match (b.to_string()) { Ok(s) -> s, Err(_) -> "", }
+}
+
+pub fun percent_encode(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0 as Int64, };        if (is_unreserved(b)) {
+            out = out + byte_str(b);
+        } else {
+            out = out + "%" + hex_digit(rshift(b, 4)) + hex_digit(band(b, 15));
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun percent_decode(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0 as Int64, };        if (b == 37 && i + 2 < n) {
+            var h1 = hex_val(match (bytes_u8(&s, i + 1)) { Some(v) -> v, None -> -1 as Int64, });
+            var h2 = hex_val(match (bytes_u8(&s, i + 2)) { Some(v) -> v, None -> -1 as Int64, });
+            if (h1 >= 0 && h2 >= 0) {
+                out = out + byte_str(bor(lshift(h1, 4), h2));
+                i = i + 3;
+            } else {
+                out = out + "%";
+                i = i + 1;
+            }
+        } else {
+            if (b == 43) { out = out + " "; } else { out = out + byte_str(b); }
+            i = i + 1;
+        }
+    }
+    return out;
+}
+
+fun find_sub(s: &String, pat: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var pn: Write<Int64> = bytes_len(&pat);    var i: Write<Int64> = start;
+    while (i + pn <= n) {
+        var sl = match (bytes_slice(s, i, i + pn)) { Some(v) -> v, None -> "", };
+        if (sl == pat) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun parse_uri(raw: String): Result<Uri, String> {
+    var work: Write<String> = raw;
+    var hash = find_sub(&work, "#", 0);
+    var frag = if (hash >= 0) {
+        var f = match (bytes_slice(&work, hash + 1, bytes_len(&work))) { Some(v) -> v, None -> "", };
+        work = match (bytes_slice(&work, 0, hash)) { Some(v) -> v, None -> "", };
+        f
+    } else { "" };
+
+    var qm = find_sub(&work, "?", 0);
+    var query = if (qm >= 0) {
+        var q = match (bytes_slice(&work, qm + 1, bytes_len(&work))) { Some(v) -> v, None -> "", };
+        work = match (bytes_slice(&work, 0, qm)) { Some(v) -> v, None -> "", };
+        q
+    } else { "" };
+
+    var sep = find_sub(&work, "://", 0);
+    if (sep <= 0) { return Err("missing scheme"); }
+    var scheme = match (bytes_slice(&work, 0, sep)) { Some(v) -> v, None -> "", };
+    var rest_start = sep + 3;
+    var slash = find_sub(&work, "/", rest_start);
+    var auth_end = if (slash >= 0) { slash } else { bytes_len(&work) };
+    var auth = match (bytes_slice(&work, rest_start, auth_end)) { Some(v) -> v, None -> "", };
+    var path = if (slash >= 0) {
+        match (bytes_slice(&work, slash, bytes_len(&work))) { Some(v) -> v, None -> "/", }
+    } else { "/" };
+
+    var col = find_sub(&auth, ":", 0);
+    var def_port: Write<Int64> = if (scheme == "https") { 443 } else { 80 };    var host: Write<String> = auth.clone();
+    var port: Write<Int64> = def_port;
+    if (col >= 0) {
+        host = match (bytes_slice(&auth, 0, col)) { Some(v) -> v, None -> "", };
+        var ps = match (bytes_slice(&auth, col + 1, bytes_len(&auth))) { Some(v) -> v, None -> "", };
+        let Some(pv) = ps.parse_int() else { return Err("bad port: " + ps); };
+        port = pv;
+    }
+    return Ok(Uri { scheme: scheme, host: host, port: port, path: path, query: query, fragment: frag });
+}
+
+pub fun build_uri(u: &Uri): String {
+    var out: Write<String> = u.scheme.clone() + "://" + u.host.clone();
+    var is_def = (u.scheme == "http" && u.port == 80) || (u.scheme == "https" && u.port == 443);
+    if (!is_def) { out = out + ":" + to_string(u.port); }
+    out = out + u.path.clone();
+    if (u.query != "") { out = out + "?" + u.query.clone(); }
+    if (u.fragment != "") { out = out + "#" + u.fragment.clone(); }
+    return out;
+}
+
+pub struct QueryParams {
+    keys: Vec<String>,
+    vals: Vec<String>,
+}
+
+pub fun parse_query(q: String): QueryParams {
+    var keys: Write<Vec<String>> = vec![];    var vals: Write<Vec<String>> = vec![];    var n: Int64 = bytes_len(&q);
+    var pos: Write<Int64> = 0;
+    while (pos < n) {
+        var amp = find_sub(&q, "&", pos);
+        var end_p = if (amp >= 0) { amp } else { n };
+        var pair = match (bytes_slice(&q, pos, end_p)) { Some(v) -> v, None -> "", };
+        var eq = find_sub(&pair, "=", 0);
+        if (eq > 0) {
+            var rk = match (bytes_slice(&pair, 0, eq)) { Some(v) -> v, None -> "", };
+            var rv = match (bytes_slice(&pair, eq + 1, bytes_len(&pair))) { Some(v) -> v, None -> "", };
+            keys.push(percent_decode(rk));
+            vals.push(percent_decode(rv));
+        }
+        pos = end_p + 1;
+    }
+    return QueryParams { keys: keys, vals: vals };
+}
+
+pub fun query_get(qp: &QueryParams, key: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < qp.keys.len()) {
+        if (qp.keys[i] == key) { return Some(qp.vals[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+fun normalize_path(path: String): String {
+    var segs: Write<Vec<String>> = vec![];    var n: Int64 = bytes_len(&path);
+    var i: Write<Int64> = 0;
+    var start: Write<Int64> = 0;    while (i <= n) {
+        var is_sep = if (i == n) { true } else {
+            match (bytes_slice(&path, i, i + 1)) { Some(v) -> v == "/", None -> false, }
+        };
+        if (is_sep) {
+            var seg = match (bytes_slice(&path, start, i)) { Some(v) -> v, None -> "", };
+            if (seg == "..") {
+                if (segs.len() > 0) { var _p = segs.pop(); }
+            } else {
+                if (seg != "" && seg != ".") {
+                    segs.push(seg);
+                }
+            }
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    if (segs.len() == 0) { return "/"; }
+    var out: Write<String> = "";
+    var j: Write<Int64> = 0;
+    while (j < segs.len()) {
+        out = out + "/" + segs[j];
+        j = j + 1;
+    }
+    return out;
+}
+
+pub fun resolve_uri(base: &Uri, rel: String): Result<Uri, String> {
+    if (find_sub(&rel, "://", 0) > 0) {
+        return parse_uri(rel);
+    }
+    if (match (bytes_slice(&rel, 0, 2)) { Some(v) -> v == "//", None -> false, }) {
+        var rest = match (bytes_slice(&rel, 2, bytes_len(&rel))) { Some(v) -> v, None -> "", };
+        return parse_uri(base.scheme.clone() + "://" + rest);
+    }
+    var work: Write<String> = rel;
+    var hash = find_sub(&work, "#", 0);
+    var frag = if (hash >= 0) {
+        var f = match (bytes_slice(&work, hash + 1, bytes_len(&work))) { Some(v) -> v, None -> "", };
+        work = match (bytes_slice(&work, 0, hash)) { Some(v) -> v, None -> "", };
+        f
+    } else { "" };
+
+    var qm = find_sub(&work, "?", 0);
+    var has_q = qm >= 0;
+    var query = if (has_q) {
+        var q = match (bytes_slice(&work, qm + 1, bytes_len(&work))) { Some(v) -> v, None -> "", };
+        work = match (bytes_slice(&work, 0, qm)) { Some(v) -> v, None -> "", };
+        q
+    } else { "" };
+
+    if (work == "") {
+        var final_q = if (has_q) { query } else { base.query.clone() };
+        return Ok(Uri {
+            scheme: base.scheme.clone(),
+            host: base.host.clone(),
+            port: base.port,
+            path: base.path.clone(),
+            query: final_q,
+            fragment: frag,
+        });
+    }
+
+    var raw_path = if (match (bytes_slice(&work, 0, 1)) { Some(v) -> v == "/", None -> false, }) {
+        work
+    } else {
+        var bn = bytes_len(&base.path);
+        var last_sl: Write<Int64> = -1;
+        var k: Write<Int64> = 0;        while (k < bn) {
+            if (match (bytes_slice(&base.path, k, k + 1)) { Some(v) -> v == "/", None -> false, }) { last_sl = k; }
+            k = k + 1;
+        }
+        var dir = if (last_sl >= 0) {
+            match (bytes_slice(&base.path, 0, last_sl + 1)) { Some(v) -> v, None -> "/", }
+        } else { "/" };
+        dir + work
+    };
+    return Ok(Uri {
+        scheme: base.scheme.clone(),
+        host: base.host.clone(),
+        port: base.port,
+        path: normalize_path(raw_path),
+        query: query,
+        fragment: frag,
+    });
+}

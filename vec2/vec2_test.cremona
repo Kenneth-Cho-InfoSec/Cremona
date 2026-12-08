@@ -1,0 +1,14 @@
+import vec2::v2;
+import vec2::v2_add;
+import vec2::v2_dot;
+import vec2::v2_len;
+import vec2::v2_norm;
+
+var a = v2(3.0, 4.0);
+if (v2_len(a) != 5.0) { return 1; }
+var n = v2_norm(a);
+if (v2_len(n) < 0.999 || v2_len(n) > 1.001) { return 1; }
+var s = v2_add(v2(1.0, 2.0), v2(3.0, 4.0));
+if (v2_dot(s, v2(1.0, 0.0)) != 4.0) { return 1; }
+println("vec2 ok");
+return 0;

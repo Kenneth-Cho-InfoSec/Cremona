@@ -1,4 +1,4 @@
-val ok = true
+var ok = true
 println(21) if ok
 println(22) unless ok
 println(23)

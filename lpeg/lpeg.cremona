@@ -1,0 +1,176 @@
+module lpeg;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+
+// roberto-ieru/LPeg-inspired Parsing Expression Grammar (PEG) engine.
+// Patterns are compiled into a flat PegGrammar table of opcodes:
+// 0=Lit(lit_str), 1=Range(lo, hi), 2=Any, 3=Seq(a, b), 4=Alt(a, b), 5=Star(a), 6=Plus(a), 7=Opt(a), 8=Throw(label)
+
+pub struct PegResult {
+    end_pos: Int64,
+    error_label: String,
+}
+
+pub struct PegGrammar {
+    kinds: Vec<Int64>,
+    a: Vec<Int64>,
+    b: Vec<Int64>,
+    lits: Vec<String>,
+}
+
+pub fun peg_new(): PegGrammar {
+    PegGrammar { kinds: vec![], a: vec![], b: vec![], lits: vec![] }
+}
+
+pub fun p_lit(g: &mut PegGrammar, s: String): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    var li: Write<Int64> = (*g).lits.len();    (*g).lits.push(s);
+    (*g).kinds.push(0);
+    (*g).a.push(li);
+    (*g).b.push(0);
+    return id;
+}
+
+pub fun p_range(g: &mut PegGrammar, lo: Int64, hi: Int64): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    (*g).kinds.push(1);
+    (*g).a.push(lo);
+    (*g).b.push(hi);
+    return id;
+}
+
+pub fun p_any(g: &mut PegGrammar): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    (*g).kinds.push(2);
+    (*g).a.push(0);
+    (*g).b.push(0);
+    return id;
+}
+
+pub fun p_seq(g: &mut PegGrammar, p1: Int64, p2: Int64): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    (*g).kinds.push(3);
+    (*g).a.push(p1);
+    (*g).b.push(p2);
+    return id;
+}
+
+pub fun p_alt(g: &mut PegGrammar, p1: Int64, p2: Int64): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    (*g).kinds.push(4);
+    (*g).a.push(p1);
+    (*g).b.push(p2);
+    return id;
+}
+
+pub fun p_star(g: &mut PegGrammar, p: Int64): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    (*g).kinds.push(5);
+    (*g).a.push(p);
+    (*g).b.push(0);
+    return id;
+}
+
+pub fun p_plus(g: &mut PegGrammar, p: Int64): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    (*g).kinds.push(6);
+    (*g).a.push(p);
+    (*g).b.push(0);
+    return id;
+}
+
+pub fun p_opt(g: &mut PegGrammar, p: Int64): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    (*g).kinds.push(7);
+    (*g).a.push(p);
+    (*g).b.push(0);
+    return id;
+}
+
+pub fun p_throw(g: &mut PegGrammar, label: String): Int64 {
+    var id: Write<Int64> = (*g).kinds.len();    var li: Write<Int64> = (*g).lits.len();    (*g).lits.push(label);
+    (*g).kinds.push(8);
+    (*g).a.push(li);
+    (*g).b.push(0);
+    return id;
+}
+
+fun match_at_res(g: &PegGrammar, pat: Int64, src: &String, pos: Int64, slen: Int64): PegResult {
+    var k = g.kinds[pat];
+    var pa = g.a[pat];
+    var pb = g.b[pat];
+    if (k == 0) {
+        var lit = g.lits[pa];
+        var ln: Write<Int64> = bytes_len(&lit);        if (pos + ln > slen) { return PegResult { end_pos: -1, error_label: "" }; }
+        var sl = match (bytes_slice(src, pos, pos + ln)) { Some(v) -> v, None -> "", };
+        if (sl == lit) { return PegResult { end_pos: pos + ln, error_label: "" }; }
+        return PegResult { end_pos: -1, error_label: "" };
+    }
+    if (k == 1) {
+        if (pos >= slen) { return PegResult { end_pos: -1, error_label: "" }; }
+        var ch: Write<Int64> = match (bytes_u8(src, pos)) { Some(v) -> v, None -> -1 as Int64, };        if (ch >= pa && ch <= pb) { return PegResult { end_pos: pos + 1, error_label: "" }; }
+        return PegResult { end_pos: -1, error_label: "" };
+    }
+    if (k == 2) {
+        if (pos >= slen) { return PegResult { end_pos: -1, error_label: "" }; }
+        return PegResult { end_pos: pos + 1, error_label: "" };
+    }
+    if (k == 3) {
+        var r1 = match_at_res(g, pa, src, pos, slen);
+        if (r1.end_pos < 0) { return r1; }
+        return match_at_res(g, pb, src, r1.end_pos, slen);
+    }
+    if (k == 4) {
+        var r1 = match_at_res(g, pa, src, pos, slen);
+        if (r1.end_pos >= 0 || r1.end_pos == -2) { return r1; }
+        return match_at_res(g, pb, src, pos, slen);
+    }
+    if (k == 5) {
+        var cur: Write<Int64> = pos;
+        loop {
+            var nxt = match_at_res(g, pa, src, cur, slen);
+            if (nxt.end_pos == -2) { return nxt; }
+            if (nxt.end_pos <= cur) { break; }
+            cur = nxt.end_pos;
+        }
+        return PegResult { end_pos: cur, error_label: "" };
+    }
+    if (k == 6) {
+        var first = match_at_res(g, pa, src, pos, slen);
+        if (first.end_pos < 0) { return first; }
+        var cur: Write<Int64> = first.end_pos;
+        loop {
+            var nxt = match_at_res(g, pa, src, cur, slen);
+            if (nxt.end_pos == -2) { return nxt; }
+            if (nxt.end_pos <= cur) { break; }
+            cur = nxt.end_pos;
+        }
+        return PegResult { end_pos: cur, error_label: "" };
+    }
+    if (k == 7) {
+        var r1 = match_at_res(g, pa, src, pos, slen);
+        if (r1.end_pos == -2 || r1.end_pos >= 0) { return r1; }
+        return PegResult { end_pos: pos, error_label: "" };
+    }
+    if (k == 8) {
+        return PegResult { end_pos: -2, error_label: g.lits[pa] };
+    }
+    return PegResult { end_pos: -1, error_label: "" };
+}
+
+pub fun p_match(g: &PegGrammar, pat: Int64, text: String): Int64 {
+    var res = match_at_res(g, pat, &text, 0, bytes_len(&text));
+    if (res.end_pos < 0) { return -1; }
+    return res.end_pos;
+}
+
+pub fun p_match_label(g: &PegGrammar, pat: Int64, text: String): PegResult {
+    var res = match_at_res(g, pat, &text, 0, bytes_len(&text));
+    if (res.end_pos >= 0) {
+        return res;
+    }
+    if (res.end_pos == -2) {
+        return PegResult { end_pos: -1, error_label: res.error_label };
+    }
+    return PegResult { end_pos: -1, error_label: "match_failed" };
+}
+
+pub fun p_match_trace(g: &PegGrammar, pat: Int64, text: String): PegResult {
+    var res = p_match_label(g, pat, text.clone());
+    println("[lpeg trace] pat=" + to_string(pat) + " len=" + to_string(bytes_len(&text)) + " -> end=" + to_string(res.end_pos));
+    return res;
+}

@@ -1,0 +1,38 @@
+import async_net::PollLoop;
+import std::net::tcp_listen;
+import std::net::tcp_connect;
+import std::net::tcp_accept;
+import std::net::tcp_local_port;
+import std::net::tcp_read;
+import std::net::tcp_write_str;
+import std::net::tcp_close;
+import std::net::listener_close;
+import async_net::poll_new;
+import async_net::poll_add;
+import async_net::poll_wait;
+
+let Ok(srv) = tcp_listen("127.0.0.1", 0) else { return 1; };
+let Ok(port) = tcp_local_port(&srv) else { return 1; };
+let Ok(cli) = tcp_connect("127.0.0.1", port) else { return 1; };
+
+var lp: Write<PollLoop> = poll_new();
+lp = poll_add(lp, srv.fd);
+let Ok(ready1) = poll_wait(&lp, 500) else { return 1; };
+if (ready1.len() != 1 || ready1[0] != srv.fd) { return 1; }
+
+let Ok(srv_conn) = tcp_accept(&srv) else { return 1; };
+let Ok(_w) = tcp_write_str(&srv_conn, "async-ok") else { return 1; };
+
+var lp2: Write<PollLoop> = poll_new();
+lp2 = poll_add(lp2, cli.fd);
+let Ok(ready2) = poll_wait(&lp2, 500) else { return 1; };
+if (ready2.len() != 1 || ready2[0] != cli.fd) { return 1; }
+
+let Ok(msg) = tcp_read(&cli, 64) else { return 1; };
+println("async_net got: " + msg);
+if (msg != "async-ok") { return 1; }
+
+var _c1 = tcp_close(cli);
+var _c2 = tcp_close(srv_conn);
+var _c3 = listener_close(srv);
+return 0;

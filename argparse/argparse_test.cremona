@@ -1,0 +1,42 @@
+import argparse::Parser;
+import argparse::parser_new;
+import argparse::add_flag;
+import argparse::add_option;
+import argparse::add_positional;
+import argparse::format_help;
+import argparse::parse_args;
+import argparse::has_flag;
+import argparse::get_opt;
+import argparse::get_pos;
+import argparse::help_requested;
+
+var p: Write<Parser> = parser_new("mytool", "Process data files");
+p = add_flag(p, "-v", "--verbose", "Enable verbose output");
+p = add_option(p, "-o", "--out", "out.txt", "Output file path");
+p = add_positional(p, "input", true, "Input file path");
+
+var argv: Write<Vec<String>> = vec!["-v", "--out=result.csv", "data.csv"];let Ok(parsed) = parse_args(&p, argv) else {
+    println("parse_args failed");
+    return 1;
+};
+
+var verb = has_flag(&parsed, "--verbose");
+var out_file = match (get_opt(&parsed, "--out")) { Some(v) -> v, None -> "", };
+var inp = match (get_pos(&parsed, 0)) { Some(v) -> v, None -> "", };
+var h = help_requested(&parsed);
+
+println(verb);
+println(out_file);
+println(inp);
+println(h);
+
+if (!verb || out_file != "result.csv" || inp != "data.csv" || h) {
+    return 1;
+}
+
+var bad_argv: Write<Vec<String>> = vec!["--unknown"];var bad = match (parse_args(&p, bad_argv)) { Ok(_) -> false, Err(_) -> true, };
+if (!bad) {
+    return 1;
+}
+println(format_help(&p));
+return 0;

@@ -1,4 +1,4 @@
 fun main() {
-    val a = ArrayD<Float64>::zeros(vec![2, 2])
+    var a = ArrayD<Float64>::zeros(vec![2, 2])
     println(a[0])
 }

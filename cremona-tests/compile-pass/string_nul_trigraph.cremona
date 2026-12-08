@@ -1,5 +1,5 @@
 fun main() {
-    val s = "a\0b";
+    var s = "a\0b";
     println(s.len());
     println(s.byte_at(0));
     println(s.byte_at(1));

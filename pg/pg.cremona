@@ -1,0 +1,181 @@
+module pg;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// leafo/pgmoon-inspired PostgreSQL v3 wire-protocol encoder & decoder.
+
+pub struct PgMsg {
+    tag: Int64,
+    text: String,
+    fields: Vec<String>,
+    int_val: Int64,
+}
+
+fun push_i32_be(out: &mut Vec<Int64>, v: Int64) {
+    (*out).push(band(rshift(v, 24), 255));
+    (*out).push(band(rshift(v, 16), 255));
+    (*out).push(band(rshift(v, 8), 255));
+    (*out).push(band(v, 255));
+}
+
+fun read_i32_be(buf: &Vec<Int64>, pos: Int64): Int64 {
+    bor(
+        bor(lshift((*buf)[pos], 24), lshift((*buf)[pos + 1], 16)),
+        bor(lshift((*buf)[pos + 2], 8), (*buf)[pos + 3])
+    )
+}
+
+fun read_i16_be(buf: &Vec<Int64>, pos: Int64): Int64 {
+    bor(lshift((*buf)[pos], 8), (*buf)[pos + 1])
+}
+
+fun byte_str(v: Int64): String {
+    var ch = Bytes::from_string(" ");
+    var _w = ch.write_u8(v, 0);
+    match (ch.to_string()) { Ok(s) -> s, Err(_) -> "", }
+}
+
+fun read_bytes_str(buf: &Vec<Int64>, start: Int64, len: Int64): String {
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < len) {
+        out = out + byte_str((*buf)[start + i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+fun read_cstr(buf: &Vec<Int64>, pos: Int64, limit: Int64): String {
+    var out: Write<String> = "";
+    var i: Write<Int64> = pos;
+    while (i < limit && (*buf)[i] != 0) {
+        out = out + byte_str((*buf)[i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+fun push_cstr(out: &mut Vec<Int64>, s: String) {
+    var n: Write<Int64> = bytes_len(&s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        (*out).push(match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0 as Int64, });
+        i = i + 1;
+    }
+    (*out).push(0);
+}
+
+pub fun pg_startup_packet(user: String, database: String): Vec<Int64> {
+    var body: Write<Vec<Int64>> = vec![];    push_i32_be(&mut body, 196608);
+    push_cstr(&mut body, "user");
+    push_cstr(&mut body, user);
+    push_cstr(&mut body, "database");
+    push_cstr(&mut body, database);
+    body.push(0);
+
+    var pkt: Write<Vec<Int64>> = vec![];    push_i32_be(&mut pkt, 4 + body.len());
+    var i: Write<Int64> = 0;
+    while (i < body.len()) {
+        pkt.push(body[i]);
+        i = i + 1;
+    }
+    return pkt;
+}
+
+pub fun pg_password_packet(secret: String): Vec<Int64> {
+    var pkt: Write<Vec<Int64>> = vec![112];    var slen: Int64 = bytes_len(&secret);
+    push_i32_be(&mut pkt, 4 + slen + 1);
+    push_cstr(&mut pkt, secret);
+    return pkt;
+}
+
+pub fun pg_query_packet(sql: String): Vec<Int64> {
+    var pkt: Write<Vec<Int64>> = vec![81];    var slen: Int64 = bytes_len(&sql);
+    push_i32_be(&mut pkt, 4 + slen + 1);
+    push_cstr(&mut pkt, sql);
+    return pkt;
+}
+
+pub fun pg_terminate_packet(): Vec<Int64> {
+    var pkt: Write<Vec<Int64>> = vec![88];    push_i32_be(&mut pkt, 4);
+    return pkt;
+}
+
+pub fun pg_parse_messages(buf: &Vec<Int64>): Result<Vec<PgMsg>, String> {
+    var out: Write<Vec<PgMsg>> = vec![];    var pos: Write<Int64> = 0;
+    var n = (*buf).len();
+    while (pos < n) {
+        if (pos + 5 > n) { return Err("truncated pg frame header"); }
+        var tag = (*buf)[pos];
+        var mlen = read_i32_be(buf, pos + 1);
+        var end_p = pos + 1 + mlen;
+        if (mlen < 4 || end_p > n) { return Err("invalid pg frame length"); }
+        var pay = pos + 5;
+
+        if (tag == 82) {
+            var auth_kind = read_i32_be(buf, pay);
+            out.push(PgMsg { tag: tag, text: "auth", fields: vec![], int_val: auth_kind });
+        } else {
+            if (tag == 90) {
+                var st = byte_str((*buf)[pay]);
+                out.push(PgMsg { tag: tag, text: st, fields: vec![], int_val: 0 });
+            } else {
+                if (tag == 67) {
+                    var cmd = read_cstr(buf, pay, end_p);
+                    out.push(PgMsg { tag: tag, text: cmd, fields: vec![], int_val: 0 });
+                } else {
+                    if (tag == 84) {
+                        var ncols = read_i16_be(buf, pay);
+                        var p: Write<Int64> = pay + 2;
+                        var cols: Write<Vec<String>> = vec![];                        var c: Write<Int64> = 0;
+                        while (c < ncols && p < end_p) {
+                            var cname = read_cstr(buf, p, end_p);
+                            cols.push(cname.clone());
+                            p = p + bytes_len(&cname) + 1 + 18;
+                            c = c + 1;
+                        }
+                        out.push(PgMsg { tag: tag, text: "RowDescription", fields: cols, int_val: ncols });
+                    } else {
+                        if (tag == 68) {
+                            var ncols = read_i16_be(buf, pay);
+                            var p: Write<Int64> = pay + 2;
+                            var vals: Write<Vec<String>> = vec![];                            var c: Write<Int64> = 0;
+                            while (c < ncols && p + 4 <= end_p) {
+                                var flen = read_i32_be(buf, p);
+                                p = p + 4;
+                                if (flen < 0 || flen == 4294967295) {
+                                    vals.push("NULL");
+                                } else {
+                                    vals.push(read_bytes_str(buf, p, flen));
+                                    p = p + flen;
+                                }
+                                c = c + 1;
+                            }
+                            out.push(PgMsg { tag: tag, text: "DataRow", fields: vals, int_val: ncols });
+                        } else {
+                            if (tag == 69) {
+                                var p: Write<Int64> = pay;
+                                var emsg: Write<String> = "";
+                                while (p < end_p && (*buf)[p] != 0) {
+                                    var fcode = (*buf)[p];
+                                    var ftxt = read_cstr(buf, p + 1, end_p);
+                                    if (fcode == 77) { emsg = ftxt.clone(); }
+                                    p = p + 1 + bytes_len(&ftxt) + 1;
+                                }
+                                out.push(PgMsg { tag: tag, text: emsg, fields: vec![], int_val: 0 });
+                            } else {
+                                out.push(PgMsg { tag: tag, text: "", fields: vec![], int_val: 0 });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        pos = end_p;
+    }
+    return Ok(out);
+}

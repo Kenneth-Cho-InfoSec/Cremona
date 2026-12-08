@@ -1,7 +1,7 @@
 fun main() {
-    var a: Arena<Int64> = Arena<Int64>::new();
-    val i1 = a.alloc(1);
-    val _i2 = a.alloc(2);
+    var a: Write<Arena<Int64>> = Arena<Int64>::new();
+    var i1 = a.alloc(1);
+    var _i2 = a.alloc(2);
     println(a.len());
     a.clear();
     println(a.len());

@@ -1,0 +1,26 @@
+module chronos;
+
+import std::time::monotonic_ns;
+import std::time::sleep_ms;
+
+// ldrumm/chronos-inspired high-resolution stopwatch over std::time.
+
+pub struct Stopwatch {
+    start_ns: Int64,
+}
+
+pub fun sw_start(): Stopwatch {
+    Stopwatch { start_ns: monotonic_ns() }
+}
+
+pub fun sw_elapsed_ns(sw: &Stopwatch): Int64 {
+    return monotonic_ns() - sw.start_ns;
+}
+
+pub fun sw_elapsed_ms(sw: &Stopwatch): Float64 {
+    return (sw_elapsed_ns(sw) as Float64) / 1000000.0;
+}
+
+pub fun pause_ms(ms: Int64): Int64 {
+    return sleep_ms(ms);
+}

@@ -1,0 +1,119 @@
+module router;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::str::str_starts_with;
+
+// kikito/router.lua-inspired URL path router with :param and *splat captures.
+
+pub struct Route {
+    method: String,
+    pattern: String,
+    handler: String,
+}
+
+pub struct Router {
+    routes: Vec<Route>,
+}
+
+pub struct RouteMatch {
+    handler: String,
+    param_keys: Vec<String>,
+    param_vals: Vec<String>,
+}
+
+pub fun router_new(): Router {
+    Router { routes: vec![] }
+}
+
+pub fun add_route(r_in: Router, method: String, pattern: String, handler: String): Router {
+    var r = r_in;
+    r.routes.push(Route { method: method, pattern: pattern, handler: handler });
+    return r;
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", }
+}
+
+fun split_segs(path: &String): Vec<String> {
+    var n: Write<Int64> = bytes_len(path);    var out: Write<Vec<String>> = vec![];    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= n) {
+        var is_sep = if (i == n) { true } else { char_at(path, i) == "/" };
+        if (is_sep) {
+            if (i > start) {
+                out.push(match (bytes_slice(path, start, i)) { Some(v) -> v, None -> "", });
+            }
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+fun match_one(pat: &String, path: &String): Option<RouteMatch> {
+    var psegs = split_segs(pat);
+    var rsegs = split_segs(path);
+    var pkeys: Write<Vec<String>> = vec![];    var pvals: Write<Vec<String>> = vec![];    var i: Write<Int64> = 0;
+    while (i < psegs.len()) {
+        var ps = psegs[i];
+        if (str_starts_with(ps.clone(), "*")) {
+            var rest_name = match (bytes_slice(&ps, 1, bytes_len(&ps))) { Some(v) -> v, None -> "splat", };
+            var rest_val: Write<String> = "";
+            var j: Write<Int64> = i;
+            while (j < rsegs.len()) {
+                if (j > i) { rest_val = rest_val + "/"; }
+                rest_val = rest_val + rsegs[j];
+                j = j + 1;
+            }
+            pkeys.push(rest_name);
+            pvals.push(rest_val);
+            return Some(RouteMatch { handler: "", param_keys: pkeys, param_vals: pvals });
+        }
+        if (i >= rsegs.len()) { return None; }
+        var rs = rsegs[i];
+        if (str_starts_with(ps.clone(), ":")) {
+            var k = match (bytes_slice(&ps, 1, bytes_len(&ps))) { Some(v) -> v, None -> "", };
+            pkeys.push(k);
+            pvals.push(rs);
+        } else {
+            if (ps != rs) { return None; }
+        }
+        i = i + 1;
+    }
+    if (psegs.len() != rsegs.len()) { return None; }
+    return Some(RouteMatch { handler: "", param_keys: pkeys, param_vals: pvals });
+}
+
+pub fun match_route(r: &Router, method: String, path: String): Option<RouteMatch> {
+    var found: Write<Option<RouteMatch>> = None;    var i: Write<Int64> = 0;
+    while (i < r.routes.len()) {
+        var rt = r.routes[i];
+        if (rt.method == method || rt.method == "ANY") {
+            var pat = rt.pattern.clone();
+            var h = rt.handler.clone();
+            var maybe = match_one(&pat, &path);
+            let Some(m) = maybe else {
+                i = i + 1;
+                continue;
+            };
+            found = Some(RouteMatch {
+                handler: h,
+                param_keys: m.param_keys.clone(),
+                param_vals: m.param_vals,
+            });
+            break;
+        }
+        i = i + 1;
+    }
+    return found;
+}
+
+pub fun param_get(m: &RouteMatch, name: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < m.param_keys.len()) {
+        if (m.param_keys[i] == name) { return Some(m.param_vals[i]); }
+        i = i + 1;
+    }
+    return None;
+}

@@ -70,10 +70,10 @@ pub fun tf_new(names: Vec<String>, cols: Vec<Column>, nrows: Int64): Result<Type
     if (names.len() != cols.len()) {
         return Err("typed frame: names and columns differ");
     }
-    val seen = StringIndex::new();
-    var i = 0 as Int64;
+    var seen = StringIndex::new();
+    var i: Write<Int64> = 0 as Int64;
     while (i < names.len()) {
-        val pos = seen.get_or_insert(names[i].clone());
+        var pos = seen.get_or_insert(names[i].clone());
         if (pos != i) {
             return Err("typed frame: duplicate column name");
         }
@@ -102,7 +102,7 @@ pub fun tf_ncols(f: &TypedFrame): Int64 {
 }
 
 pub fun tf_col_index(f: &TypedFrame, name: String): Option<Int64> {
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < f.names.len()) {
         if (f.names[i] == name) {
             return Some(i);
@@ -113,7 +113,7 @@ pub fun tf_col_index(f: &TypedFrame, name: String): Option<Int64> {
 }
 
 pub fun tf_has_col(f: &TypedFrame, name: String): Bool {
-    val pos = tf_col_index(f, name);
+    var pos = tf_col_index(f, name);
     match (pos) {
         Some(i) -> true,
         None -> false,
@@ -128,7 +128,7 @@ pub fun tf_col_at(f: &TypedFrame, index: Int64): Option<Column> {
 }
 
 pub fun tf_col(f: &TypedFrame, name: String): Option<Column> {
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < f.names.len()) {
         if (f.names[i] == name) {
             return Some(f.cols[i]);
@@ -167,13 +167,13 @@ fun empty_col(): Column {
 }
 
 fun require_col_index(f: &TypedFrame, name: String): Result<Int64, String> {
-    val c = tf_col_index(f, name.clone());
-    val have = match (c) { Some(v) -> true, None -> false, };
+    var c = tf_col_index(f, name.clone());
+    var have = match (c) { Some(v) -> true, None -> false, };
     if (!have) {
         return Err("missing column: " + name);
     }
-    val c2 = tf_col_index(f, name);
-    val at = match (c2) { Some(v) -> v, None -> 0 as Int64, };
+    var c2 = tf_col_index(f, name);
+    var at = match (c2) { Some(v) -> v, None -> 0 as Int64, };
     return Ok(at);
 }
 
@@ -182,30 +182,30 @@ pub fun tf_require_col(f: &TypedFrame, name: String): Result<Column, String> {
 }
 
 fun require_col(f: &TypedFrame, name: String): Result<Column, String> {
-    val c = tf_col(f, name.clone());
-    val have = match (c) { Some(v) -> true, None -> false, };
+    var c = tf_col(f, name.clone());
+    var have = match (c) { Some(v) -> true, None -> false, };
     if (!have) {
         return Err("missing column: " + name);
     }
-    val c2 = tf_col(f, name);
-    val v = match (c2) { Some(v) -> v, None -> empty_col(), };
+    var c2 = tf_col(f, name);
+    var v = match (c2) { Some(v) -> v, None -> empty_col(), };
     return Ok(v);
 }
 
 pub fun tf_kind(f: &TypedFrame, name: String): Option<String> {
-    val c = tf_col(f, name.clone());
-    val have = match (c) { Some(v) -> true, None -> false, };
+    var c = tf_col(f, name.clone());
+    var have = match (c) { Some(v) -> true, None -> false, };
     if (!have) {
         return None;
     }
-    val c2 = tf_col(f, name);
-    val kind = match (c2) { Some(v) -> col_kind(v), None -> "", };
+    var c2 = tf_col(f, name);
+    var kind = match (c2) { Some(v) -> col_kind(v), None -> "", };
     return Some(kind);
 }
 
 pub fun tf_kinds(f: &TypedFrame): Vec<String> {
-    var out: Vec<String> = vec![];
-    var i = 0 as Int64;
+    var out: Write<Vec<String>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < f.cols.len()) {
         out.push(col_kind(f.cols[i]));
         i = i + (1 as Int64);
@@ -254,18 +254,18 @@ fun col_is_factor(c: Column): Bool {
 }
 
 pub fun tf_int_col(f: &TypedFrame, name: String): Option<Vec<Missing<Int64>>> {
-    val probe = tf_col(f, name.clone());
-    val have = match (probe) { Some(v) -> true, None -> false, };
+    var probe = tf_col(f, name.clone());
+    var have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
         return None;
     }
-    val kind = tf_col(f, name.clone());
-    val is_kind = match (kind) { Some(v) -> col_is_int(v), None -> false, };
+    var kind = tf_col(f, name.clone());
+    var is_kind = match (kind) { Some(v) -> col_is_int(v), None -> false, };
     if (!is_kind) {
         return None;
     }
-    val c = tf_col(f, name);
-    val out = match (c) {
+    var c = tf_col(f, name);
+    var out = match (c) {
         Some(Column::Int(v)) -> v,
         _ -> empty_int_values(),
     };
@@ -273,21 +273,21 @@ pub fun tf_int_col(f: &TypedFrame, name: String): Option<Vec<Missing<Int64>>> {
 }
 
 pub fun tf_float_col(f: &TypedFrame, name: String): Option<Vec<Missing<Float64>>> {
-    val probe = tf_col(f, name.clone());
-    val have = match (probe) { Some(v) -> true, None -> false, };
+    var probe = tf_col(f, name.clone());
+    var have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
         return None;
     }
-    val kind = tf_col(f, name.clone());
-    val is_kind = match (kind) { Some(v) -> col_is_float_like(v), None -> false, };
+    var kind = tf_col(f, name.clone());
+    var is_kind = match (kind) { Some(v) -> col_is_float_like(v), None -> false, };
     if (!is_kind) {
         return None;
     }
-    val c = tf_col(f, name);
-    val out = match (c) {
+    var c = tf_col(f, name);
+    var out = match (c) {
         Some(Column::Int(v)) -> {
-            var fv: Vec<Missing<Float64>> = vec![];
-            var i = 0 as Int64;
+            var fv: Write<Vec<Missing<Float64>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> fv.push(Missing::Present(x as Float64)),
@@ -304,18 +304,18 @@ pub fun tf_float_col(f: &TypedFrame, name: String): Option<Vec<Missing<Float64>>
 }
 
 pub fun tf_bool_col(f: &TypedFrame, name: String): Option<Vec<Missing<Bool>>> {
-    val probe = tf_col(f, name.clone());
-    val have = match (probe) { Some(v) -> true, None -> false, };
+    var probe = tf_col(f, name.clone());
+    var have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
         return None;
     }
-    val kind = tf_col(f, name.clone());
-    val is_kind = match (kind) { Some(v) -> col_is_bool(v), None -> false, };
+    var kind = tf_col(f, name.clone());
+    var is_kind = match (kind) { Some(v) -> col_is_bool(v), None -> false, };
     if (!is_kind) {
         return None;
     }
-    val c = tf_col(f, name);
-    val out = match (c) {
+    var c = tf_col(f, name);
+    var out = match (c) {
         Some(Column::Bool(v)) -> v,
         _ -> empty_bool_values(),
     };
@@ -323,18 +323,18 @@ pub fun tf_bool_col(f: &TypedFrame, name: String): Option<Vec<Missing<Bool>>> {
 }
 
 pub fun tf_str_col(f: &TypedFrame, name: String): Option<Vec<Missing<String>>> {
-    val probe = tf_col(f, name.clone());
-    val have = match (probe) { Some(v) -> true, None -> false, };
+    var probe = tf_col(f, name.clone());
+    var have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
         return None;
     }
-    val kind = tf_col(f, name.clone());
-    val is_kind = match (kind) { Some(v) -> col_is_str(v), None -> false, };
+    var kind = tf_col(f, name.clone());
+    var is_kind = match (kind) { Some(v) -> col_is_str(v), None -> false, };
     if (!is_kind) {
         return None;
     }
-    val c = tf_col(f, name);
-    val out = match (c) {
+    var c = tf_col(f, name);
+    var out = match (c) {
         Some(Column::Str(v)) -> v,
         _ -> empty_str_values(),
     };
@@ -342,18 +342,18 @@ pub fun tf_str_col(f: &TypedFrame, name: String): Option<Vec<Missing<String>>> {
 }
 
 pub fun tf_factor_col(f: &TypedFrame, name: String): Option<Factor> {
-    val probe = tf_col(f, name.clone());
-    val have = match (probe) { Some(v) -> true, None -> false, };
+    var probe = tf_col(f, name.clone());
+    var have = match (probe) { Some(v) -> true, None -> false, };
     if (!have) {
         return None;
     }
-    val kind = tf_col(f, name.clone());
-    val is_kind = match (kind) { Some(v) -> col_is_factor(v), None -> false, };
+    var kind = tf_col(f, name.clone());
+    var is_kind = match (kind) { Some(v) -> col_is_factor(v), None -> false, };
     if (!is_kind) {
         return None;
     }
-    val c = tf_col(f, name);
-    val out = match (c) {
+    var c = tf_col(f, name);
+    var out = match (c) {
         Some(Column::Factor(v)) -> v,
         _ -> factor_from_strings(empty_strings()),
     };
@@ -361,10 +361,10 @@ pub fun tf_factor_col(f: &TypedFrame, name: String): Option<Factor> {
 }
 
 pub fun col_missing_mask(c: Column): Vec<Bool> {
-    var out: Vec<Bool> = vec![];
+    var out: Write<Vec<Bool>> = vec![];
     match (c) {
         Column::Int(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(false),
@@ -374,7 +374,7 @@ pub fun col_missing_mask(c: Column): Vec<Bool> {
             }
         },
         Column::Float(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(x != x),
@@ -384,7 +384,7 @@ pub fun col_missing_mask(c: Column): Vec<Bool> {
             }
         },
         Column::Bool(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(false),
@@ -394,7 +394,7 @@ pub fun col_missing_mask(c: Column): Vec<Bool> {
             }
         },
         Column::Str(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(false),
@@ -404,8 +404,8 @@ pub fun col_missing_mask(c: Column): Vec<Bool> {
             }
         },
         Column::Factor(f) -> {
-            val cd = f.codes();
-            var i = 0 as Int64;
+            var cd = f.codes();
+            var i: Write<Int64> = 0 as Int64;
             while (i < cd.len()) {
                 out.push(cd[i] == (0 as Int32));
                 i = i + (1 as Int64);
@@ -416,10 +416,10 @@ pub fun col_missing_mask(c: Column): Vec<Bool> {
 }
 
 pub fun col_strings(c: Column): Vec<String> {
-    var out: Vec<String> = vec![];
+    var out: Write<Vec<String>> = vec![];
     match (c) {
         Column::Int(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(to_string(x)),
@@ -429,7 +429,7 @@ pub fun col_strings(c: Column): Vec<String> {
             }
         },
         Column::Float(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(to_string(x)),
@@ -439,7 +439,7 @@ pub fun col_strings(c: Column): Vec<String> {
             }
         },
         Column::Bool(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(to_string(x)),
@@ -449,7 +449,7 @@ pub fun col_strings(c: Column): Vec<String> {
             }
         },
         Column::Str(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(x),
@@ -466,10 +466,10 @@ pub fun col_strings(c: Column): Vec<String> {
 }
 
 pub fun col_rank_keys(c: Column): Vec<String> {
-    var out: Vec<String> = vec![];
+    var out: Write<Vec<String>> = vec![];
     match (c) {
         Column::Int(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push("I" + to_string(x)),
@@ -479,7 +479,7 @@ pub fun col_rank_keys(c: Column): Vec<String> {
             }
         },
         Column::Float(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> {
@@ -495,7 +495,7 @@ pub fun col_rank_keys(c: Column): Vec<String> {
             }
         },
         Column::Bool(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(if (x) { "B1" } else { "B0" }),
@@ -505,7 +505,7 @@ pub fun col_rank_keys(c: Column): Vec<String> {
             }
         },
         Column::Str(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push("S" + to_string(x.len()) + ":" + x),
@@ -515,8 +515,8 @@ pub fun col_rank_keys(c: Column): Vec<String> {
             }
         },
         Column::Factor(f) -> {
-            val cd = f.codes();
-            var i = 0 as Int64;
+            var cd = f.codes();
+            var i: Write<Int64> = 0 as Int64;
             while (i < cd.len()) {
                 if (cd[i] == (0 as Int32)) {
                     out.push("M");
@@ -531,10 +531,10 @@ pub fun col_rank_keys(c: Column): Vec<String> {
 }
 
 pub fun col_key_tokens(c: Column): Vec<String> {
-    var out: Vec<String> = vec![];
+    var out: Write<Vec<String>> = vec![];
     match (c) {
         Column::Int(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push("I" + to_string(x)),
@@ -544,7 +544,7 @@ pub fun col_key_tokens(c: Column): Vec<String> {
             }
         },
         Column::Float(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> {
@@ -560,7 +560,7 @@ pub fun col_key_tokens(c: Column): Vec<String> {
             }
         },
         Column::Bool(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push(if (x) { "B1" } else { "B0" }),
@@ -570,7 +570,7 @@ pub fun col_key_tokens(c: Column): Vec<String> {
             }
         },
         Column::Str(v) -> {
-            var i = 0 as Int64;
+            var i: Write<Int64> = 0 as Int64;
             while (i < v.len()) {
                 match (v[i]) {
                     Missing::Present(x) -> out.push("S" + to_string(x.len()) + ":" + x),
@@ -580,15 +580,15 @@ pub fun col_key_tokens(c: Column): Vec<String> {
             }
         },
         Column::Factor(f) -> {
-            val lv = f.levels();
-            val cd = f.codes();
-            var i = 0 as Int64;
+            var lv = f.levels();
+            var cd = f.codes();
+            var i: Write<Int64> = 0 as Int64;
             while (i < cd.len()) {
                 if (cd[i] == (0 as Int32)) {
                     out.push("M");
                 } else {
-                    val at = (cd[i] as Int64) - (1 as Int64);
-                    val level = lv[at];
+                    var at = (cd[i] as Int64) - (1 as Int64);
+                    var level = lv[at];
                     out.push("C" + to_string(level.len()) + ":" + level);
                 }
                 i = i + (1 as Int64);
@@ -599,10 +599,10 @@ pub fun col_key_tokens(c: Column): Vec<String> {
 }
 
 pub fun tf_key_join(tokens: Vec<String>): String {
-    var out = "";
-    var i = 0 as Int64;
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0 as Int64;
     while (i < tokens.len()) {
-        val t = tokens[i].clone();
+        var t = tokens[i].clone();
         out = out + to_string(t.len()) + ":" + t;
         i = i + (1 as Int64);
     }
@@ -610,11 +610,11 @@ pub fun tf_key_join(tokens: Vec<String>): String {
 }
 
 pub fun tf_row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String, String> {
-    var tokens: Vec<String> = vec![];
-    var i = 0 as Int64;
+    var tokens: Write<Vec<String>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < keys.len()) {
-        val col = require_col(f, keys[i].clone())?;
-        val toks = col_key_tokens(col);
+        var col = require_col(f, keys[i].clone())?;
+        var toks = col_key_tokens(col);
         if (row < (0 as Int64) || row >= toks.len()) {
             return Err("row out of range");
         }
@@ -627,8 +627,8 @@ pub fun tf_row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String
 pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
     match (c) {
         Column::Int(v) -> {
-            var out: Vec<Missing<Int64>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<Int64>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 out.push(v[rows[i]]);
                 i = i + (1 as Int64);
@@ -636,8 +636,8 @@ pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
             Column::Int(out)
         },
         Column::Float(v) -> {
-            var out: Vec<Missing<Float64>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<Float64>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 out.push(v[rows[i]]);
                 i = i + (1 as Int64);
@@ -645,8 +645,8 @@ pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
             Column::Float(out)
         },
         Column::Bool(v) -> {
-            var out: Vec<Missing<Bool>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<Bool>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 out.push(v[rows[i]]);
                 i = i + (1 as Int64);
@@ -654,8 +654,8 @@ pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
             Column::Bool(out)
         },
         Column::Str(v) -> {
-            var out: Vec<Missing<String>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<String>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 out.push(v[rows[i]]);
                 i = i + (1 as Int64);
@@ -663,9 +663,9 @@ pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
             Column::Str(out)
         },
         Column::Factor(f) -> {
-            val s = f.as_strings();
-            var out: Vec<String> = vec![];
-            var i = 0 as Int64;
+            var s = f.as_strings();
+            var out: Write<Vec<String>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 out.push(s[rows[i]].clone());
                 i = i + (1 as Int64);
@@ -678,8 +678,8 @@ pub fun col_take_rows(c: Column, rows: Vec<Int64>): Column {
 pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
     match (c) {
         Column::Int(v) -> {
-            var out: Vec<Missing<Int64>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<Int64>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 if (present[i]) {
                     out.push(v[rows[i]]);
@@ -691,8 +691,8 @@ pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
             Column::Int(out)
         },
         Column::Float(v) -> {
-            var out: Vec<Missing<Float64>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<Float64>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 if (present[i]) {
                     out.push(v[rows[i]]);
@@ -704,8 +704,8 @@ pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
             Column::Float(out)
         },
         Column::Bool(v) -> {
-            var out: Vec<Missing<Bool>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<Bool>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 if (present[i]) {
                     out.push(v[rows[i]]);
@@ -717,8 +717,8 @@ pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
             Column::Bool(out)
         },
         Column::Str(v) -> {
-            var out: Vec<Missing<String>> = vec![];
-            var i = 0 as Int64;
+            var out: Write<Vec<Missing<String>>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 if (present[i]) {
                     out.push(v[rows[i]]);
@@ -730,9 +730,9 @@ pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
             Column::Str(out)
         },
         Column::Factor(f) -> {
-            val s = f.as_strings();
-            var out: Vec<String> = vec![];
-            var i = 0 as Int64;
+            var s = f.as_strings();
+            var out: Write<Vec<String>> = vec![];
+            var i: Write<Int64> = 0 as Int64;
             while (i < rows.len()) {
                 if (present[i]) {
                     out.push(s[rows[i]].clone());
@@ -747,8 +747,8 @@ pub fun col_gather(c: Column, rows: Vec<Int64>, present: Vec<Bool>): Column {
 }
 
 pub fun tf_clone(f: &TypedFrame): TypedFrame {
-    var cols: Vec<Column> = vec![];
-    var i = 0 as Int64;
+    var cols: Write<Vec<Column>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < f.cols.len()) {
         cols.push(f.cols[i]);
         i = i + (1 as Int64);
@@ -757,11 +757,11 @@ pub fun tf_clone(f: &TypedFrame): TypedFrame {
 }
 
 pub fun tf_select(f: &TypedFrame, names: Vec<String>): Result<TypedFrame, String> {
-    var onames: Vec<String> = vec![];
-    var ocols: Vec<Column> = vec![];
-    var i = 0 as Int64;
+    var onames: Write<Vec<String>> = vec![];
+    var ocols: Write<Vec<Column>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < names.len()) {
-        val at = require_col_index(f, names[i].clone())?;
+        var at = require_col_index(f, names[i].clone())?;
         onames.push(f.names[at].clone());
         ocols.push(f.cols[at]);
         i = i + (1 as Int64);
@@ -770,15 +770,15 @@ pub fun tf_select(f: &TypedFrame, names: Vec<String>): Result<TypedFrame, String
 }
 
 pub fun tf_take_rows(f: &TypedFrame, rows: Vec<Int64>): Result<TypedFrame, String> {
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < rows.len()) {
         if (rows[i] < (0 as Int64) || rows[i] >= f.nrows) {
             return Err("row out of range");
         }
         i = i + (1 as Int64);
     }
-    var cols: Vec<Column> = vec![];
-    var c = 0 as Int64;
+    var cols: Write<Vec<Column>> = vec![];
+    var c: Write<Int64> = 0 as Int64;
     while (c < f.cols.len()) {
         cols.push(col_take_rows(f.cols[c], rows.clone()));
         c = c + (1 as Int64);
@@ -787,16 +787,16 @@ pub fun tf_take_rows(f: &TypedFrame, rows: Vec<Int64>): Result<TypedFrame, Strin
 }
 
 pub fun tf_filter_mask(f: &TypedFrame, mask: Vec<Bool>): TypedFrame {
-    var rows: Vec<Int64> = vec![];
-    var r = 0 as Int64;
+    var rows: Write<Vec<Int64>> = vec![];
+    var r: Write<Int64> = 0 as Int64;
     while (r < f.nrows) {
-        val keep = if (r < mask.len()) { mask[r] } else { false };
+        var keep = if (r < mask.len()) { mask[r] } else { false };
         if (keep) {
             rows.push(r);
         }
         r = r + (1 as Int64);
     }
-    val out = tf_take_rows(f, rows);
+    var out = tf_take_rows(f, rows);
     match (out) {
         Ok(v) -> v,
         Err(e) -> tf_clone(f),
@@ -807,10 +807,10 @@ pub fun tf_drop_na(f: TypedFrame, col: String): TypedFrame {
     if (!tf_has_col(&f, col.clone())) {
         return f;
     }
-    val c = match (tf_col(&f, col)) { Some(v) -> v, None -> empty_col(), };
-    val miss = col_missing_mask(c);
-    var keep: Vec<Bool> = vec![];
-    var i = 0 as Int64;
+    var c = match (tf_col(&f, col)) { Some(v) -> v, None -> empty_col(), };
+    var miss = col_missing_mask(c);
+    var keep: Write<Vec<Bool>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < miss.len()) {
         keep.push(!miss[i]);
         i = i + (1 as Int64);
@@ -819,12 +819,12 @@ pub fun tf_drop_na(f: TypedFrame, col: String): TypedFrame {
 }
 
 pub fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFrame, String> {
-    var onames: Vec<String> = vec![];
-    var ocols: Vec<Column> = vec![];
-    val exists = tf_has_col(&f, name.clone());
+    var onames: Write<Vec<String>> = vec![];
+    var ocols: Write<Vec<Column>> = vec![];
+    var exists = tf_has_col(&f, name.clone());
     if (exists) {
-        val at = match (tf_col_index(&f, name.clone())) { Some(v) -> v, None -> 0 as Int64, };
-        var i = 0 as Int64;
+        var at = match (tf_col_index(&f, name.clone())) { Some(v) -> v, None -> 0 as Int64, };
+        var i: Write<Int64> = 0 as Int64;
         while (i < f.names.len()) {
             onames.push(f.names[i].clone());
             if (i == at) {
@@ -835,7 +835,7 @@ pub fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFra
             i = i + (1 as Int64);
         }
     } else {
-        var i = 0 as Int64;
+        var i: Write<Int64> = 0 as Int64;
         while (i < f.names.len()) {
             onames.push(f.names[i].clone());
             ocols.push(f.cols[i]);
@@ -848,8 +848,8 @@ pub fun tf_set_column(f: TypedFrame, name: String, col: Column): Result<TypedFra
 }
 
 pub fun tf_to_dynamic(f: &TypedFrame): DynamicFrame {
-    var cols: Vec<Vec<String>> = vec![];
-    var i = 0 as Int64;
+    var cols: Write<Vec<Vec<String>>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < f.cols.len()) {
         cols.push(col_strings(f.cols[i]));
         i = i + (1 as Int64);
@@ -858,13 +858,13 @@ pub fun tf_to_dynamic(f: &TypedFrame): DynamicFrame {
 }
 
 fun require_frame_col(f: &DynamicFrame, name: String): Result<Vec<String>, String> {
-    val c = frame_col(f, name.clone());
-    val have = match (c) { Some(v) -> true, None -> false, };
+    var c = frame_col(f, name.clone());
+    var have = match (c) { Some(v) -> true, None -> false, };
     if (!have) {
         return Err("missing column: " + name);
     }
-    val c2 = frame_col(f, name);
-    val v = match (c2) { Some(v) -> v, None -> empty_strings(), };
+    var c2 = frame_col(f, name);
+    var v = match (c2) { Some(v) -> v, None -> empty_strings(), };
     return Ok(v);
 }
 
@@ -888,15 +888,15 @@ fun parse_schema_col(kind: String, cells: Vec<String>): Result<Column, String> {
 }
 
 pub fun tf_from_dynamic(f: &DynamicFrame, schema: Vec<String>): Result<TypedFrame, String> {
-    val names = frame_names(f);
+    var names = frame_names(f);
     if (names.len() != schema.len()) {
         return Err("typed frame: schema length mismatch");
     }
-    var cols: Vec<Column> = vec![];
-    var i = 0 as Int64;
+    var cols: Write<Vec<Column>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < names.len()) {
-        val cells = require_frame_col(f, names[i].clone())?;
-        val col = parse_schema_col(schema[i].clone(), cells)?;
+        var cells = require_frame_col(f, names[i].clone())?;
+        var col = parse_schema_col(schema[i].clone(), cells)?;
         cols.push(col);
         i = i + (1 as Int64);
     }
@@ -916,12 +916,12 @@ pub struct ColBuild {
 }
 
 pub fun col_builder(c: Column): ColBuild {
-    val kind = col_kind(c);
-    val ints: Vec<Missing<Int64>> = vec![];
-    val floats: Vec<Missing<Float64>> = vec![];
-    val bools: Vec<Missing<Bool>> = vec![];
-    val strs: Vec<Missing<String>> = vec![];
-    val factors: Vec<String> = vec![];
+    var kind = col_kind(c);
+    var ints: Write<Vec<Missing<Int64>>> = vec![];
+    var floats: Write<Vec<Missing<Float64>>> = vec![];
+    var bools: Write<Vec<Missing<Bool>>> = vec![];
+    var strs: Write<Vec<Missing<String>>> = vec![];
+    var factors: Write<Vec<String>> = vec![];
     ColBuild {
         kind: kind,
         ints: ints,
@@ -962,7 +962,7 @@ pub fun col_build_push(b: &mut ColBuild, c: Column, row: Int64) {
     } else {
         match (c) {
             Column::Factor(v) -> {
-                val s = v.as_strings();
+                var s = v.as_strings();
                 b.factors.push(s[row].clone());
             },
             _ -> b.factors.push(""),
@@ -1002,7 +1002,7 @@ pub fun col_build_finish(b: ColBuild): Column {
 
 // ----- Row helpers used by grouping, joins, and windows -----
 pub fun col_is_missing(c: Column, row: Int64): Bool {
-    val mask = col_missing_mask(c);
+    var mask = col_missing_mask(c);
     if (row < (0 as Int64) || row >= mask.len()) {
         return true;
     }
@@ -1010,7 +1010,7 @@ pub fun col_is_missing(c: Column, row: Int64): Bool {
 }
 
 pub fun col_to_string(c: Column, row: Int64): String {
-    val cells = col_strings(c);
+    var cells = col_strings(c);
     if (row < (0 as Int64) || row >= cells.len()) {
         return "NA";
     }
@@ -1079,7 +1079,7 @@ pub fun col_factor(c: Column): Option<Factor> {
 }
 
 pub fun tf_key_token(c: Column, row: Int64): String {
-    val tokens = col_key_tokens(c);
+    var tokens = col_key_tokens(c);
     if (row < (0 as Int64) || row >= tokens.len()) {
         return "M";
     }
@@ -1088,8 +1088,8 @@ pub fun tf_key_token(c: Column, row: Int64): String {
 
 // ----- Stable multi-key ordering (P2/P4) -----
 fun reverse_rows(rows: Vec<Int64>): Vec<Int64> {
-    var out: Vec<Int64> = vec![];
-    var i = rows.len() - (1 as Int64);
+    var out: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = rows.len() - (1 as Int64);
     while (i >= (0 as Int64)) {
         out.push(rows[i]);
         i = i - (1 as Int64);
@@ -1099,7 +1099,7 @@ fun reverse_rows(rows: Vec<Int64>): Vec<Int64> {
 
 fun append_rows(a: Vec<Int64>, b: Vec<Int64>): Vec<Int64> {
     var out = a;
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < b.len()) {
         out.push(b[i]);
         i = i + (1 as Int64);
@@ -1108,33 +1108,33 @@ fun append_rows(a: Vec<Int64>, b: Vec<Int64>): Vec<Int64> {
 }
 
 fun sort_rows_int(rows: Vec<Int64>, v: Vec<Missing<Int64>>, asc: Bool): Vec<Int64> {
-    var present: Vec<Int64> = vec![];
-    var missing: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var present: Write<Vec<Int64>> = vec![];
+    var missing: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < rows.len()) {
-        val r = rows[i];
+        var r = rows[i];
         match (v[r]) {
             Missing::Present(x) -> present.push(r),
             Missing -> missing.push(r),
         };
         i = i + (1 as Int64);
     }
-    var input = present;
+    var input: Write<Vec<Int64>> = present;
     if (!asc) {
         input = reverse_rows(input);
     }
-    var vals: Vec<Int64> = vec![];
+    var vals: Write<Vec<Int64>> = vec![];
     i = 0 as Int64;
     while (i < input.len()) {
-        val r = input[i];
+        var r = input[i];
         match (v[r]) {
             Missing::Present(x) -> vals.push(x),
             Missing -> vals.push(0 as Int64),
         };
         i = i + (1 as Int64);
     }
-    val ord = vals.order();
-    var sorted: Vec<Int64> = vec![];
+    var ord = vals.order();
+    var sorted: Write<Vec<Int64>> = vec![];
     i = 0 as Int64;
     while (i < ord.len()) {
         sorted.push(input[ord[i]]);
@@ -1147,11 +1147,11 @@ fun sort_rows_int(rows: Vec<Int64>, v: Vec<Missing<Int64>>, asc: Bool): Vec<Int6
 }
 
 fun sort_rows_float(rows: Vec<Int64>, v: Vec<Missing<Float64>>, asc: Bool): Vec<Int64> {
-    var present: Vec<Int64> = vec![];
-    var missing: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var present: Write<Vec<Int64>> = vec![];
+    var missing: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < rows.len()) {
-        val r = rows[i];
+        var r = rows[i];
         match (v[r]) {
             Missing::Present(x) -> {
                 if (x != x) {
@@ -1164,22 +1164,22 @@ fun sort_rows_float(rows: Vec<Int64>, v: Vec<Missing<Float64>>, asc: Bool): Vec<
         };
         i = i + (1 as Int64);
     }
-    var input = present;
+    var input: Write<Vec<Int64>> = present;
     if (!asc) {
         input = reverse_rows(input);
     }
-    var vals: Vec<Float64> = vec![];
+    var vals: Write<Vec<Float64>> = vec![];
     i = 0 as Int64;
     while (i < input.len()) {
-        val r = input[i];
+        var r = input[i];
         match (v[r]) {
             Missing::Present(x) -> vals.push(x),
             Missing -> vals.push(0.0),
         };
         i = i + (1 as Int64);
     }
-    val ord = vals.order();
-    var sorted: Vec<Int64> = vec![];
+    var ord = vals.order();
+    var sorted: Write<Vec<Int64>> = vec![];
     i = 0 as Int64;
     while (i < ord.len()) {
         sorted.push(input[ord[i]]);
@@ -1192,33 +1192,33 @@ fun sort_rows_float(rows: Vec<Int64>, v: Vec<Missing<Float64>>, asc: Bool): Vec<
 }
 
 fun sort_rows_bool(rows: Vec<Int64>, v: Vec<Missing<Bool>>, asc: Bool): Vec<Int64> {
-    var present: Vec<Int64> = vec![];
-    var missing: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var present: Write<Vec<Int64>> = vec![];
+    var missing: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < rows.len()) {
-        val r = rows[i];
+        var r = rows[i];
         match (v[r]) {
             Missing::Present(x) -> present.push(r),
             Missing -> missing.push(r),
         };
         i = i + (1 as Int64);
     }
-    var input = present;
+    var input: Write<Vec<Int64>> = present;
     if (!asc) {
         input = reverse_rows(input);
     }
-    var vals: Vec<Bool> = vec![];
+    var vals: Write<Vec<Bool>> = vec![];
     i = 0 as Int64;
     while (i < input.len()) {
-        val r = input[i];
+        var r = input[i];
         match (v[r]) {
             Missing::Present(x) -> vals.push(x),
             Missing -> vals.push(false),
         };
         i = i + (1 as Int64);
     }
-    val ord = vals.order();
-    var sorted: Vec<Int64> = vec![];
+    var ord = vals.order();
+    var sorted: Write<Vec<Int64>> = vec![];
     i = 0 as Int64;
     while (i < ord.len()) {
         sorted.push(input[ord[i]]);
@@ -1231,33 +1231,33 @@ fun sort_rows_bool(rows: Vec<Int64>, v: Vec<Missing<Bool>>, asc: Bool): Vec<Int6
 }
 
 fun sort_rows_str(rows: Vec<Int64>, v: Vec<Missing<String>>, asc: Bool): Vec<Int64> {
-    var present: Vec<Int64> = vec![];
-    var missing: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var present: Write<Vec<Int64>> = vec![];
+    var missing: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < rows.len()) {
-        val r = rows[i];
+        var r = rows[i];
         match (v[r]) {
             Missing::Present(x) -> present.push(r),
             Missing -> missing.push(r),
         };
         i = i + (1 as Int64);
     }
-    var input = present;
+    var input: Write<Vec<Int64>> = present;
     if (!asc) {
         input = reverse_rows(input);
     }
-    var vals: Vec<String> = vec![];
+    var vals: Write<Vec<String>> = vec![];
     i = 0 as Int64;
     while (i < input.len()) {
-        val r = input[i];
+        var r = input[i];
         match (v[r]) {
             Missing::Present(x) -> vals.push(x),
             Missing -> vals.push(""),
         };
         i = i + (1 as Int64);
     }
-    val ord = vals.order();
-    var sorted: Vec<Int64> = vec![];
+    var ord = vals.order();
+    var sorted: Write<Vec<Int64>> = vec![];
     i = 0 as Int64;
     while (i < ord.len()) {
         sorted.push(input[ord[i]]);
@@ -1270,12 +1270,12 @@ fun sort_rows_str(rows: Vec<Int64>, v: Vec<Missing<String>>, asc: Bool): Vec<Int
 }
 
 fun sort_rows_factor(rows: Vec<Int64>, f: Factor, asc: Bool): Vec<Int64> {
-    val cd = f.codes();
-    var present: Vec<Int64> = vec![];
-    var missing: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var cd = f.codes();
+    var present: Write<Vec<Int64>> = vec![];
+    var missing: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < rows.len()) {
-        val r = rows[i];
+        var r = rows[i];
         if (cd[r] == (0 as Int32)) {
             missing.push(r);
         } else {
@@ -1283,19 +1283,19 @@ fun sort_rows_factor(rows: Vec<Int64>, f: Factor, asc: Bool): Vec<Int64> {
         }
         i = i + (1 as Int64);
     }
-    var input = present;
+    var input: Write<Vec<Int64>> = present;
     if (!asc) {
         input = reverse_rows(input);
     }
-    var vals: Vec<Int32> = vec![];
+    var vals: Write<Vec<Int32>> = vec![];
     i = 0 as Int64;
     while (i < input.len()) {
-        val r = input[i];
+        var r = input[i];
         vals.push(cd[r]);
         i = i + (1 as Int64);
     }
-    val ord = vals.order();
-    var sorted: Vec<Int64> = vec![];
+    var ord = vals.order();
+    var sorted: Write<Vec<Int64>> = vec![];
     i = 0 as Int64;
     while (i < ord.len()) {
         sorted.push(input[ord[i]]);
@@ -1318,11 +1318,11 @@ fun sort_rows_by_col(rows: Vec<Int64>, c: Column, asc: Bool): Vec<Int64> {
 }
 
 pub fun tf_order_rows(f: &TypedFrame, rows: Vec<Int64>, keys: Vec<SortKey>): Result<Vec<Int64>, String> {
-    var out = rows;
-    var k = keys.len() - (1 as Int64);
+    var out: Write<Vec<Int64>> = rows;
+    var k: Write<Int64> = keys.len() - (1 as Int64);
     while (k >= (0 as Int64)) {
-        val key = keys[k];
-        val col = require_col(f, key.col.clone())?;
+        var key = keys[k];
+        var col = require_col(f, key.col.clone())?;
         out = sort_rows_by_col(out, col, key.asc);
         k = k - (1 as Int64);
     }
@@ -1330,12 +1330,12 @@ pub fun tf_order_rows(f: &TypedFrame, rows: Vec<Int64>, keys: Vec<SortKey>): Res
 }
 
 pub fun tf_arrange_keys(f: &TypedFrame, keys: Vec<SortKey>): Result<TypedFrame, String> {
-    var rows: Vec<Int64> = vec![];
-    var i = 0 as Int64;
+    var rows: Write<Vec<Int64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < f.nrows) {
         rows.push(i);
         i = i + (1 as Int64);
     }
-    val ord = tf_order_rows(f, rows, keys)?;
+    var ord = tf_order_rows(f, rows, keys)?;
     return tf_take_rows(f, ord);
 }

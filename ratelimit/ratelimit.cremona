@@ -1,0 +1,30 @@
+module ratelimit;
+
+// openresty/lua-resty-limit-traffic-inspired token-bucket rate limiter.
+
+pub struct TokenBucket {
+    cap: Float64,
+    tokens: Float64,
+    rate_per_sec: Float64,
+    last_ns: Int64,
+}
+
+pub fun bucket_new(cap: Float64, rate_per_sec: Float64, now_ns: Int64): TokenBucket {
+    TokenBucket { cap: cap, tokens: cap, rate_per_sec: rate_per_sec, last_ns: now_ns }
+}
+
+pub fun bucket_allow(b: &mut TokenBucket, cost: Float64, now_ns: Int64): Bool {
+    var dt_ns = now_ns - (*b).last_ns;
+    if (dt_ns > 0) {
+        var add = ((dt_ns as Float64) / 1000000000.0) * (*b).rate_per_sec;
+        var nt: Write<Float64> = (*b).tokens + add;
+        if (nt > (*b).cap) { nt = (*b).cap; }
+        (*b).tokens = nt;
+        (*b).last_ns = now_ns;
+    }
+    if ((*b).tokens >= cost) {
+        (*b).tokens = (*b).tokens - cost;
+        return true;
+    }
+    return false;
+}

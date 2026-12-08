@@ -1,0 +1,22 @@
+module ansicolors;
+
+// kikito/ansicolors-inspired ANSI SGR terminal styling.
+
+fun esc(): String {
+    var b = Bytes::from_string(" ");
+    var _w = b.write_u8(27, 0);
+    match (b.to_string()) { Ok(s) -> s, Err(_) -> "", }
+}
+
+pub fun sgr(code: String, text: String): String {
+    var e = esc();
+    return e + "[" + code + "m" + text + e + "[0m";
+}
+
+pub fun bold(text: String): String { return sgr("1", text); }
+pub fun dim(text: String): String { return sgr("2", text); }
+pub fun red(text: String): String { return sgr("31", text); }
+pub fun green(text: String): String { return sgr("32", text); }
+pub fun yellow(text: String): String { return sgr("33", text); }
+pub fun blue(text: String): String { return sgr("34", text); }
+pub fun cyan(text: String): String { return sgr("36", text); }

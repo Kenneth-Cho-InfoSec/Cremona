@@ -1,7 +1,7 @@
 import std::frame::DynamicFrame;
 import std::sql::sql;
 fun go(): Int32 {
-val f = DynamicFrame { names: vec!["g", "x"], cols: vec![vec!["a", "a", "b", "b"], vec!["1", "2", "3", "4"]], nrows: 4 as Int64 };
+var f = DynamicFrame { names: vec!["g", "x"], cols: vec![vec!["a", "a", "b", "b"], vec!["1", "2", "3", "4"]], nrows: 4 as Int64 };
 let Ok(q1) = sql(&f, "SELECT g, SUM(x) FROM f GROUP BY g ORDER BY g LIMIT 10") else {
 println("sql fail");
 return 1;

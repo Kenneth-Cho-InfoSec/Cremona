@@ -60,17 +60,17 @@ fn hermetic_denies_file_io_and_cwd() {
     let cases = [
         (
             "read_file",
-            "fun main() { val r = read_file(\"/etc/hostname\"); println(r) }\n",
+            "fun main() { var r = read_file(\"/etc/hostname\"); println(r) }\n",
             "`read_file` is denied",
         ),
         (
             "read_file_limit",
-            "fun main() { val r = read_file_limit(\"/etc/hostname\", 10); println(r) }\n",
+            "fun main() { var r = read_file_limit(\"/etc/hostname\", 10); println(r) }\n",
             "`read_file_limit` is denied",
         ),
         (
             "write_file",
-            "fun main() { val r = write_file(\"/tmp/cremona-denied\", \"x\"); println(r) }\n",
+            "fun main() { var r = write_file(\"/tmp/cremona-denied\", \"x\"); println(r) }\n",
             "`write_file` is denied",
         ),
         (
@@ -98,7 +98,7 @@ fn hermetic_denies_file_io_and_cwd() {
     let entry = write(
         &dir,
         "read_file_allowed.cremona",
-        "fun main() { val r = read_file(\"/etc/hostname\"); println(r) }\n",
+        "fun main() { var r = read_file(\"/etc/hostname\"); println(r) }\n",
     );
     let out = run(&["check", entry.to_str().unwrap()]);
     assert_eq!(

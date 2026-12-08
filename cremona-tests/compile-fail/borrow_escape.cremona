@@ -1,5 +1,5 @@
 fun bad(x: &Int32): &Int32 {
-    val y = 1
+    var y = 1
     &y
 }
 

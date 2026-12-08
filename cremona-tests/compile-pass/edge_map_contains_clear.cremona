@@ -1,6 +1,6 @@
 fun main() {
-    var m: Map<String,Int64> = Map<String,Int64>::new();
-    val _ins1 = m.insert("a", 1);
+    var m: Write<Map<String,Int64>> = Map<String,Int64>::new();
+    var _ins1 = m.insert("a", 1);
     println(m.contains("a"));
     println(m.contains("b"));
     m.clear();

@@ -66,9 +66,9 @@ fun show(t: &TypedFrame) {
     println(tf_names(t));
     println(tf_nrows(t));
     println(tf_kinds(t));
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < tf_names(t).len()) {
-        val c = tf_col_at(t, i);
+        var c = tf_col_at(t, i);
         match (c) {
             Some(col) -> println(col_strings(col)),
             None -> println("missing"),
@@ -90,47 +90,47 @@ fun show_err(r: Result<TypedFrame, String>) {
 }
 
 fun base_frame(): TypedFrame {
-    val ints: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing, Missing::Present(3 as Int64), Missing::Present(4 as Int64)];
-    val floats: Vec<Missing<Float64>> = vec![Missing::Present(1.5), Missing, Missing::Present(2.5), Missing::Present(4.0)];
-    val bools: Vec<Missing<Bool>> = vec![Missing::Present(true), Missing, Missing::Present(false), Missing::Present(true)];
-    val strs: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing, Missing::Present("".clone()), Missing::Present("c".clone())];
-    val fac = parse_factor_col(vec!["a".clone(), "b".clone(), "a".clone(), "".clone()]);
-    val cols: Vec<Column> = vec![Column::Int(ints), Column::Float(floats), Column::Bool(bools), Column::Str(strs), Column::Factor(fac)];
-    val names: Vec<String> = vec!["i".clone(), "f".clone(), "b".clone(), "s".clone(), "g".clone()];
+    var ints: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing, Missing::Present(3 as Int64), Missing::Present(4 as Int64)];
+    var floats: Vec<Missing<Float64>> = vec![Missing::Present(1.5), Missing, Missing::Present(2.5), Missing::Present(4.0)];
+    var bools: Vec<Missing<Bool>> = vec![Missing::Present(true), Missing, Missing::Present(false), Missing::Present(true)];
+    var strs: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing, Missing::Present("".clone()), Missing::Present("c".clone())];
+    var fac = parse_factor_col(vec!["a".clone(), "b".clone(), "a".clone(), "".clone()]);
+    var cols: Vec<Column> = vec![Column::Int(ints), Column::Float(floats), Column::Bool(bools), Column::Str(strs), Column::Factor(fac)];
+    var names: Vec<String> = vec!["i".clone(), "f".clone(), "b".clone(), "s".clone(), "g".clone()];
     return unwrap_tf(tf_new(names, cols, 4 as Int64));
 }
 
 fun left_frame(): TypedFrame {
-    val id: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing::Present(2 as Int64), Missing::Present(3 as Int64), Missing, Missing::Present(2 as Int64)];
-    val x: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing::Present("b".clone()), Missing::Present("c".clone()), Missing::Present("m".clone()), Missing::Present("e".clone())];
-    val v: Vec<Missing<Int64>> = vec![Missing::Present(10 as Int64), Missing::Present(20 as Int64), Missing::Present(30 as Int64), Missing::Present(40 as Int64), Missing::Present(50 as Int64)];
-    val cols: Vec<Column> = vec![Column::Int(id), Column::Str(x), Column::Int(v)];
-    val names: Vec<String> = vec!["id".clone(), "x".clone(), "v".clone()];
+    var id: Vec<Missing<Int64>> = vec![Missing::Present(1 as Int64), Missing::Present(2 as Int64), Missing::Present(3 as Int64), Missing, Missing::Present(2 as Int64)];
+    var x: Vec<Missing<String>> = vec![Missing::Present("a".clone()), Missing::Present("b".clone()), Missing::Present("c".clone()), Missing::Present("m".clone()), Missing::Present("e".clone())];
+    var v: Vec<Missing<Int64>> = vec![Missing::Present(10 as Int64), Missing::Present(20 as Int64), Missing::Present(30 as Int64), Missing::Present(40 as Int64), Missing::Present(50 as Int64)];
+    var cols: Vec<Column> = vec![Column::Int(id), Column::Str(x), Column::Int(v)];
+    var names: Vec<String> = vec!["id".clone(), "x".clone(), "v".clone()];
     return unwrap_tf(tf_new(names, cols, 5 as Int64));
 }
 
 fun right_frame(): TypedFrame {
-    val id: Vec<Missing<Int64>> = vec![Missing::Present(2 as Int64), Missing::Present(3 as Int64), Missing::Present(4 as Int64), Missing, Missing::Present(2 as Int64)];
-    val x: Vec<Missing<String>> = vec![Missing::Present("r2".clone()), Missing::Present("r3".clone()), Missing::Present("r4".clone()), Missing::Present("rm".clone()), Missing::Present("r2b".clone())];
-    val w: Vec<Missing<Int64>> = vec![Missing::Present(200 as Int64), Missing::Present(300 as Int64), Missing::Present(400 as Int64), Missing::Present(500 as Int64), Missing::Present(600 as Int64)];
-    val cols: Vec<Column> = vec![Column::Int(id), Column::Str(x), Column::Int(w)];
-    val names: Vec<String> = vec!["id".clone(), "x".clone(), "w".clone()];
+    var id: Vec<Missing<Int64>> = vec![Missing::Present(2 as Int64), Missing::Present(3 as Int64), Missing::Present(4 as Int64), Missing, Missing::Present(2 as Int64)];
+    var x: Vec<Missing<String>> = vec![Missing::Present("r2".clone()), Missing::Present("r3".clone()), Missing::Present("r4".clone()), Missing::Present("rm".clone()), Missing::Present("r2b".clone())];
+    var w: Vec<Missing<Int64>> = vec![Missing::Present(200 as Int64), Missing::Present(300 as Int64), Missing::Present(400 as Int64), Missing::Present(500 as Int64), Missing::Present(600 as Int64)];
+    var cols: Vec<Column> = vec![Column::Int(id), Column::Str(x), Column::Int(w)];
+    var names: Vec<String> = vec!["id".clone(), "x".clone(), "w".clone()];
     return unwrap_tf(tf_new(names, cols, 5 as Int64));
 }
 
 fun empty_join_frame(): TypedFrame {
-    val id: Vec<Missing<Int64>> = vec![];
-    val x: Vec<Missing<String>> = vec![];
-    val cols: Vec<Column> = vec![Column::Int(id), Column::Str(x)];
-    val names: Vec<String> = vec!["id".clone(), "x".clone()];
+    var id: Vec<Missing<Int64>> = vec![];
+    var x: Vec<Missing<String>> = vec![];
+    var cols: Vec<Column> = vec![Column::Int(id), Column::Str(x)];
+    var names: Vec<String> = vec!["id".clone(), "x".clone()];
     return unwrap_tf(tf_new(names, cols, 0 as Int64));
 }
 
 fun main() {
-    val l = left_frame();
-    val r = right_frame();
+    var l = left_frame();
+    var r = right_frame();
     match (tf_join_inner(&l, vec!["id".clone(), "x".clone()], &r, vec!["id".clone(), "x".clone()])) {
-        Ok(j) -> { println(tf_join_audit_summary(&j)); val f = tf_join_frame(&j); show(&f); },
+        Ok(j) -> { println(tf_join_audit_summary(&j)); var f = tf_join_frame(&j); show(&f); },
         Err(e) -> println(e),
     };
 }

@@ -1,0 +1,7 @@
+import template::render_et;
+
+var ks: Write<Vec<String>> = vec!["title", "ok", "count"];var vs: Write<Vec<String>> = vec!["<Report>", "true", "42"];var tmpl: Write<String> = "<h1><%= title %></h1>{% if ok %} (<%- count %>){% else %} (none){% endif %}";
+var out = render_et(tmpl, &ks, &vs);
+println(out);
+if (out != "<h1>&lt;Report&gt;</h1> (42)") { return 1; }
+return 0;

@@ -11,14 +11,14 @@ fun parse_age(s: String): Result<Int32, String> {
 }
 
 fun main() {
-    val r = parse_age("old")
-    val v = match (r) {
+    var r = parse_age("old")
+    var v = match (r) {
         Ok(n) -> n,
         Err(e) -> 0 - 1,
     }
     println(v)
-    val u: Option<User> = Some(User { name: "ada", age: 36 })
-    val a = match (u?.age) {
+    var u: Option<User> = Some(User { name: "ada", age: 36 })
+    var a = match (u?.age) {
         Some(n) -> n,
         None -> 0,
     }

@@ -18,8 +18,8 @@ pub struct Program {
     pub funs: Vec<FunDecl>,
     pub structs: Vec<StructDecl>,
     pub enums: Vec<EnumDecl>,
-    /// `global val` / `global var` items (safe globals; entry module only in
-    /// this release). Initialized once by `main` before the body runs.
+    /// `global var NAME: Read<T> = init;` / `global var NAME: Write<T> = init;`.
+    /// Globals are initialized once, before `main`'s body, in declaration order.
     pub globals: Vec<GlobalDecl>,
     /// `foreign "C" { ... }` declarations.
     pub foreign_decls: Vec<ForeignDecl>,
@@ -277,10 +277,11 @@ pub struct Param {
     pub name: String,
     pub span: Span,
     pub ty: Ty,
+    pub mutable: bool,
     pub unit: Option<UnitExpr>,
 }
 
-/// `global val NAME: T = init;` / `global var NAME: T = init;`.
+/// `global var NAME: T = init;` (with `Read<T>` or `Write<T>` permission).
 /// Globals are initialized once, before `main`'s body, in declaration order.
 #[derive(Debug, Clone)]
 pub struct GlobalDecl {
@@ -290,7 +291,6 @@ pub struct GlobalDecl {
     pub ty: Ty,
     pub unit: Option<UnitExpr>,
     pub init: Expr,
-    pub mutable: bool,
     pub span: Span,
     /// Owning module (entry only in this release; stamped by the resolver).
     pub module: String,
@@ -337,6 +337,10 @@ pub enum Ty {
         mutable: bool,
         inner: Box<Ty>,
     },
+    /// Raw pointer (`Pointer<T>`, or shorthand `*T`). Distinct from safe references.
+    Pointer {
+        inner: Box<Ty>,
+    },
     /// Poison from an already-reported error (stops cascade diagnostics;
     /// never user-visible when suppression works, never reaches codegen
     /// since any error aborts compilation). Behaves like `Unit` (Copy)
@@ -363,17 +367,30 @@ impl Ty {
                 mutable,
                 inner,
             } => {
-                let mutbl = if *mutable { "mut " } else { "" };
-                let lt = lifetime.as_deref().unwrap_or("_");
-                format!("&'{}{} {}", lt, mutbl, inner.name())
+                let base = if *mutable {
+                    "MutableReference"
+                } else {
+                    "Reference"
+                };
+                match lifetime {
+                    Some(lt) => format!("{}<'{}, {}>", base, lt, inner.name()),
+                    None => format!("{}<{}>", base, inner.name()),
+                }
             }
+            Ty::Pointer { inner } => format!("Pointer<{}>", inner.name()),
             Ty::Generic { base, args } => {
                 if base == "StringIndex" && args.is_empty() {
                     return "StringIndex".to_string();
                 }
                 if let Some(rank) = array_rank(base) {
-                    let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
+                    if args.is_empty() {
+                    return base.clone();
+                }
+                let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
                     return format!("Array<{}, {}>", inner.join(", "), rank);
+                }
+                if args.is_empty() {
+                    return base.clone();
                 }
                 let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
                 format!("{}<{}>", base, inner.join(", "))
@@ -410,15 +427,6 @@ pub struct Block {
 
 #[derive(Debug, Clone)]
 pub enum Stmt {
-    Val {
-        id: NodeId,
-        name: String,
-        name_span: Span,
-        ty: Option<Ty>,
-        unit: Option<UnitExpr>,
-        init: Expr,
-        span: Span,
-    },
     Var {
         id: NodeId,
         name: String,
@@ -426,6 +434,11 @@ pub enum Stmt {
         ty: Option<Ty>,
         unit: Option<UnitExpr>,
         init: Expr,
+        /// Compiler-generated temporary (e.g. desugaring); bypasses `mode exp`
+        /// user-annotation requirement.
+        synthetic: bool,
+        /// Whether a synthetic temporary requires `Write` permission.
+        synthetic_writable: bool,
         span: Span,
     },
     Expr {
@@ -493,8 +506,7 @@ pub enum Stmt {
 /// Span of any statement (all variants carry one).
 pub fn stmt_span(s: &Stmt) -> Span {
     match s {
-        Stmt::Val { span, .. }
-        | Stmt::Var { span, .. }
+        Stmt::Var { span, .. }
         | Stmt::Expr { span, .. }
         | Stmt::If { span, .. }
         | Stmt::While { span, .. }
@@ -633,10 +645,14 @@ pub enum ExprKind {
         name_span: Span,
         fields: Vec<(String, Span, Expr)>,
     },
-    /// `&expr` / `&mut expr` — borrow (place expressions only).
+    /// `&expr` / `&mut expr` / `borrow(expr)` / `borrow_mut(expr)` — safe borrow (place expressions only).
     AddrOf {
         expr: Box<Expr>,
         mutable: bool,
+    },
+    /// `address(of: expr)` — raw pointer acquisition (place expressions only).
+    RawAddrOf {
+        expr: Box<Expr>,
     },
     /// `expr.field` — struct field access (methods stay E0800 until Phase F).
     Field {
@@ -763,6 +779,7 @@ impl Place {
 pub fn has_ref(ty: &Ty) -> bool {
     match ty {
         Ty::Reference { .. } => true,
+        Ty::Pointer { inner } => has_ref(inner),
         Ty::Generic { args, .. } => args.iter().any(has_ref),
         Ty::Struct(_) | Ty::Enum(_) => false,
         _ => false,

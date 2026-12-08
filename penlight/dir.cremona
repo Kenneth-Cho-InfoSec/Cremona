@@ -1,0 +1,95 @@
+module dir;
+
+import std::fs::exists;
+import std::fs::is_dir;
+import std::fs::is_file;
+import std::fs::list_dir;
+import std::fs::mkdir;
+import std::fs::rmdir;
+import std::fs::remove;
+import path::join;
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// Penlight-inspired directory & file tree utilities (pl.dir / pl.file).
+
+pub fun makepath(path: String): Result<Int64, String> {
+    if (path == "" || exists(path.clone())) {
+        return Ok(0 as Int64);
+    }
+    var n: Write<Int64> = bytes_len(&path);    var i: Write<Int64> = 1;
+    while (i <= n) {
+        var at_end = i == n;
+        var is_sep = if (at_end) { true } else {
+            var ch = match (bytes_slice(&path, i, i + 1)) { Some(v) -> v, None -> "", };
+            ch == "/"
+        };
+        if (is_sep) {
+            var sub = match (bytes_slice(&path, 0, i)) { Some(v) -> v, None -> "", };
+            if (sub != "" && !exists(sub.clone())) {
+                var _m = mkdir(sub)?;
+            }
+        }
+        i = i + 1;
+    }
+    return Ok(0 as Int64);
+}
+
+pub fun getfiles(path: String): Result<Vec<String>, String> {
+    var entries = list_dir(path.clone())?;
+    var out: Write<Vec<String>> = vec![];    var i: Write<Int64> = 0;
+    while (i < entries.len()) {
+        var full = join(path.clone(), entries[i]);
+        if (is_file(full.clone())) {
+            out.push(full);
+        }
+        i = i + 1;
+    }
+    return Ok(out);
+}
+
+pub fun getallfiles(root: String): Result<Vec<String>, String> {
+    var out: Write<Vec<String>> = vec![];    var stack: Write<Vec<String>> = vec![root];    while (stack.len() > 0) {
+        var cur = match (stack.pop()) { Some(v) -> v, None -> "", };
+        var entries = list_dir(cur.clone())?;
+        var i: Write<Int64> = 0;
+        while (i < entries.len()) {
+            var full = join(cur.clone(), entries[i]);
+            if (is_dir(full.clone())) {
+                stack.push(full);
+            } else {
+                if (is_file(full.clone())) {
+                    out.push(full);
+                }
+            }
+            i = i + 1;
+        }
+    }
+    return Ok(out);
+}
+
+pub fun copyfile(src: String, dst: String): Result<Int64, String> {
+    var content = read_file(src)?;
+    return write_file(dst, content);
+}
+
+pub fun rmtree(root: String): Result<Int64, String> {
+    if (!exists(root.clone())) {
+        return Ok(0 as Int64);
+    }
+    if (!is_dir(root.clone())) {
+        return remove(root);
+    }
+    var entries = list_dir(root.clone())?;
+    var i: Write<Int64> = 0;
+    while (i < entries.len()) {
+        var full = join(root.clone(), entries[i]);
+        if (is_dir(full.clone())) {
+            var _r = rmtree(full)?;
+        } else {
+            var _r = remove(full)?;
+        }
+        i = i + 1;
+    }
+    return rmdir(root);
+}

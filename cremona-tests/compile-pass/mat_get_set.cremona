@@ -1,7 +1,7 @@
 struct Boxed { m: Mat }
 
 fun main() {
-    var m = match (mat_from_rows(vec![vec![1.0, 2.0], vec![3.0, 4.0]])) {
+    var m: Write<Mat<>> = match (mat_from_rows(vec![vec![1.0, 2.0], vec![3.0, 4.0]])) {
         Ok(v) -> v,
         Err(_) -> mat_zeros(0, 0),
     }
@@ -16,7 +16,7 @@ fun main() {
     println(m[1, 1])
     println(m)
     // Field bases resolve through the same place-type path.
-    var b = Boxed { m: m.clone() }
+    var b: Write<Boxed> = Boxed { m: m.clone() }
     b.m[0, 0] = 7.0
     println(b.m[0, 0])
 }

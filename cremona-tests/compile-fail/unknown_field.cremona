@@ -3,6 +3,6 @@ struct Point {
 }
 
 fun main() {
-    val p = Point { x: 1.0 }
+    var p = Point { x: 1.0 }
     println(p.yer)
 }

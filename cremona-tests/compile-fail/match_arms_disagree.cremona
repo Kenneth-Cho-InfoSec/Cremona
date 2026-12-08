@@ -1,5 +1,5 @@
 fun main() {
-    val s = match (true) {
+    var s = match (true) {
         true -> 1,
         false -> "no",
     }

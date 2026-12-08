@@ -199,7 +199,7 @@ impl FlowWalk {
     fn walk_stmt(&mut self, s: &Stmt) {
         self.note(s);
         match s {
-            Stmt::Val { init, .. } | Stmt::Var { init, .. } => self.walk_expr(init),
+            Stmt::Var { init, .. } => self.walk_expr(init),
             Stmt::Expr { expr, .. } => self.walk_expr(expr),
             Stmt::If {
                 cond,
@@ -303,6 +303,7 @@ impl FlowWalk {
             | ExprKind::Cast { expr, .. }
             | ExprKind::AsUnit { expr, .. }
             | ExprKind::AddrOf { expr, .. }
+            | ExprKind::RawAddrOf { expr }
             | ExprKind::Try { expr } => self.walk_expr(expr),
             ExprKind::Assign { target, value, .. } => {
                 self.walk_place(target);
@@ -441,6 +442,7 @@ fn expr_uses(e: &Expr, out: &mut HashSet<String>) {
         | ExprKind::Cast { expr, .. }
         | ExprKind::AsUnit { expr, .. }
         | ExprKind::AddrOf { expr, .. }
+        | ExprKind::RawAddrOf { expr }
         | ExprKind::Try { expr } => expr_uses(expr, out),
         ExprKind::Assign { target, value, .. } => {
             place_uses(target, out);
@@ -545,7 +547,7 @@ fn stmt_uses_defs(s: &Stmt) -> (HashSet<String>, HashSet<String>) {
     let mut u = HashSet::new();
     let mut d = HashSet::new();
     match s {
-        Stmt::Val { name, init, .. } | Stmt::Var { name, init, .. } => {
+        Stmt::Var { name, init, .. } => {
             expr_uses(init, &mut u);
             d.insert(name.clone());
         }
@@ -689,8 +691,7 @@ fn borrowed_field_ty(ty: &Ty, field: &str, checked: &Checked) -> Option<Ty> {
 /// Statement node id (mirrors the pre-pass helper).
 fn stmt_id(s: &Stmt) -> NodeId {
     match s {
-        Stmt::Val { id, .. }
-        | Stmt::Var { id, .. }
+        Stmt::Var { id, .. }
         | Stmt::Expr { id, .. }
         | Stmt::If { id, .. }
         | Stmt::While { id, .. }
@@ -1528,7 +1529,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
             ExprKind::Unary { expr, .. } => Self::collect_ref_vars(expr, cx, out),
             ExprKind::Cast { expr, .. } => Self::collect_ref_vars(expr, cx, out),
             ExprKind::AsUnit { expr, .. } => Self::collect_ref_vars(expr, cx, out),
-            ExprKind::AddrOf { expr, .. } => Self::collect_ref_vars(expr, cx, out),
+            ExprKind::AddrOf { expr, .. } | ExprKind::RawAddrOf { expr } => Self::collect_ref_vars(expr, cx, out),
             ExprKind::Assign { target, value, .. } => {
                 Self::collect_place_refs(target, cx, out);
                 Self::collect_ref_vars(value, cx, out);
@@ -1620,7 +1621,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
 
     fn collect_stmt_refs(s: &Stmt, cx: &Cx, out: &mut Vec<String>) {
         match s {
-            Stmt::Val { init, .. } | Stmt::Var { init, .. } => {
+            Stmt::Var { init, .. } => {
                 Self::collect_ref_vars(init, cx, out)
             }
             Stmt::Expr { expr, .. } => Self::collect_ref_vars(expr, cx, out),
@@ -1896,11 +1897,15 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
             self.cur = seq;
         }
         match s {
-            Stmt::Val { name, init, ty, .. } | Stmt::Var { name, init, ty, .. } => {
+            Stmt::Var { name, init, ty, .. } => {
                 // Direct borrows (`let r = &x`) create held loans; other
                 // borrow-typed inits duplicate live loans from source vars.
                 if let ExprKind::AddrOf { expr, mutable } = &init.kind {
-                    self.check_borrow_init(name, expr, *mutable, init.span);
+                    if matches!(self.ty_of(init.id), Ty::Pointer { .. }) {
+                        self.check_expr(init, false);
+                    } else {
+                        self.check_borrow_init(name, expr, *mutable, init.span);
+                    }
                 } else if let ExprKind::Method { receiver, method, .. } = &init.kind {
                     if method == "view" && matches!(self.ty_of(receiver.id), Ty::Generic{base,args} if base=="Bytes" && args.is_empty()) {
                         let moves = self.moves_ty(init.id);
@@ -2239,6 +2244,57 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                 }
             }
             ExprKind::Field { base, field, .. } => {
+                // Primary `.value` dereference on Pointer<T> / Reference<T> (when inner
+                // is not a struct with a `value` field): mirror UnOp::Deref.
+                if field == "value" {
+                    let bty = self.ty_of(base.id);
+                    let is_ptr = matches!(bty, Ty::Pointer { .. });
+                    let is_ref_deref = match &bty {
+                        Ty::Reference { inner, .. } => match inner.as_ref() {
+                            Ty::Struct(sn) => !self
+                                .checked
+                                .program
+                                .structs
+                                .iter()
+                                .find(|s| &s.name == sn)
+                                .map(|d| match &d.kind {
+                                    crate::ast::StructKind::Named(fs) => {
+                                        fs.iter().any(|f| f.name == "value")
+                                    }
+                                    _ => false,
+                                })
+                                .unwrap_or(false),
+                            _ => true,
+                        },
+                        _ => false,
+                    };
+                    if is_ptr || is_ref_deref {
+                        self.check_expr(base, false);
+                        if let Some((root, path)) = self.deref_region(base) {
+                            let mut chain = vec![];
+                            Self::collect_place_vars(base, &mut chain);
+                            let bad: Vec<usize> = self
+                                .live_conflicts(&root, &path, &chain)
+                                .into_iter()
+                                .filter(|i| self.loans[*i].mutable)
+                                .collect();
+                            if !bad.is_empty() {
+                                self.errs.push(
+                                    Diagnostic::error(
+                                        "E0302",
+                                        e.span,
+                                        format!(
+                                            "cannot read `{}` while it is mutably borrowed",
+                                            describe_place(&root, &path)
+                                        ),
+                                    )
+                                    .with_help("the borrow ends at its last use".to_string()),
+                                );
+                            }
+                        }
+                        return;
+                    }
+                }
                 // Reading the base doesn't move it; the field itself follows
                 // the ambient move context with per-field tracking.
                 match &base.kind {
@@ -2596,6 +2652,9 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                         }
                     }
                 }
+            }
+            ExprKind::RawAddrOf { expr } => {
+                self.check_expr(expr, false);
             }
             ExprKind::AddrOf { expr, mutable, .. } => {
                 // Borrow outside a direct binding: a temporary living to scope

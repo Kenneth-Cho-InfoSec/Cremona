@@ -1,0 +1,18 @@
+import cookie::parse_cookies;
+import cookie::cookie_get;
+import cookie::SetCookieOpts;
+import cookie::format_set_cookie;
+
+var jar = parse_cookies("sid=abc123; theme=dark; lang=en");
+var sid = match (cookie_get(&jar, "sid")) { Some(v) -> v, None -> "", };
+var th = match (cookie_get(&jar, "theme")) { Some(v) -> v, None -> "", };
+if (sid != "abc123" || th != "dark") { return 1; }
+
+var sc = SetCookieOpts {
+    name: "sid", value: "abc123", path: "/", domain: "",
+    max_age: 3600, http_only: true, secure: true, same_site: "Lax",
+};
+var hdr = format_set_cookie(&sc);
+println(hdr);
+if (hdr != "sid=abc123; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax") { return 1; }
+return 0;

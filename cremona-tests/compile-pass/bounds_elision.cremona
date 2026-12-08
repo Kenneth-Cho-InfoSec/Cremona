@@ -2,8 +2,8 @@
 // bounds, so codegen omits the redundant per-element check. A loop that can
 // shrink the vector must keep it (see bounds_elision_guard.cremona).
 fun main() {
-    var v: Vec<Int64> = vec![10, 20, 30, 40];
-    var sum: Int64 = 0;
+    var v: Write<Vec<Int64>> = vec![10, 20, 30, 40];
+    var sum: Write<Int64> = 0;
     for (i in 0..v.len()) {
         sum = sum + v[i];
     }

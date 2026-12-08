@@ -1,7 +1,7 @@
 fun add1(x: Int64): Int64 { return x + 1; }
 fun main() {
     var a = Arena<Int64>::new();
-    val idx = a.alloc(10);
-    val _ = a.update(idx, add1);
+    var idx = a.alloc(10);
+    var _ = a.update(idx, add1);
     match (a.get(idx)) { Some(v) -> println(v), None -> println(-1), }
 }

@@ -1,5 +1,5 @@
 fun main() {
-    val idx = StringIndex::new();
+    var idx = StringIndex::new();
     println(idx.len());
     println(idx.contains("a"));
     println(idx.get("a"));
@@ -12,7 +12,7 @@ fun main() {
     println(idx.get("b"));
     println(idx.get("c"));
     println(idx.keys());
-    val copy = idx.clone();
+    var copy = idx.clone();
     println(copy.len());
     println(copy.keys());
 }

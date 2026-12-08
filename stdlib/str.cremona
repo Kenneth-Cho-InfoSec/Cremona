@@ -5,8 +5,8 @@
 module std.str;
 
 fun str_match_at(h: String, at: Int64, n: String): Bool {
-    val nl = n.len();
-    var j = 0 as Int64;
+    var nl = n.len();
+    var j: Write<Int64> = 0 as Int64;
     while (j < nl) {
         if (h.byte_at(at + j) != n.byte_at(j)) {
             return false;
@@ -17,15 +17,15 @@ fun str_match_at(h: String, at: Int64, n: String): Bool {
 }
 
 pub fun str_contains(h: String, n: String): Bool {
-    val hl = h.len();
-    val nl = n.len();
+    var hl = h.len();
+    var nl = n.len();
     if (nl == (0 as Int64)) {
         return true;
     }
     if (nl > hl) {
         return false;
     }
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i + nl <= hl) {
         if (str_match_at(h.clone(), i, n.clone())) {
             return true;
@@ -43,8 +43,8 @@ pub fun str_starts_with(h: String, pre: String): Bool {
 }
 
 pub fun str_ends_with(h: String, suf: String): Bool {
-    val hl = h.len();
-    val sl = suf.len();
+    var hl = h.len();
+    var sl = suf.len();
     if (sl > hl) {
         return false;
     }
@@ -52,12 +52,12 @@ pub fun str_ends_with(h: String, suf: String): Bool {
 }
 
 pub fun str_replace(h: String, from: String, to: String): String {
-    val fl = from.len();
-    val hl = h.len();
+    var fl = from.len();
+    var hl = h.len();
     if (fl == (0 as Int64)) {
         // Empty needle interleaves (Python/R semantics): to + c + to ...
-        var out = to.clone();
-        var k = 0 as Int64;
+        var out: Write<String> = to.clone();
+        var k: Write<Int64> = 0 as Int64;
         while (k < hl) {
             out = out + h.slice(k, k + (1 as Int64));
             out = out + to.clone();
@@ -65,8 +65,8 @@ pub fun str_replace(h: String, from: String, to: String): String {
         }
         return out;
     }
-    var out = "";
-    var i = 0 as Int64;
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0 as Int64;
     while (i < hl) {
         if (i + fl <= hl && str_match_at(h.clone(), i, from.clone())) {
             out = out + to.clone();

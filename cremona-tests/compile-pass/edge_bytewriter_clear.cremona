@@ -1,9 +1,10 @@
+import std::bytes::ByteWriter;
 import std::bytes::bw_new;
 import std::bytes::bw_push_u8;
 import std::bytes::bw_clear;
 import std::bytes::bw_len;
 fun main() {
-    var w = bw_new();
+    var w: Write<ByteWriter> = bw_new();
     bw_push_u8(&mut w, 1);
     bw_push_u8(&mut w, 2);
     println(bw_len(&w));

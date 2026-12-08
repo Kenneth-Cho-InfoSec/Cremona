@@ -1,0 +1,54 @@
+module tween;
+
+// kikito/tween.lua-inspired easing curves & tween state machine.
+
+pub fun ease_linear(t: Float64, b: Float64, c: Float64, d: Float64): Float64 {
+    c * t / d + b
+}
+
+pub fun ease_in_quad(t: Float64, b: Float64, c: Float64, d: Float64): Float64 {
+    var u = t / d;
+    return c * u * u + b;
+}
+
+pub fun ease_out_quad(t: Float64, b: Float64, c: Float64, d: Float64): Float64 {
+    var u = t / d;
+    return (0.0 - c) * u * (u - 2.0) + b;
+}
+
+pub fun ease_in_out_cubic(t: Float64, b: Float64, c: Float64, d: Float64): Float64 {
+    var u = t / (d * 0.5);
+    if (u < 1.0) { return c * 0.5 * u * u * u + b; }
+    var v = u - 2.0;
+    return c * 0.5 * (v * v * v + 2.0) + b;
+}
+
+pub struct Tween {
+    duration: Float64,
+    elapsed: Float64,
+    start_val: Float64,
+    delta: Float64,
+    kind: Int64,
+    done: Bool,
+}
+
+pub fun tween_new(duration: Float64, start_val: Float64, end_val: Float64, kind: Int64): Tween {
+    Tween { duration: duration, elapsed: 0.0, start_val: start_val, delta: end_val - start_val, kind: kind, done: false }
+}
+
+pub fun tween_value(tw: &Tween): Float64 {
+    var t = if (tw.elapsed > tw.duration) { tw.duration } else { tw.elapsed };
+    if (tw.kind == 1) { return ease_in_quad(t, tw.start_val, tw.delta, tw.duration); }
+    if (tw.kind == 2) { return ease_out_quad(t, tw.start_val, tw.delta, tw.duration); }
+    if (tw.kind == 3) { return ease_in_out_cubic(t, tw.start_val, tw.delta, tw.duration); }
+    return ease_linear(t, tw.start_val, tw.delta, tw.duration);
+}
+
+pub fun tween_update(tw: &mut Tween, dt: Float64): Bool {
+    (*tw).elapsed = (*tw).elapsed + dt;
+    if ((*tw).elapsed >= (*tw).duration) {
+        (*tw).elapsed = (*tw).duration;
+        (*tw).done = true;
+    }
+    return (*tw).done;
+}

@@ -1,4 +1,4 @@
 fun main() {
-    val n = 5
+    var n = 5
     println(n.len())
 }

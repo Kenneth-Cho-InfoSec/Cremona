@@ -1,2 +1,2 @@
-val t = read_file("missing.csv")?;
+var t = read_file("missing.csv")?;
 println(t);

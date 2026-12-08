@@ -1,0 +1,32 @@
+import std::net::tcp_listen;
+import std::net::tcp_connect;
+import std::net::tcp_accept;
+import std::net::tcp_local_port;
+import std::net::tcp_read;
+import std::net::tcp_write_str;
+import std::net::tcp_close;
+import std::net::listener_close;
+import redis::resp_encode_cmd;
+import redis::resp_decode;
+
+var args1: Write<Vec<String>> = vec!["SET", "k", "hello"];var cmd_wire = resp_encode_cmd(&args1);
+if (cmd_wire != "*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$5\r\nhello\r\n") { return 1; }
+
+// Loopback RESP2 roundtrip
+let Ok(srv) = tcp_listen("127.0.0.1", 0) else { return 1; };
+let Ok(port) = tcp_local_port(&srv) else { return 1; };
+let Ok(cli) = tcp_connect("127.0.0.1", port) else { return 1; };
+var args2: Write<Vec<String>> = vec!["PING"];let Ok(_w) = tcp_write_str(&cli, resp_encode_cmd(&args2)) else { return 1; };
+let Ok(conn) = tcp_accept(&srv) else { return 1; };
+let Ok(req) = tcp_read(&conn, 256) else { return 1; };
+if (req != "*1\r\n$4\r\nPING\r\n") { return 1; }
+let Ok(_w2) = tcp_write_str(&conn, "+PONG\r\n") else { return 1; };
+let Ok(raw_rep) = tcp_read(&cli, 256) else { return 1; };
+let Ok(rep) = resp_decode(raw_rep) else { return 1; };
+if (rep.kind != "status" || rep.str_val != "PONG") { return 1; }
+
+var _c1 = tcp_close(cli);
+var _c2 = tcp_close(conn);
+var _c3 = listener_close(srv);
+println("redis ok: " + rep.str_val);
+return 0;

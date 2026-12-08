@@ -25,8 +25,8 @@ fun schema_kind_ok(kind: String): Bool {
     kind == "int" || kind == "float" || kind == "bool" || kind == "string" || kind == "factor"
 }
 fun table_column(t: &CsvTable, c: Int64): Vec<String> {
-    var out: Vec<String> = vec![];
-    var r = 0 as Int64;
+    var out: Write<Vec<String>> = vec![];
+    var r: Write<Int64> = 0 as Int64;
     while (r < t.rows.len()) { out.push(t.rows[r][c].clone()); r = r + (1 as Int64); }
     return out;
 }
@@ -64,20 +64,20 @@ pub fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Res
     if (t.header.len() != schema.len()) {
         return Err("typed csv: schema length mismatch");
     }
-    val nrows = t.rows.len();
-    var cols: Vec<Column> = vec![];
-    var c = 0 as Int64;
+    var nrows = t.rows.len();
+    var cols: Write<Vec<Column>> = vec![];
+    var c: Write<Int64> = 0 as Int64;
     while (c < t.header.len()) {
-        val kind = schema[c].clone();
+        var kind = schema[c].clone();
         if (!schema_kind_ok(kind.clone())) {
             return Err("typed csv: unknown schema type: " + kind);
         }
-        val cells = table_column(&t, c);
+        var cells = table_column(&t, c);
         if (strict_types) {
-            val chk = check_typed_column(kind.clone(), cells.clone());
-            val bad = match (chk) { Some(msg) -> true, None -> false, };
+            var chk = check_typed_column(kind.clone(), cells.clone());
+            var bad = match (chk) { Some(msg) -> true, None -> false, };
             if (bad) {
-                val msg = match (check_typed_column(kind.clone(), cells.clone())) {
+                var msg = match (check_typed_column(kind.clone(), cells.clone())) {
                     Some(v) -> v,
                     None -> "",
                 };
@@ -91,33 +91,33 @@ pub fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Res
 }
 
 pub fun tf_read_csv(path: String, schema: Vec<String>, strict: Bool, strict_types: Bool): Result<TypedFrame, String> {
-    val t = read_csv(path, strict)?;
+    var t = read_csv(path, strict)?;
     return tf_from_table(t, schema, strict_types);
 }
 
 pub fun read_csv_typed(path: String, schema: Vec<String>, strict: Bool): Result<TypedFrame, String> {
-    val t = read_csv(path, strict)?;
+    var t = read_csv(path, strict)?;
     return tf_from_table(t, schema, strict);
 }
 
 pub fun read_csv_typed_infer(path: String, strict: Bool): Result<TypedFrame, String> {
-    val t = read_csv(path, strict)?;
-    val schema = infer_schema_ex(&t, true);
+    var t = read_csv(path, strict)?;
+    var schema = infer_schema_ex(&t, true);
     return tf_from_table(t, schema, strict);
 }
 
 pub fun read_csv_typed_lenient(path: String, max_bad: Int64, schema: Vec<String>): Result<TypedFrame, String> {
-    val t = read_csv_lenient(path, max_bad)?;
+    var t = read_csv_lenient(path, max_bad)?;
     return tf_from_table(t, schema, false);
 }
 
 pub fun read_json_typed(path: String, schema: Vec<String>, strict_types: Bool): Result<TypedFrame, String> {
-    val t = read_json(path)?;
+    var t = read_json(path)?;
     return tf_from_table(t, schema, strict_types);
 }
 
 pub fun read_json_typed_infer(path: String, strict_types: Bool): Result<TypedFrame, String> {
-    val t = read_json(path)?;
-    val schema = infer_schema_ex(&t, true);
+    var t = read_json(path)?;
+    var schema = infer_schema_ex(&t, true);
     return tf_from_table(t, schema, strict_types);
 }

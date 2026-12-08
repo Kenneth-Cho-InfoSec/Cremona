@@ -1,0 +1,10 @@
+import utf8::utf8_len;
+import utf8::utf8_sub;
+import utf8::utf8_codepoint;
+
+var s: Write<String> = "hello";
+if (utf8_len(s.clone()) != 5) { return 1; }
+if (utf8_sub(s.clone(), 1, 4) != "ell") { return 1; }
+var cp: Write<Int64> = match (utf8_codepoint(s, 1)) { Some(v) -> v, None -> 0, };if (cp != 101) { return 1; }
+println("utf8 ok");
+return 0;

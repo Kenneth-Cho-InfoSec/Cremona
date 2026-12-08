@@ -1,8 +1,8 @@
 fun show(o: Option<Int64>): Int64 { match (o) { Some(v) -> v, None -> (0-1) as Int64, } }
 fun main() {
-    val b = Bytes::from_string("01234567");
-    val _w = b.write_u16_le(513, 0);
-    val v = b.view(0, 2);
+    var b = Bytes::from_string("01234567");
+    var _w = b.write_u16_le(513, 0);
+    var v = b.view(0, 2);
     println(v.len());
     println(show(v.u16_le(0)));
     println(show(v.u16_le(1)));

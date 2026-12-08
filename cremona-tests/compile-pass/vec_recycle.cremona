@@ -6,8 +6,8 @@ return
 println(v)
 }
 fun main() {
-val a = vec![1 as Int64, 2 as Int64, 3 as Int64]
-val b = vec![10 as Int64]
+var a = vec![1 as Int64, 2 as Int64, 3 as Int64]
+var b = vec![10 as Int64]
 show(a.clone().add(b.clone()))
 show(b.clone().add(a.clone()))
 show(a.clone().mul(b.clone()))

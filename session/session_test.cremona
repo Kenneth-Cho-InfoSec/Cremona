@@ -1,0 +1,10 @@
+import session::session_seal;
+import session::session_open;
+
+var tok = session_seal("uid=7;role=admin", "k123");
+let Ok(d) = session_open(tok.clone(), "k123") else { return 1; };
+if (d != "uid=7;role=admin") { return 1; }
+var bad = match (session_open(tok, "wrong")) { Ok(_) -> false, Err(_) -> true, };
+if (!bad) { return 1; }
+println("session ok: " + d);
+return 0;

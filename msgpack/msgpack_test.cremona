@@ -1,0 +1,30 @@
+import msgpack::pack_nil;
+import msgpack::pack_bool;
+import msgpack::pack_int;
+import msgpack::pack_str;
+import msgpack::unpack_at;
+
+var buf: Write<Vec<Int64>> = vec![];pack_int(&mut buf, 42);
+pack_int(&mut buf, -1000);
+pack_bool(&mut buf, true);
+pack_str(&mut buf, "cremona");
+pack_nil(&mut buf);
+
+var pos: Write<Int64> = 0;let Ok(s1) = unpack_at(&buf, pos) else { return 1; };
+pos = s1.next;
+if (s1.kind != 2 || s1.int_val != 42) { return 1; }
+
+let Ok(s2) = unpack_at(&buf, pos) else { return 1; };
+pos = s2.next;
+if (s2.kind != 2 || s2.int_val != -1000) { return 1; }
+
+let Ok(s3) = unpack_at(&buf, pos) else { return 1; };
+pos = s3.next;
+if (s3.kind != 1 || !s3.bool_val) { return 1; }
+
+let Ok(s4) = unpack_at(&buf, pos) else { return 1; };
+pos = s4.next;
+if (s4.kind != 3 || s4.str_val != "cremona") { return 1; }
+
+println("msgpack ok: " + to_string(s1.int_val) + " " + to_string(s2.int_val) + " " + s4.str_val);
+return 0;

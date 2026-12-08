@@ -4,7 +4,6 @@ use crate::source::Span;
 pub enum Tok {
     // Keywords (Stage A usable)
     Fun,
-    Val,
     Var,
     If,
     Else,
@@ -18,6 +17,13 @@ pub enum Tok {
     Continue,
     // Reserved but deferred (parsed as keyword, rejected in parser)
     Match,
+    Switch,
+    Case,
+    Default,
+    Guard,
+    And,
+    Or,
+    Not,
     Defer,
     Unless,
     Until,
@@ -129,8 +135,7 @@ pub struct Token {
 
 pub fn keyword(word: &str) -> Option<Tok> {
     Some(match word {
-        "fun" => Tok::Fun,
-        "val" => Tok::Val,
+        "fun" | "func" => Tok::Fun,
         "var" => Tok::Var,
         "if" => Tok::If,
         "else" => Tok::Else,
@@ -145,6 +150,13 @@ pub fn keyword(word: &str) -> Option<Tok> {
         "break" => Tok::Break,
         "continue" => Tok::Continue,
         "match" => Tok::Match,
+        "switch" => Tok::Switch,
+        "case" => Tok::Case,
+        "default" => Tok::Default,
+        "guard" => Tok::Guard,
+        "and" => Tok::And,
+        "or" => Tok::Or,
+        "not" => Tok::Not,
         "defer" => Tok::Defer,
         "unsafe" => Tok::Unsafe,
         "extern" => Tok::Extern,

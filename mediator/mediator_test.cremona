@@ -1,0 +1,15 @@
+import mediator::EventBus;
+import mediator::bus_new;
+import mediator::bus_publish;
+import mediator::bus_drain;
+
+var b: Write<EventBus> = bus_new();
+bus_publish(&mut b, "user.login", "alice");
+bus_publish(&mut b, "user.logout", "bob");
+bus_publish(&mut b, "user.login", "carol");
+
+var logins = bus_drain(&mut b, "user.login");
+if (logins.len() != 2 || logins[0] != "alice" || logins[1] != "carol") { return 1; }
+if (b.topics.len() != 1) { return 1; }
+println("mediator ok");
+return 0;

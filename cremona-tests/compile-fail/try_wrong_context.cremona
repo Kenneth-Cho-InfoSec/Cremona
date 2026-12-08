@@ -3,6 +3,6 @@ fun get(): Result<Int32, String> {
 }
 
 fun main() {
-    val x = get()?;
+    var x = get()?;
     println(x)
 }

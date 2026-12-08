@@ -6,7 +6,7 @@ fun main() {
     for (x in v) {
         println(x)
     }
-    val p = match (v.pop()) {
+    var p = match (v.pop()) {
         Some(x) -> x,
         None -> 0.0 - 1.0,
     }

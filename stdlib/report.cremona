@@ -8,19 +8,19 @@ pub fun report_new(): Report { return Report { lines: vec![] }; }
 pub fun report_line(r: &mut Report, line: String) { (*r).lines.push(line); }
 
 pub fun report_render(r: &Report): String {
-    var out = "";
+    var out: Write<String> = "";
     for (line in (*r).lines) { out = out + line + "\n"; }
     return out;
 }
 pub fun report_len(r: &Report): Int64 { return (*r).lines.len(); }
 
 pub fun model_table_latex(fit: &LmFit): String {
-    var out = "\\begin{tabular}{lrrr}\n";
+    var out: Write<String> = "\\begin{tabular}{lrrr}\n";
     out = out + "term and coef and se and z \\\\\n";
     out = out + "\\hline\n";
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i < fit.names.len()) {
-        val z = fit.coef[i] / fit.se[i];
+        var z = fit.coef[i] / fit.se[i];
         out = out + fit.names[i] + " and " + to_string(fit.coef[i]) + " and " + to_string(fit.se[i]) + " and " + to_string(z) + " \\\\\n";
         i = i + 1;
     }
@@ -29,10 +29,10 @@ pub fun model_table_latex(fit: &LmFit): String {
 }
 
 pub fun model_table_html(fit: &LmFit): String {
-    var out = "<table><tr><th>term</th><th>coef</th><th>se</th><th>z</th></tr>";
-    var i: Int64 = 0;
+    var out: Write<String> = "<table><tr><th>term</th><th>coef</th><th>se</th><th>z</th></tr>";
+    var i: Write<Int64> = 0;
     while (i < fit.names.len()) {
-        val z = fit.coef[i] / fit.se[i];
+        var z = fit.coef[i] / fit.se[i];
         out = out + "<tr><td>" + fit.names[i] + "</td><td>" + to_string(fit.coef[i]) + "</td><td>" + to_string(fit.se[i]) + "</td><td>" + to_string(z) + "</td></tr>";
         i = i + 1;
     }

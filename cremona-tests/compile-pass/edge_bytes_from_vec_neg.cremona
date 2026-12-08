@@ -1,7 +1,7 @@
 fun show(o: Option<Int64>): Int64 { match (o) { Some(v) -> v, None -> (0-1) as Int64, } }
 fun main() {
-    val xs: Vec<Int64> = vec![0-1, 256, 257];
-    val b = Bytes::from_vec(&xs);
+    var xs: Vec<Int64> = vec![0-1, 256, 257];
+    var b = Bytes::from_vec(&xs);
     println(show(b.u8(0)));
     println(show(b.u8(1)));
     println(show(b.u8(2)));

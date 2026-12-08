@@ -1,0 +1,33 @@
+import lpeg::PegGrammar;
+import lpeg::peg_new;
+import lpeg::p_lit;
+import lpeg::p_range;
+import lpeg::p_seq;
+import lpeg::p_plus;
+import lpeg::p_opt;
+import lpeg::p_alt;
+import lpeg::p_throw;
+import lpeg::p_match;
+import lpeg::p_match_label;
+
+var g: Write<PegGrammar> = peg_new();
+var minus = p_lit(&mut g, "-");
+var sign = p_opt(&mut g, minus);
+var d = p_range(&mut g, 48, 57);
+var digits = p_plus(&mut g, d);
+var int_pat = p_seq(&mut g, sign, digits);
+
+var end1 = p_match(&g, int_pat, "-1234abc");
+println(end1);
+if (end1 != 5) { return 1; }
+if (p_match(&g, int_pat, "abc") >= 0) { return 1; }
+
+// Nested p_throw inside seq/alt must propagate its label
+var eq_lit = p_lit(&mut g, "=");
+var err_val = p_throw(&mut g, "expected_digit_after_eq");
+var rhs = p_alt(&mut g, digits, err_val);
+var assign = p_seq(&mut g, eq_lit, rhs);
+var res = p_match_label(&g, assign, "=xyz");
+if (res.end_pos >= 0 || res.error_label != "expected_digit_after_eq") { return 1; }
+println("lpeg label ok: " + res.error_label);
+return 0;

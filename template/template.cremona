@@ -1,0 +1,74 @@
+module template;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::str::str_replace;
+
+// leafo/etlua-inspired template renderer:
+// supports <%= var %> (HTML-escaped), <%- var %> (raw), and {% if key %}...{% else %}...{% endif %}.
+
+fun html_escape(s: String): String {
+    var out: Write<String> = str_replace(s, "&", "&amp;");
+    out = str_replace(out, "<", "&lt;");
+    out = str_replace(out, ">", "&gt;");
+    out = str_replace(out, "\"", "&quot;");
+    return out;
+}
+
+fun find_substr(s: &String, pat: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var pn: Write<Int64> = bytes_len(&pat);    if (pn == 0) { return start; }
+    var i: Write<Int64> = start;
+    while (i + pn <= n) {
+        var sl = match (bytes_slice(s, i, i + pn)) { Some(v) -> v, None -> "", };
+        if (sl == pat) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun lookup(keys: &Vec<String>, vals: &Vec<String>, k: &String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < (*keys).len()) {
+        if ((*keys)[i] == *k) { return Some((*vals)[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun render_et(tmpl: String, keys: &Vec<String>, vals: &Vec<String>): String {
+    var work: Write<String> = tmpl;
+    // Process {% if key %}...{% else %}...{% endif %} blocks
+    loop {
+        var if_start = find_substr(&work, "{% if ", 0);
+        if (if_start < 0) { break; }
+        var if_end = find_substr(&work, " %}", if_start + 6);
+        if (if_end < 0) { break; }
+        var cond_key = match (bytes_slice(&work, if_start + 6, if_end)) { Some(v) -> v, None -> "", };
+        var endif_pos = find_substr(&work, "{% endif %}", if_end + 3);
+        if (endif_pos < 0) { break; }
+        var block = match (bytes_slice(&work, if_end + 3, endif_pos)) { Some(v) -> v, None -> "", };
+        var else_pos = find_substr(&block, "{% else %}", 0);
+        var then_part = if (else_pos >= 0) {
+            match (bytes_slice(&block, 0, else_pos)) { Some(v) -> v, None -> "", }
+        } else { block.clone() };
+        var else_part = if (else_pos >= 0) {
+            match (bytes_slice(&block, else_pos + 10, bytes_len(&block))) { Some(v) -> v, None -> "", }
+        } else { "" };
+        var truthy = match (lookup(keys, vals, &cond_key)) {
+            Some(v) -> v != "" && v != "false" && v != "0",
+            None -> false,
+        };
+        var chosen = if (truthy) { then_part } else { else_part };
+        var before = match (bytes_slice(&work, 0, if_start)) { Some(v) -> v, None -> "", };
+        var after = match (bytes_slice(&work, endif_pos + 11, bytes_len(&work))) { Some(v) -> v, None -> "", };
+        work = before + chosen + after;
+    }
+
+    var i: Write<Int64> = 0;
+    while (i < (*keys).len()) {
+        work = str_replace(work, "<%- " + (*keys)[i] + " %>", (*vals)[i]);
+        work = str_replace(work, "<%= " + (*keys)[i] + " %>", html_escape((*vals)[i]));
+        i = i + 1;
+    }
+    return work;
+}

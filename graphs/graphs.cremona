@@ -1,0 +1,113 @@
+module graphs;
+
+import heap::MinHeap;
+import heap::heap_new;
+import heap::heap_push;
+import heap::heap_pop;
+import heap::heap_len;
+
+// Yonaba/luagraphs-inspired weighted directed graph: BFS, DFS, Dijkstra shortest path.
+
+pub struct WGraph {
+    n_nodes: Int64,
+    adj_to: Vec<Vec<Int64>>,
+    adj_w: Vec<Vec<Int64>>,
+}
+
+pub fun wgraph_new(n_nodes: Int64): WGraph {
+    var ato: Write<Vec<Vec<Int64>>> = vec![];    var aw: Write<Vec<Vec<Int64>>> = vec![];    var i: Write<Int64> = 0;
+    while (i < n_nodes) {
+        ato.push(vec![]);
+        aw.push(vec![]);
+        i = i + 1;
+    }
+    WGraph { n_nodes: n_nodes, adj_to: ato, adj_w: aw }
+}
+
+pub fun wgraph_add_edge(g: &mut WGraph, u: Int64, v: Int64, w: Int64) {
+    if (u >= 0 && u < (*g).n_nodes && v >= 0 && v < (*g).n_nodes) {
+        var rto = (*g).adj_to[u];
+        rto.push(v);
+        (*g).adj_to[u] = rto;
+        var rw = (*g).adj_w[u];
+        rw.push(w);
+        (*g).adj_w[u] = rw;
+    }
+}
+
+pub fun bfs(g: &WGraph, start: Int64): Vec<Int64> {
+    var order: Write<Vec<Int64>> = vec![];    if (start < 0 || start >= g.n_nodes) { return order; }
+    var vis: Write<Vec<Bool>> = vec![];    var i: Write<Int64> = 0;
+    while (i < g.n_nodes) { vis.push(false); i = i + 1; }
+    var q: Write<Vec<Int64>> = vec![start];    vis[start] = true;
+    var qh: Write<Int64> = 0;
+    while (qh < q.len()) {
+        var u = q[qh];
+        qh = qh + 1;
+        order.push(u);
+        var nbrs = g.adj_to[u];
+        var j: Write<Int64> = 0;
+        while (j < nbrs.len()) {
+            var v = nbrs[j];
+            if (!vis[v]) {
+                vis[v] = true;
+                q.push(v);
+            }
+            j = j + 1;
+        }
+    }
+    return order;
+}
+
+pub fun dfs(g: &WGraph, start: Int64): Vec<Int64> {
+    var order: Write<Vec<Int64>> = vec![];    if (start < 0 || start >= g.n_nodes) { return order; }
+    var vis: Write<Vec<Bool>> = vec![];    var i: Write<Int64> = 0;
+    while (i < g.n_nodes) { vis.push(false); i = i + 1; }
+    var st: Write<Vec<Int64>> = vec![start];    while (st.len() > 0) {
+        let Some(u) = st.pop() else { break; };
+        if (!vis[u]) {
+            vis[u] = true;
+            order.push(u);
+            var nbrs = g.adj_to[u];
+            var j: Write<Int64> = nbrs.len() - 1;
+            while (j >= 0) {
+                var v = nbrs[j];
+                if (!vis[v]) {
+                    st.push(v);
+                }
+                j = j - 1;
+            }
+        }
+    }
+    return order;
+}
+
+pub fun dijkstra(g: &WGraph, src: Int64): Vec<Int64> {
+    var inf: Write<Int64> = 999999999;    var dist: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < g.n_nodes) { dist.push(inf); i = i + 1; }
+    if (src < 0 || src >= g.n_nodes) { return dist; }
+    dist[src] = 0;
+    var pq: Write<MinHeap> = heap_new();
+    pq = heap_push(pq, 0, src);
+    while (heap_len(&pq) > 0) {
+        var pop_res = heap_pop(pq);
+        var maybe = pop_res.item;
+        pq = pop_res.heap;
+        let Some(it) = maybe else { break; };
+        if (it.prio <= dist[it.id]) {
+            var nbrs = g.adj_to[it.id];
+            var wts = g.adj_w[it.id];
+            var j: Write<Int64> = 0;
+            while (j < nbrs.len()) {
+                var v = nbrs[j];
+                var nd = it.prio + wts[j];
+                if (nd < dist[v]) {
+                    dist[v] = nd;
+                    pq = heap_push(pq, nd, v);
+                }
+                j = j + 1;
+            }
+        }
+    }
+    return dist;
+}

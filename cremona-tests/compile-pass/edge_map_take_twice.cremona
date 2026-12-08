@@ -1,6 +1,6 @@
 fun main() {
-    var m: Map<String,Int64> = Map<String,Int64>::new();
-    val _ins1 = m.insert("a", 7);
+    var m: Write<Map<String,Int64>> = Map<String,Int64>::new();
+    var _ins1 = m.insert("a", 7);
     match (m.take("a")) { Some(v) -> println(v), None -> println(-1), }
     match (m.take("a")) { Some(v) -> println(v), None -> println(-1), }
     println(m.len());

@@ -139,7 +139,6 @@ impl<'a> Lexer<'a> {
                             Tok::Semi
                                 | Tok::RBrace
                                 | Tok::Fun
-                                | Tok::Val
                                 | Tok::Var
                                 | Tok::If
                                 | Tok::While
@@ -775,8 +774,12 @@ impl<'a> Lexer<'a> {
         if three == Some((b'&', b'm', b'u')) {
             // handled below with lookahead for "mut"
         }
-        if three == Some((b'.', b'.', b'=')) {
+        if three == Some((b'.', b'.', b'=')) || three == Some((b'.', b'.', b'.')) {
             self.push(Tok::DotDotEq, s, s + 3);
+            return s + 3;
+        }
+        if three == Some((b'.', b'.', b'<')) {
+            self.push(Tok::DotDot, s, s + 3);
             return s + 3;
         }
         match two {

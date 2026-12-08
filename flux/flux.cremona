@@ -1,0 +1,63 @@
+module flux;
+
+// rxi/flux-inspired multi-tween group manager.
+
+pub struct FluxItem {
+    id: Int64,
+    start_v: Float64,
+    delta: Float64,
+    duration: Float64,
+    elapsed: Float64,
+    delay: Float64,
+    current: Float64,
+    done: Bool,
+}
+
+pub struct FluxGroup {
+    items: Vec<FluxItem>,
+}
+
+pub fun flux_new(): FluxGroup {
+    FluxGroup { items: vec![] }
+}
+
+pub fun flux_to(fg: &mut FluxGroup, id: Int64, start_v: Float64, target_v: Float64, duration: Float64, delay: Float64) {
+    (*fg).items.push(FluxItem {
+        id: id, start_v: start_v, delta: target_v - start_v,
+        duration: duration, elapsed: 0.0, delay: delay, current: start_v, done: false,
+    });
+}
+
+pub fun flux_update(fg: &mut FluxGroup, dt: Float64) {
+    var i: Write<Int64> = 0;
+    while (i < (*fg).items.len()) {
+        var it = (*fg).items[i];
+        if (!it.done) {
+            var rem: Write<Float64> = dt;
+            var ndelay: Write<Float64> = it.delay;
+            if (ndelay > 0.0) {
+                if (rem <= ndelay) { ndelay = ndelay - rem; rem = 0.0; }
+                else { rem = rem - ndelay; ndelay = 0.0; }
+            }
+            var nelapsed: Write<Float64> = it.elapsed + rem;
+            var ndone: Write<Bool> = false;
+            if (nelapsed >= it.duration) { nelapsed = it.duration; ndone = true; }
+            var u = if (it.duration > 0.0) { nelapsed / it.duration } else { 1.0 };
+            var cur = it.start_v + it.delta * u;
+            (*fg).items[i] = FluxItem {
+                id: it.id, start_v: it.start_v, delta: it.delta,
+                duration: it.duration, elapsed: nelapsed, delay: ndelay, current: cur, done: ndone,
+            };
+        }
+        i = i + 1;
+    }
+}
+
+pub fun flux_get(fg: &FluxGroup, id: Int64): Option<Float64> {
+    var i: Write<Int64> = 0;
+    while (i < fg.items.len()) {
+        if (fg.items[i].id == id) { return Some(fg.items[i].current); }
+        i = i + 1;
+    }
+    return None;
+}

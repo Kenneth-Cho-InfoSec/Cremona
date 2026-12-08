@@ -1,0 +1,15 @@
+import bitop::bit_band;
+import bitop::bit_bor;
+import bitop::bit_bxor;
+import bitop::bit_lshift;
+import bitop::bit_rshift;
+import bitop::bit_ror;
+
+if (bit_band(12, 10) != 8) { return 1; }
+if (bit_bor(12, 10) != 14) { return 1; }
+if (bit_bxor(12, 10) != 6) { return 1; }
+if (bit_lshift(1, 5) != 32) { return 1; }
+if (bit_rshift(32, 3) != 4) { return 1; }
+if (bit_ror(1, 1) != 2147483648) { return 1; }
+println("bitop ok");
+return 0;

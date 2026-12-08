@@ -140,7 +140,7 @@ pub fn ty_has_error(ty: &Ty) -> bool {
     match ty {
         Ty::Error => true,
         Ty::Generic { args, .. } => args.iter().any(ty_has_error),
-        Ty::Reference { inner, .. } => ty_has_error(inner),
+        Ty::Reference { inner, .. } | Ty::Pointer { inner } => ty_has_error(inner),
         _ => false,
     }
 }
@@ -500,7 +500,7 @@ fn is_builtin_type_name(name: &str) -> bool {
 fn stmt_tree_has_return(s: &Stmt) -> bool {
     match s {
         Stmt::Return { .. } => true,
-        Stmt::Val { init, .. } | Stmt::Var { init, .. } => expr_tree_has_return(init),
+        Stmt::Var { init, .. } => expr_tree_has_return(init),
         Stmt::Expr { expr, .. } => expr_tree_has_return(expr),
         Stmt::If {
             cond,
@@ -561,6 +561,7 @@ fn expr_tree_has_return(e: &Expr) -> bool {
         | ExprKind::Cast { expr, .. }
         | ExprKind::AsUnit { expr, .. }
         | ExprKind::AddrOf { expr, .. }
+        | ExprKind::RawAddrOf { expr }
         | ExprKind::Field { base: expr, .. }
         | ExprKind::OptField { base: expr, .. }
         | ExprKind::Try { expr } => expr_tree_has_return(expr),
@@ -645,6 +646,14 @@ impl Cx {
             Place::Field { base, .. } => Self::place_has_index(base),
             Place::Deref { inner, .. } => Self::place_has_index(inner),
             Place::Var(_, _) => false,
+        }
+    }
+
+    fn place_root_var(p: &Place) -> Option<&str> {
+        match p {
+            Place::Var(name, _) => Some(name.as_str()),
+            Place::Field { base, .. } | Place::Index { base, .. } => Self::place_root_var(base),
+            Place::Deref { .. } => None,
         }
     }
 
@@ -791,6 +800,25 @@ impl Cx {
             },
             Place::Field { base, field, span } => {
                 let (bt, bmut, _) = self.check_place(base)?;
+                // Primary `.value` deref for Pointer<T> and Reference<T>/MutableReference<T>.
+                if field == "value" {
+                    if let Ty::Pointer { inner } = bt {
+                        return Some((*inner.clone(), true, Dim::dimensionless()));
+                    }
+                    if let Ty::Reference { mutable, inner, .. } = &bt {
+                        let has_value_field = match inner.as_ref() {
+                            Ty::Struct(sn) => self
+                                .structs
+                                .get(sn)
+                                .map(|d| d.fields.iter().any(|(f, _)| f == "value"))
+                                .unwrap_or(false),
+                            _ => false,
+                        };
+                        if !has_value_field {
+                            return Some((inner.as_ref().clone(), *mutable, Dim::dimensionless()));
+                        }
+                    }
+                }
                 // Auto-deref: field access through a reference resolves into
                 // the referent struct (mirrors the expression-position rule).
                 // Mutability then comes from the borrow (`&mut`), not the
@@ -831,6 +859,7 @@ impl Cx {
             Place::Deref { inner, span } => {
                 let (bt, _, bdim) = self.check_place(inner)?;
                 match bt {
+                    Ty::Pointer { inner } => Some((*inner.clone(), true, bdim)),
                     Ty::Reference {
                         mutable: true,
                         inner,
@@ -840,7 +869,7 @@ impl Cx {
                         self.err(
                             "E0201",
                             *span,
-                            "cannot assign through a shared (`&`) reference; use `&mut`",
+                            "cannot assign through a read-only `Reference<T>`; use `MutableReference<T>` (or `&mut`)",
                             None,
                         );
                         None
@@ -1328,6 +1357,7 @@ impl Cx {
             Ty::Struct(n) | Ty::Enum(n) => n.clone(),
             // No nested references in 0.1.0; total fallback.
             Ty::Reference { .. } => "ref".to_string(),
+            Ty::Pointer { .. } => "ptr".to_string(),
             Ty::Generic { base, args } => Self::inst_key(base, args),
             // Unreachable on success paths (errors abort before lowering).
             Ty::Error => "error".to_string(),
@@ -1358,6 +1388,21 @@ impl Cx {
                 Ty::Reference {
                     lifetime: lifetime.clone(),
                     mutable: *mutable,
+                    inner: Box::new(r),
+                }
+            }
+            Ty::Pointer { inner } => {
+                let r = self.resolve_ty(inner, span);
+                if has_ref(&r) {
+                    self.err(
+                        "E0201",
+                        span,
+                        "references inside `Pointer<T>` are not supported",
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                Ty::Pointer {
                     inner: Box::new(r),
                 }
             }
@@ -1425,6 +1470,18 @@ impl Cx {
                             );
                             Ty::Error
                         }
+                    }
+                    ("Read", _) | ("Write", _) => {
+                        self.err(
+                            "E0201",
+                            span,
+                            format!(
+                                "`{}<T>` is a binding permission qualifier and cannot be nested or used as a value/return type",
+                                base
+                            ),
+                            Some("use `Read<T>` or `Write<T>` only on `var` bindings, `global var`, or function parameters".into()),
+                        );
+                        Ty::Error
                     }
                     _ if array_rank(base).is_some() && resolved.len() == 1 => {
                         let t = Ty::Generic {
@@ -1645,6 +1702,33 @@ impl Cx {
         color.insert(name.to_string(), 2);
     }
 
+    /// Resolve a binding/parameter type annotation, extracting an optional
+    /// compiler-level permission qualifier (`Read<T>` -> `Some(false)`,
+    /// `Write<T>` -> `Some(true)`). Returns `(resolved_inner_ty, explicit_write)`.
+    fn resolve_binding_ty(&mut self, ty: &Ty, span: Span) -> (Ty, Option<bool>) {
+        if let Ty::Generic { base, args } = ty {
+            if base == "Read" || base == "Write" {
+                let is_write = base == "Write";
+                if args.len() != 1 {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!(
+                            "`{}<T>` expects exactly 1 type argument, found {}",
+                            base,
+                            args.len()
+                        ),
+                        Some(format!("write `{}<T>` around a single type", base)),
+                    );
+                    return (Ty::Error, Some(is_write));
+                }
+                let inner = self.resolve_ty(&args[0], span);
+                return (inner, Some(is_write));
+            }
+        }
+        (self.resolve_ty(ty, span), None)
+    }
+
     /// Phase 3: resolve function parameter/return types in place + refresh sigs.
     fn resolve_sigs(&mut self, prog: &mut Program) {
         for f in &mut prog.funs {
@@ -1653,7 +1737,30 @@ impl Cx {
             self.set_mod(&m);
             for p in &mut f.params {
                 let r = p.ty.clone();
-                p.ty = self.resolve_ty(&r, p.span);
+                let (resolved_ty, opt_write) = self.resolve_binding_ty(&r, p.span);
+                if m.is_empty()
+                    && self.mode == Mode::Exp
+                    && opt_write.is_none()
+                    && !matches!(resolved_ty, Ty::Reference { .. } | Ty::Error)
+                {
+                    self.err(
+                        "E0201",
+                        p.span,
+                        format!(
+                            "parameter `{}` in `mode exp` requires an explicit `Read<T>` or `Write<T>` permission",
+                            p.name
+                        ),
+                        Some(format!(
+                            "write `{}: Read<{}>` or `{}: Write<{}>`",
+                            p.name,
+                            resolved_ty.name(),
+                            p.name,
+                            resolved_ty.name()
+                        )),
+                    );
+                }
+                p.ty = resolved_ty;
+                p.mutable = opt_write.unwrap_or(false);
             }
             let r = f.ret.clone();
             f.ret = self.resolve_ty(&r, f.ret_span);
@@ -1706,13 +1813,31 @@ impl Cx {
                 continue;
             }
             let r = g.ty.clone();
-            g.ty = self.resolve_ty(&r, g.name_span);
+            let (resolved_ty, opt_write) = self.resolve_binding_ty(&r, g.name_span);
+            if self.mode == Mode::Exp && opt_write.is_none() && !ty_has_error(&resolved_ty) {
+                self.err(
+                    "E0201",
+                    g.name_span,
+                    format!(
+                        "global `{}` in `mode exp` requires an explicit `Read<T>` or `Write<T>` permission",
+                        g.name
+                    ),
+                    Some(format!(
+                        "write `global var {}: Read<{}> = ...` or `Write<{}>`",
+                        g.name,
+                        resolved_ty.name(),
+                        resolved_ty.name()
+                    )),
+                );
+            }
+            g.ty = resolved_ty;
+            let is_mut = opt_write.unwrap_or(false);
             if ty_has_error(&g.ty) {
                 self.globals.insert(
                     g.name.clone(),
                     GlobalInfo {
                         ty: Ty::Error,
-                        mutable: g.mutable,
+                        mutable: is_mut,
                     },
                 );
                 continue;
@@ -1744,7 +1869,7 @@ impl Cx {
                     g.name.clone(),
                     GlobalInfo {
                         ty: Ty::Error,
-                        mutable: g.mutable,
+                        mutable: is_mut,
                     },
                 );
                 continue;
@@ -1753,7 +1878,7 @@ impl Cx {
                 g.name.clone(),
                 GlobalInfo {
                     ty: g.ty.clone(),
-                    mutable: g.mutable,
+                    mutable: is_mut,
                 },
             );
         }
@@ -1982,12 +2107,13 @@ impl Cx {
                     })
             }
             ExprKind::Try { expr } => self.contains_local_borrow(expr, params),
+            ExprKind::RawAddrOf { .. } => false,
         }
     }
 
     fn stmt_has_local_borrow(&self, s: &Stmt, params: &std::collections::HashSet<String>) -> bool {
         match s {
-            Stmt::Val { init, .. } | Stmt::Var { init, .. } => {
+            Stmt::Var { init, .. } => {
                 self.contains_local_borrow(init, params)
             }
             Stmt::Expr { expr, .. } => self.contains_local_borrow(expr, params),
@@ -2129,7 +2255,7 @@ impl Cx {
                 p.name.clone(),
                 Local {
                     ty: p.ty.clone(),
-                    mutable: false,
+                    mutable: p.mutable,
                     dim: pdim.clone(),
                 },
             );
@@ -2241,16 +2367,65 @@ impl Cx {
     /// Returns how the statement exits (Normal, or diverging Return/Break/Continue).
     fn check_stmt(&mut self, s: &Stmt, ret_ty: &Ty) -> Flow {
         match s {
-            Stmt::Val {
+            Stmt::Var {
                 id,
                 name,
                 name_span,
                 ty,
                 unit,
                 init,
+                synthetic,
+                synthetic_writable,
                 span,
             } => {
-                let aty = ty.as_ref().map(|t| self.resolve_ty(t, *name_span));
+                let (aty, explicit_write) = match ty.as_ref() {
+                    Some(t) => {
+                        let (rt, p) = self.resolve_binding_ty(t, *name_span);
+                        (Some(rt), p)
+                    }
+                    None => (None, None),
+                };
+                if !*synthetic && self.cur_module.is_empty() && self.mode == Mode::Exp {
+                    match (&aty, explicit_write) {
+                        (None, _) => {
+                            self.err(
+                                "E0201",
+                                *name_span,
+                                format!(
+                                    "declaration of `{}` in `mode exp` requires an explicit type and permission (`Read<T>` or `Write<T>`)",
+                                    name
+                                ),
+                                Some(format!(
+                                    "write `var {}: Read<T> = ...` or `var {}: Write<T> = ...`",
+                                    name, name
+                                )),
+                            );
+                        }
+                        (Some(inner), None) if !ty_has_error(inner) => {
+                            self.err(
+                                "E0201",
+                                *name_span,
+                                format!(
+                                    "declaration of `{}` in `mode exp` requires an explicit `Read<T>` or `Write<T>` permission",
+                                    name
+                                ),
+                                Some(format!(
+                                    "write `var {}: Read<{}> = ...` or `var {}: Write<{}> = ...`",
+                                    name,
+                                    inner.name(),
+                                    name,
+                                    inner.name()
+                                )),
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+                let is_mutable = if *synthetic {
+                    *synthetic_writable
+                } else {
+                    explicit_write.unwrap_or(false)
+                };
                 // Annotated positions feed constructor inference via `expected`.
                 // Unannotated bindings inherit the ambient expectation (so
                 // desugared temporaries like comprehension accumulators see
@@ -2268,14 +2443,6 @@ impl Cx {
                     None => self.check_expr(init),
                 };
                 self.expected = saved_exp;
-                if it == Ty::Unit {
-                    self.err(
-                        "E0201",
-                        *span,
-                        format!("cannot initialize `{}` with a `()` value", name),
-                        Some("Unit carries no data; call the function for effects instead".into()),
-                    );
-                }
                 if it == Ty::Unit {
                     self.err(
                         "E0201",
@@ -2352,122 +2519,7 @@ impl Cx {
                         name.clone(),
                         Local {
                             ty: decl_ty.clone(),
-                            mutable: false,
-                            dim: bdim,
-                        },
-                    );
-                }
-                Flow::Normal
-            }
-            Stmt::Var {
-                id,
-                name,
-                name_span,
-                ty,
-                unit,
-                init,
-                span,
-            } => {
-                let aty = ty.as_ref().map(|t| self.resolve_ty(t, *name_span));
-                // Annotated positions feed constructor inference via `expected`.
-                // Unannotated bindings inherit the ambient expectation (so
-                // desugared temporaries like comprehension accumulators see
-                // the outer annotation); an annotation always wins.
-                let saved_exp = self.expected.clone();
-                if aty.is_some() {
-                    self.expected = aty.clone();
-                }
-                // Constructors (`None`, `Some`/`Ok`/`Err`) check against the
-                // annotation when present.
-                let it = match self.ctor_use(init) {
-                    Some((cn, cargs)) => {
-                        self.check_ctor_call(init.id, init.span, &cn, &cargs, aty.as_ref())
-                    }
-                    None => self.check_expr(init),
-                };
-                self.expected = saved_exp;
-                if it == Ty::Unit {
-                    self.err(
-                        "E0201",
-                        *span,
-                        format!("cannot initialize `{}` with a `()` value", name),
-                        Some("Unit carries no data; call the function for effects instead".into()),
-                    );
-                }
-                if it == Ty::Unit {
-                    self.err(
-                        "E0201",
-                        *span,
-                        format!("cannot initialize `{}` with a `()` value", name),
-                        Some("Unit carries no data; call the function for effects instead".into()),
-                    );
-                }
-                let decl_ty = match aty.as_ref() {
-                    Some(t) => {
-                        if *t != it && !ty_has_error(t) && !ty_has_error(&it) {
-                            self.err(
-                                "E0201",
-                                *span,
-                                format!(
-                                    "variable `{}` declared as {}, but initializer is {}",
-                                    name,
-                                    t.name(),
-                                    it.name()
-                                ),
-                                None,
-                            );
-                        }
-                        t.clone()
-                    }
-                    None => it.clone(),
-                };
-                // Record the resolved declared type for codegen (the AST
-                // annotation may still hold an unresolved nominal type).
-                self.types.insert(*id, decl_ty.clone());
-                // Units: same rule as `val` (see above).
-                let want = self.eval_unit(unit);
-                if unit.is_some()
-                    && !matches!(decl_ty, Ty::Int32 | Ty::Int64 | Ty::Float64)
-                    && !ty_has_error(&decl_ty)
-                {
-                    self.err(
-                        "E0201",
-                        *span,
-                        format!("units apply to numeric types, not {}", decl_ty.name()),
-                        None,
-                    );
-                }
-                let idim = self.dim_of(init.id);
-                let bdim = if unit.is_some() {
-                    self.unify_dim(init, &want, *span, &format!("variable `{}`", name));
-                    want
-                } else {
-                    idim
-                };
-                self.set_dim(*id, bdim.clone());
-                if self.locals.last().unwrap().contains_key(name) {
-                    self.err(
-                        "E0401",
-                        *name_span,
-                        format!("duplicate local `{}` in the same scope", name),
-                        None,
-                    );
-                } else {
-                    if self.locals[..self.locals.len() - 1]
-                        .iter()
-                        .any(|m| m.contains_key(name))
-                    {
-                        self.warn(
-                            "W1004",
-                            *name_span,
-                            format!("`{}` shadows an outer binding", name),
-                        );
-                    }
-                    self.locals.last_mut().unwrap().insert(
-                        name.clone(),
-                        Local {
-                            ty: decl_ty.clone(),
-                            mutable: true,
+                            mutable: is_mutable,
                             dim: bdim,
                         },
                     );
@@ -3476,7 +3528,7 @@ impl Cx {
                         Ty::Bool
                     }
                     UnOp::Deref => match t {
-                        Ty::Reference { inner, .. } => {
+                        Ty::Reference { inner, .. } | Ty::Pointer { inner } => {
                             let d = self.dim_of(expr.id);
                             self.set_dim(e.id, d);
                             *inner.clone()
@@ -3516,11 +3568,27 @@ impl Cx {
                     None => Ty::Unit,
                     Some((pt, mutable, pdim)) => {
                         if !mutable {
+                            let help = if let Some(root_name) = Self::place_root_var(target) {
+                                let rty = self.lookup(root_name).map(|l| l.ty.name()).or_else(|| {
+                                    self.globals.get(root_name).map(|g| g.ty.name())
+                                });
+                                match rty {
+                                    Some(tn) if !tn.contains('<') || !tn.starts_with('<') => {
+                                        format!(
+                                            "declare `{}` as `Write<{}>`, e.g. `var {}: Write<{}> = ...`",
+                                            root_name, tn, root_name, tn
+                                        )
+                                    }
+                                    _ => "declare the binding as `Write<T>` (e.g. `var x: Write<T> = ...`) or use `&mut`".into(),
+                                }
+                            } else {
+                                "declare the binding as `Write<T>` (e.g. `var x: Write<T> = ...`) or use `&mut`".into()
+                            };
                             self.err(
                                 "E0205",
                                 e.span,
-                                "cannot assign through this place (immutable binding or shared reference)",
-                                Some("use `var` bindings and `&mut` for mutation".into()),
+                                "cannot assign to `Read<T>` binding or through shared (`&`) reference",
+                                Some(help),
                             );
                         }
                         // Plain assignment resolves the place first and gives
@@ -3752,8 +3820,8 @@ impl Cx {
                                         self.err(
                                             "E0205",
                                             *span,
-                                            "cannot write asm output to immutable `val`",
-                                            None,
+                                            "cannot write asm output to `Read<T>` binding",
+                                            Some("declare the binding as `Write<T>`".into()),
                                         );
                                     }
                                     if !ty_has_error(&t)
@@ -4559,7 +4627,22 @@ impl Cx {
                         );
                         Ty::Error
                     }
+                    Ty::Pointer { inner } if field == "value" => *inner.clone(),
                     Ty::Reference { inner, .. } => {
+                        // Primary `.value` deref when inner is not a struct with a `value` field.
+                        if field == "value" {
+                            let has_value_field = match inner.as_ref() {
+                                Ty::Struct(sn) => self
+                                    .structs
+                                    .get(sn)
+                                    .map(|d| d.fields.iter().any(|(f, _)| f == "value"))
+                                    .unwrap_or(false),
+                                _ => false,
+                            };
+                            if !has_value_field {
+                                return self.insert(e.id, *inner.clone());
+                            }
+                        }
                         // Auto-deref for field access through references.
                         match inner.as_ref() {
                             Ty::Struct(sn) => match self.structs.get(sn).cloned() {
@@ -4621,7 +4704,7 @@ impl Cx {
                             "E0303",
                             e.span,
                             "cannot borrow a temporary value (it would dangle)",
-                            Some("bind it with `val`/`var` first".into()),
+                            Some("bind it with `var` first".into()),
                         );
                         Ty::Error
                     }
@@ -4637,19 +4720,52 @@ impl Cx {
                                     .unwrap_or(false),
                             };
                             if !ok {
+                                let tn = self
+                                    .lookup(&root)
+                                    .map(|l| l.ty.name())
+                                    .or_else(|| self.globals.get(&root).map(|g| g.ty.name()))
+                                    .unwrap_or_else(|| "T".to_string());
                                 self.err(
                                     "E0205",
                                     e.span,
-                                    format!("cannot mutably borrow immutable `{}`", root),
-                                    Some("declare it with `var`".into()),
+                                    format!("cannot mutably borrow `Read<T>` binding `{}`", root),
+                                    Some(format!(
+                                        "declare `{}` as `Write<{}>`, e.g. `var {}: Write<{}> = ...`",
+                                        root, tn, root, tn
+                                    )),
                                 );
                                 return self.insert(e.id, Ty::Error);
                             }
                         }
                         let inner = self.check_expr(expr);
-                        Ty::Reference {
-                            lifetime: None,
-                            mutable: *mutable,
+                        if !*mutable && matches!(self.expected, Some(Ty::Pointer { .. })) {
+                            Ty::Pointer {
+                                inner: Box::new(inner),
+                            }
+                        } else {
+                            Ty::Reference {
+                                lifetime: None,
+                                mutable: *mutable,
+                                inner: Box::new(inner),
+                            }
+                        }
+                    }
+                }
+            }
+            ExprKind::RawAddrOf { expr } => {
+                match Self::borrow_root(expr) {
+                    None => {
+                        self.err(
+                            "E0303",
+                            e.span,
+                            "cannot take address of a temporary value",
+                            Some("bind it with `var` first".into()),
+                        );
+                        Ty::Error
+                    }
+                    Some(_) => {
+                        let inner = self.check_expr(expr);
+                        Ty::Pointer {
                             inner: Box::new(inner),
                         }
                     }
@@ -9451,6 +9567,370 @@ impl Cx {
                 );
             }
             return self.io_result_int();
+        } else if name == "fs_exists" || name == "fs_is_dir" || name == "fs_is_file" {
+            if hermetic() {
+                self.err("E0401", span, format!("`{}` is denied in hermetic runs (filesystem is an input)", name), Some("drop `--hermetic`".into()));
+                return Ty::Bool;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`{}` takes 1 argument, found {}", name, args.len()), None);
+                return Ty::Bool;
+            }
+            let pt = self.check_expr(&args[0]);
+            if pt != Ty::Str && !ty_has_error(&pt) {
+                self.err("E0201", args[0].span, format!("`{}` expects a String path, found {}", name, pt.name()), None);
+            }
+            return Ty::Bool;
+        } else if name == "fs_size"
+            || name == "fs_mtime"
+            || name == "fs_mkdir"
+            || name == "fs_rmdir"
+            || name == "fs_remove"
+            || name == "fs_chdir"
+        {
+            if hermetic() {
+                self.err("E0401", span, format!("`{}` is denied in hermetic runs (filesystem is an input)", name), Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`{}` takes 1 argument, found {}", name, args.len()), None);
+                return self.io_result_int();
+            }
+            let pt = self.check_expr(&args[0]);
+            if pt != Ty::Str && !ty_has_error(&pt) {
+                self.err("E0201", args[0].span, format!("`{}` expects a String path, found {}", name, pt.name()), None);
+            }
+            return self.io_result_int();
+        } else if name == "fs_rename" {
+            if hermetic() {
+                self.err("E0401", span, "`fs_rename` is denied in hermetic runs (filesystem is an input)", Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`fs_rename` takes 2 arguments, found {}", args.len()), None);
+                return self.io_result_int();
+            }
+            for (i, a) in args.iter().enumerate() {
+                let pt = self.check_expr(a);
+                if pt != Ty::Str && !ty_has_error(&pt) {
+                    self.err("E0201", a.span, format!("`fs_rename` arg {} expects String, found {}", i, pt.name()), None);
+                }
+            }
+            return self.io_result_int();
+        } else if name == "fs_list_dir" {
+            let vec_str = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Str] };
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![vec_str.clone(), Ty::Str] };
+            self.record_ty(&vec_str);
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`fs_list_dir` is denied in hermetic runs (filesystem is an input)", Some("drop `--hermetic`".into()));
+                return res_ty;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`fs_list_dir` takes 1 argument, found {}", args.len()), None);
+                return res_ty;
+            }
+            let pt = self.check_expr(&args[0]);
+            if pt != Ty::Str && !ty_has_error(&pt) {
+                self.err("E0201", args[0].span, format!("`fs_list_dir` expects a String path, found {}", pt.name()), None);
+            }
+            return res_ty;
+        } else if name == "net_tcp_connect" || name == "net_tcp_listen" {
+            if hermetic() {
+                self.err("E0401", span, format!("`{}` is denied in hermetic runs (network is external)", name), Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`{}` takes 2 arguments, found {}", name, args.len()), None);
+                return self.io_result_int();
+            }
+            let ht = self.check_expr(&args[0]);
+            if ht != Ty::Str && !ty_has_error(&ht) {
+                self.err("E0201", args[0].span, format!("`{}` expects String host, found {}", name, ht.name()), None);
+            }
+            let pt = self.check_expr(&args[1]);
+            if !matches!(pt, Ty::Int32 | Ty::Int64) && !ty_has_error(&pt) {
+                self.err("E0201", args[1].span, format!("`{}` expects integer port, found {}", name, pt.name()), None);
+            }
+            return self.io_result_int();
+        } else if name == "net_tcp_accept" || name == "net_tcp_local_port" {
+            if hermetic() {
+                self.err("E0401", span, format!("`{}` is denied in hermetic runs (network is external)", name), Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`{}` takes 1 argument, found {}", name, args.len()), None);
+                return self.io_result_int();
+            }
+            let ft = self.check_expr(&args[0]);
+            if !matches!(ft, Ty::Int32 | Ty::Int64) && !ty_has_error(&ft) {
+                self.err("E0201", args[0].span, format!("`{}` expects integer fd, found {}", name, ft.name()), None);
+            }
+            return self.io_result_int();
+        } else if name == "net_tcp_read" {
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![Ty::Str, Ty::Str] };
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`net_tcp_read` is denied in hermetic runs (network is external)", Some("drop `--hermetic`".into()));
+                return res_ty;
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`net_tcp_read` takes 2 arguments, found {}", args.len()), None);
+                return res_ty;
+            }
+            let ft = self.check_expr(&args[0]);
+            if !matches!(ft, Ty::Int32 | Ty::Int64) && !ty_has_error(&ft) {
+                self.err("E0201", args[0].span, format!("`net_tcp_read` expects integer fd, found {}", ft.name()), None);
+            }
+            let mt = self.check_expr(&args[1]);
+            if !matches!(mt, Ty::Int32 | Ty::Int64) && !ty_has_error(&mt) {
+                self.err("E0201", args[1].span, format!("`net_tcp_read` expects integer max_bytes, found {}", mt.name()), None);
+            }
+            return res_ty;
+        } else if name == "net_tcp_write" {
+            if hermetic() {
+                self.err("E0401", span, "`net_tcp_write` is denied in hermetic runs (network is external)", Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`net_tcp_write` takes 2 arguments, found {}", args.len()), None);
+                return self.io_result_int();
+            }
+            let ft = self.check_expr(&args[0]);
+            if !matches!(ft, Ty::Int32 | Ty::Int64) && !ty_has_error(&ft) {
+                self.err("E0201", args[0].span, format!("`net_tcp_write` expects integer fd, found {}", ft.name()), None);
+            }
+            let dt = self.check_expr(&args[1]);
+            if dt != Ty::Str && !ty_has_error(&dt) {
+                self.err("E0201", args[1].span, format!("`net_tcp_write` expects String, found {}", dt.name()), None);
+            }
+            return self.io_result_int();
+        } else if name == "net_close" {
+            if hermetic() {
+                self.err("E0401", span, "`net_close` is denied in hermetic runs (network is external)", Some("drop `--hermetic`".into()));
+                return Ty::Int64;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`net_close` takes 1 argument, found {}", args.len()), None);
+                return Ty::Int64;
+            }
+            let ft = self.check_expr(&args[0]);
+            if !matches!(ft, Ty::Int32 | Ty::Int64) && !ty_has_error(&ft) {
+                self.err("E0201", args[0].span, format!("`net_close` expects integer fd, found {}", ft.name()), None);
+            }
+            return Ty::Int64;
+        } else if name == "bit_and"
+            || name == "bit_or"
+            || name == "bit_xor"
+            || name == "bit_lshift"
+            || name == "bit_rshift"
+            || name == "bit_arshift"
+            || name == "bit_rotl32"
+            || name == "bit_rotr32"
+            || name == "bit_rotr64"
+        {
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`{}` takes 2 arguments, found {}", name, args.len()), None);
+                return Ty::Int64;
+            }
+            for a in args {
+                let t = self.check_expr(a);
+                if !matches!(t, Ty::Int32 | Ty::Int64) && !ty_has_error(&t) {
+                    self.err("E0201", a.span, format!("`{}` expects integer, found {}", name, t.name()), None);
+                }
+            }
+            return Ty::Int64;
+        } else if name == "bit_not" {
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`bit_not` takes 1 argument, found {}", args.len()), None);
+                return Ty::Int64;
+            }
+            let t = self.check_expr(&args[0]);
+            if !matches!(t, Ty::Int32 | Ty::Int64) && !ty_has_error(&t) {
+                self.err("E0201", args[0].span, format!("`bit_not` expects integer, found {}", t.name()), None);
+            }
+            return Ty::Int64;
+        } else if name == "sys_isatty" {
+            if hermetic() {
+                self.err("E0401", span, "`sys_isatty` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return Ty::Bool;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`sys_isatty` takes 1 argument, found {}", args.len()), None);
+                return Ty::Bool;
+            }
+            let t = self.check_expr(&args[0]);
+            if !matches!(t, Ty::Int32 | Ty::Int64) && !ty_has_error(&t) {
+                self.err("E0201", args[0].span, format!("`sys_isatty` expects integer fd, found {}", t.name()), None);
+            }
+            return Ty::Bool;
+        } else if name == "sys_urandom_bytes" {
+            let vec_i64 = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Int64] };
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![vec_i64.clone(), Ty::Str] };
+            self.record_ty(&vec_i64);
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`sys_urandom_bytes` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return res_ty;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`sys_urandom_bytes` takes 1 argument, found {}", args.len()), None);
+                return res_ty;
+            }
+            let t = self.check_expr(&args[0]);
+            if !matches!(t, Ty::Int32 | Ty::Int64) && !ty_has_error(&t) {
+                self.err("E0201", args[0].span, format!("`sys_urandom_bytes` expects integer count, found {}", t.name()), None);
+            }
+            return res_ty;
+        } else if name == "net_poll_read" {
+            let vec_i64 = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Int64] };
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![vec_i64.clone(), Ty::Str] };
+            self.record_ty(&vec_i64);
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`net_poll_read` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return res_ty;
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`net_poll_read` takes 2 arguments, found {}", args.len()), None);
+                return res_ty;
+            }
+            let ft = self.check_expr(&args[0]);
+            if ft != vec_i64 && !ty_has_error(&ft) {
+                self.err("E0201", args[0].span, format!("`net_poll_read` expects Vec<Int64>, found {}", ft.name()), None);
+            }
+            let tt = self.check_expr(&args[1]);
+            if !matches!(tt, Ty::Int32 | Ty::Int64) && !ty_has_error(&tt) {
+                self.err("E0201", args[1].span, format!("`net_poll_read` expects integer timeout_ms, found {}", tt.name()), None);
+            }
+            return res_ty;
+        } else if name == "sqlite_open_db" {
+            if hermetic() {
+                self.err("E0401", span, "`sqlite_open_db` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`sqlite_open_db` takes 1 argument, found {}", args.len()), None);
+                return self.io_result_int();
+            }
+            let t = self.check_expr(&args[0]);
+            if t != Ty::Str && !ty_has_error(&t) {
+                self.err("E0201", args[0].span, format!("`sqlite_open_db` expects String, found {}", t.name()), None);
+            }
+            return self.io_result_int();
+        } else if name == "sqlite_close_db" || name == "sqlite_last_rowid" {
+            if hermetic() {
+                self.err("E0401", span, format!("`{}` is denied in hermetic runs", name), Some("drop `--hermetic`".into()));
+                return Ty::Int64;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`{}` takes 1 argument, found {}", name, args.len()), None);
+                return Ty::Int64;
+            }
+            let t = self.check_expr(&args[0]);
+            if !matches!(t, Ty::Int32 | Ty::Int64) && !ty_has_error(&t) {
+                self.err("E0201", args[0].span, format!("`{}` expects integer db handle, found {}", name, t.name()), None);
+            }
+            return Ty::Int64;
+        } else if name == "sqlite_exec_sql" {
+            if hermetic() {
+                self.err("E0401", span, "`sqlite_exec_sql` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`sqlite_exec_sql` takes 2 arguments, found {}", args.len()), None);
+                return self.io_result_int();
+            }
+            let dt = self.check_expr(&args[0]);
+            if !matches!(dt, Ty::Int32 | Ty::Int64) && !ty_has_error(&dt) {
+                self.err("E0201", args[0].span, format!("`sqlite_exec_sql` expects integer db handle, found {}", dt.name()), None);
+            }
+            let st = self.check_expr(&args[1]);
+            if st != Ty::Str && !ty_has_error(&st) {
+                self.err("E0201", args[1].span, format!("`sqlite_exec_sql` expects String sql, found {}", st.name()), None);
+            }
+            return self.io_result_int();
+        } else if name == "sqlite_query_sql" {
+            let row_ty = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Str] };
+            let rows_ty = Ty::Generic { base: "Vec".to_string(), args: vec![row_ty.clone()] };
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![rows_ty.clone(), Ty::Str] };
+            self.record_ty(&row_ty);
+            self.record_ty(&rows_ty);
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`sqlite_query_sql` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return res_ty;
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`sqlite_query_sql` takes 2 arguments, found {}", args.len()), None);
+                return res_ty;
+            }
+            let dt = self.check_expr(&args[0]);
+            if !matches!(dt, Ty::Int32 | Ty::Int64) && !ty_has_error(&dt) {
+                self.err("E0201", args[0].span, format!("`sqlite_query_sql` expects integer db handle, found {}", dt.name()), None);
+            }
+            let st = self.check_expr(&args[1]);
+            if st != Ty::Str && !ty_has_error(&st) {
+                self.err("E0201", args[1].span, format!("`sqlite_query_sql` expects String sql, found {}", st.name()), None);
+            }
+            return res_ty;
+        } else if name == "tls_ssl_read" {
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![Ty::Str, Ty::Str] };
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`tls_ssl_read` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return res_ty;
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`tls_ssl_read` takes 2 arguments, found {}", args.len()), None);
+                return res_ty;
+            }
+            let _ = self.check_expr(&args[0]);
+            let _ = self.check_expr(&args[1]);
+            return res_ty;
+        } else if name == "tls_ssl_write" {
+            if hermetic() {
+                self.err("E0401", span, "`tls_ssl_write` is denied in hermetic runs", Some("drop `--hermetic`".into()));
+                return self.io_result_int();
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`tls_ssl_write` takes 2 arguments, found {}", args.len()), None);
+                return self.io_result_int();
+            }
+            let _ = self.check_expr(&args[0]);
+            let _ = self.check_expr(&args[1]);
+            return self.io_result_int();
+        } else if name == "zlib_compress_bytes" {
+            let vec_i64 = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Int64] };
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![vec_i64.clone(), Ty::Str] };
+            self.record_ty(&vec_i64);
+            self.record_ty(&res_ty);
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`zlib_compress_bytes` takes 1 argument, found {}", args.len()), None);
+                return res_ty;
+            }
+            let dt = self.check_expr(&args[0]);
+            if dt != Ty::Str && !ty_has_error(&dt) {
+                self.err("E0201", args[0].span, format!("`zlib_compress_bytes` expects String, found {}", dt.name()), None);
+            }
+            return res_ty;
+        } else if name == "zlib_uncompress_bytes" {
+            let vec_i64 = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Int64] };
+            let res_ty = Ty::Generic { base: "Result".to_string(), args: vec![Ty::Str, Ty::Str] };
+            self.record_ty(&res_ty);
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`zlib_uncompress_bytes` takes 2 arguments, found {}", args.len()), None);
+                return res_ty;
+            }
+            let dt = self.check_expr(&args[0]);
+            if dt != vec_i64 && !ty_has_error(&dt) {
+                self.err("E0201", args[0].span, format!("`zlib_uncompress_bytes` expects Vec<Int64>, found {}", dt.name()), None);
+            }
+            let mt = self.check_expr(&args[1]);
+            if !matches!(mt, Ty::Int32 | Ty::Int64) && !ty_has_error(&mt) {
+                self.err("E0201", args[1].span, format!("`zlib_uncompress_bytes` expects integer max_out, found {}", mt.name()), None);
+            }
+            return res_ty;
         } else if name == "rng_seeded" {
             // J5: `rng_seeded(seed: Int64): Rng` (seed bits feed splitmix64).
             if args.len() != 1 {

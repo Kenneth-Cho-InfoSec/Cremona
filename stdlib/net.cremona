@@ -1,0 +1,49 @@
+// std::net: minimal TCP networking primitives (denied under `--hermetic`).
+module std.net;
+
+pub struct TcpStream {
+    fd: Int64,
+}
+
+pub struct TcpListener {
+    fd: Int64,
+}
+
+pub fun tcp_connect(host: String, port: Int64): Result<TcpStream, String> {
+    var fd = net_tcp_connect(host, port)?;
+    return Ok(TcpStream { fd: fd });
+}
+
+pub fun tcp_listen(host: String, port: Int64): Result<TcpListener, String> {
+    var fd = net_tcp_listen(host, port)?;
+    return Ok(TcpListener { fd: fd });
+}
+
+pub fun tcp_accept(listener: &TcpListener): Result<TcpStream, String> {
+    var fd = net_tcp_accept(listener.fd)?;
+    return Ok(TcpStream { fd: fd });
+}
+
+pub fun tcp_local_port(listener: &TcpListener): Result<Int64, String> {
+    return net_tcp_local_port(listener.fd);
+}
+
+pub fun tcp_read(stream: &TcpStream, max_bytes: Int64): Result<String, String> {
+    return net_tcp_read(stream.fd, max_bytes);
+}
+
+pub fun tcp_write(stream: &TcpStream, data: String): Result<Int64, String> {
+    return net_tcp_write(stream.fd, data);
+}
+
+pub fun tcp_write_str(stream: &TcpStream, text: String): Result<Int64, String> {
+    return net_tcp_write(stream.fd, text);
+}
+
+pub fun tcp_close(stream: TcpStream): Int64 {
+    return net_close(stream.fd);
+}
+
+pub fun listener_close(listener: TcpListener): Int64 {
+    return net_close(listener.fd);
+}

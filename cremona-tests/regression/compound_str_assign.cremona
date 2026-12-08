@@ -1,5 +1,5 @@
 fun main() {
-    var s = "ab"
+    var s: Write<String> = "ab"
     s += "cd"
     println(s)
     s += s

@@ -1,5 +1,5 @@
 fun main() {
-    val idx = StringIndex::new();
+    var idx = StringIndex::new();
     idx.len(1);
     idx.contains();
     idx.get();

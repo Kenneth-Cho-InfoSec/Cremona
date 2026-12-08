@@ -21,19 +21,19 @@ pub struct QuadraticReal { a: Rational, b: Rational, d: Rational }
 
 // Represents a + b*sqrt(d); d must be nonnegative. d need not be nonsquare.
 pub fun quadratic_new(a: Rational, b: Rational, d: Rational): Option<QuadraticReal> {
-    val zero = rational_zero();
+    var zero = rational_zero();
     if (rational_cmp(&d, &zero) < 0) {
         return None;
     }
-    val root_option = rational_sqrt_exact(&d);
-    val fallback_a = rational_clone(&a);
-    val fallback_b = rational_clone(&b);
-    val fallback_d = rational_clone(&d);
+    var root_option = rational_sqrt_exact(&d);
+    var fallback_a = rational_clone(&a);
+    var fallback_b = rational_clone(&b);
+    var fallback_d = rational_clone(&d);
     let Some(root) = root_option else {
         return Some(QuadraticReal { a: fallback_a, b: fallback_b, d: fallback_d });
     };
-    val radical_part = rational_mul(&b, &root);
-    val rational_part = rational_add(&a, &radical_part);
+    var radical_part = rational_mul(&b, &root);
+    var rational_part = rational_add(&a, &radical_part);
     return Some(QuadraticReal { a: rational_part, b: zero, d: rational_zero() });
 }
 
@@ -42,11 +42,11 @@ pub fun quadratic_from_rational(x: Rational, d: Rational): Option<QuadraticReal>
 }
 
 pub fun quadratic_sqrt(x: Rational): Option<QuadraticReal> {
-    val zero = rational_zero();
+    var zero = rational_zero();
     if (rational_cmp(&x, &zero) < 0) {
         return None;
     }
-    val root_option = rational_sqrt_exact(&x);
+    var root_option = rational_sqrt_exact(&x);
     let Some(root) = root_option else {
         return quadratic_new(zero, rational_one(), x);
     };
@@ -62,7 +62,7 @@ pub fun quadratic_clone(x: &QuadraticReal): QuadraticReal {
 }
 
 pub fun quadratic_sign(x: &QuadraticReal): Option<Int64> {
-    val zero = rational_zero();
+    var zero = rational_zero();
     if (rational_cmp(&x.d, &zero) < 0) {
         return None;
     }
@@ -72,17 +72,17 @@ pub fun quadratic_sign(x: &QuadraticReal): Option<Int64> {
     if (rational_is_zero(&x.a)) {
         return Some(rational_sign(&x.b));
     }
-    val sa = rational_sign(&x.a);
-    val sb = rational_sign(&x.b);
+    var sa = rational_sign(&x.a);
+    var sb = rational_sign(&x.b);
     if (sa == sb) {
         return Some(sa);
     }
-    val a2 = rational_mul(&x.a, &x.a);
-    val b2 = rational_mul(&x.b, &x.b);
-    val b2d = rational_mul(&b2, &x.d);
-    val cmp = rational_cmp(&a2, &b2d);
+    var a2 = rational_mul(&x.a, &x.a);
+    var b2 = rational_mul(&x.b, &x.b);
+    var b2d = rational_mul(&b2, &x.d);
+    var cmp = rational_cmp(&a2, &b2d);
     if (cmp == 0) {
-        val zero_i64: Int64 = 0;
+        var zero_i64: Write<Int64> = 0;
         return Some(zero_i64);
     }
     if (cmp > 0) {
@@ -95,8 +95,8 @@ pub fun quadratic_add(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     if (!rational_eq(&x.d, &y.d)) {
         return None;
     }
-    val a = rational_add(&x.a, &y.a);
-    val b = rational_add(&x.b, &y.b);
+    var a = rational_add(&x.a, &y.a);
+    var b = rational_add(&x.b, &y.b);
     return quadratic_new(a, b, rational_clone(&x.d));
 }
 
@@ -104,8 +104,8 @@ pub fun quadratic_sub(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     if (!rational_eq(&x.d, &y.d)) {
         return None;
     }
-    val a = rational_sub(&x.a, &y.a);
-    val b = rational_sub(&x.b, &y.b);
+    var a = rational_sub(&x.a, &y.a);
+    var b = rational_sub(&x.b, &y.b);
     return quadratic_new(a, b, rational_clone(&x.d));
 }
 
@@ -113,13 +113,13 @@ pub fun quadratic_mul(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     if (!rational_eq(&x.d, &y.d)) {
         return None;
     }
-    val ac = rational_mul(&x.a, &y.a);
-    val be = rational_mul(&x.b, &y.b);
-    val bed = rational_mul(&be, &x.d);
-    val a = rational_add(&ac, &bed);
-    val ae = rational_mul(&x.a, &y.b);
-    val bc = rational_mul(&x.b, &y.a);
-    val b = rational_add(&ae, &bc);
+    var ac = rational_mul(&x.a, &y.a);
+    var be = rational_mul(&x.b, &y.b);
+    var bed = rational_mul(&be, &x.d);
+    var a = rational_add(&ac, &bed);
+    var ae = rational_mul(&x.a, &y.b);
+    var bc = rational_mul(&x.b, &y.a);
+    var b = rational_add(&ae, &bc);
     return quadratic_new(a, b, rational_clone(&x.d));
 }
 
@@ -133,17 +133,17 @@ pub fun quadratic_div(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     if (den_sign == 0) {
         return None;
     }
-    val ac = rational_mul(&x.a, &y.a);
-    val be = rational_mul(&x.b, &y.b);
-    val bed = rational_mul(&be, &x.d);
-    val numerator_a = rational_sub(&ac, &bed);
-    val bc = rational_mul(&x.b, &y.a);
-    val ae = rational_mul(&x.a, &y.b);
-    val numerator_b = rational_sub(&bc, &ae);
-    val c2 = rational_mul(&y.a, &y.a);
-    val e2 = rational_mul(&y.b, &y.b);
-    val e2d = rational_mul(&e2, &y.d);
-    val denominator = rational_sub(&c2, &e2d);
+    var ac = rational_mul(&x.a, &y.a);
+    var be = rational_mul(&x.b, &y.b);
+    var bed = rational_mul(&be, &x.d);
+    var numerator_a = rational_sub(&ac, &bed);
+    var bc = rational_mul(&x.b, &y.a);
+    var ae = rational_mul(&x.a, &y.b);
+    var numerator_b = rational_sub(&bc, &ae);
+    var c2 = rational_mul(&y.a, &y.a);
+    var e2 = rational_mul(&y.b, &y.b);
+    var e2d = rational_mul(&e2, &y.d);
+    var denominator = rational_sub(&c2, &e2d);
     let Some(a) = rational_div(&numerator_a, &denominator) else {
         return None;
     };

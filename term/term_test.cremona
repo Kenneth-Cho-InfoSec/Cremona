@@ -1,0 +1,9 @@
+import term::term_isatty;
+import term::move_cursor;
+import term::fg_256;
+
+var _t = term_isatty();
+var mv = move_cursor(3, 5);
+if (mv == "") { return 1; }
+println(fg_256(46, "term ok"));
+return 0;

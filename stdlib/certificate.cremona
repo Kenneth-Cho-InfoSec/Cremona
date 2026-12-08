@@ -19,21 +19,21 @@ pub fun verify_root_floor(certificate: &RootFloorCertificate): Bool {
     if (bigint_sign(&certificate.radicand) < 0 || bigint_sign(&certificate.root) < 0) {
         return false;
     }
-    val root_squared = bigint_mul(&certificate.root, &certificate.root);
+    var root_squared = bigint_mul(&certificate.root, &certificate.root);
     if (bigint_cmp(&root_squared, &certificate.radicand) > 0) {
         return false;
     }
-    val one = bigint_from_i64(1);
-    val next_root = bigint_add(&certificate.root, &one);
-    val next_squared = bigint_mul(&next_root, &next_root);
+    var one = bigint_from_i64(1);
+    var next_root = bigint_add(&certificate.root, &one);
+    var next_squared = bigint_mul(&next_root, &next_root);
     return bigint_cmp(&certificate.radicand, &next_squared) < 0;
 }
 
 fun disk_radicand(radius: Int64, x: Int64): BigInt {
-    val r = bigint_from_i64(radius);
-    val xx = bigint_from_i64(x);
-    val r2 = bigint_mul(&r, &r);
-    val x2 = bigint_mul(&xx, &xx);
+    var r = bigint_from_i64(radius);
+    var xx = bigint_from_i64(x);
+    var r2 = bigint_mul(&r, &r);
+    var x2 = bigint_mul(&xx, &xx);
     return bigint_sub(&r2, &x2);
 }
 
@@ -49,27 +49,27 @@ pub fun verify_disk_root_certificate(certificate: &DiskRootCertificate): Bool {
     if (certificate.roots.len() != expected_terms) {
         return false;
     }
-    var weighted_roots = bigint_from_i64(0);
-    var x: Int64 = 0;
+    var weighted_roots: Write<BigInt> = bigint_from_i64(0);
+    var x: Write<Int64> = 0;
     while (x < expected_terms) {
-        val radicand = disk_radicand(certificate.radius, x);
-        val root = bigint_from_i64(certificate.roots[x]);
-        val root_certificate = RootFloorCertificate { radicand: radicand, root: bigint_clone(&root) };
+        var radicand = disk_radicand(certificate.radius, x);
+        var root = bigint_from_i64(certificate.roots[x]);
+        var root_certificate = RootFloorCertificate { radicand: radicand, root: bigint_clone(&root) };
         if (!verify_root_floor(&root_certificate)) {
             return false;
         }
-        val weight = if (x == 0) { bigint_from_i64(1) } else { bigint_from_i64(2) };
-        val weighted = bigint_mul(&root, &weight);
-        val next_weighted_roots = bigint_add(&weighted_roots, &weighted);
+        var weight = if (x == 0) { bigint_from_i64(1) } else { bigint_from_i64(2) };
+        var weighted = bigint_mul(&root, &weight);
+        var next_weighted_roots = bigint_add(&weighted_roots, &weighted);
         weighted_roots = next_weighted_roots;
         x = x + 1;
     }
-    val radius = bigint_from_i64(certificate.radius);
-    val two = bigint_from_i64(2);
-    val one = bigint_from_i64(1);
-    val twice_radius = bigint_mul(&two, &radius);
-    val column_count = bigint_add(&twice_radius, &one);
-    val twice_roots = bigint_mul(&two, &weighted_roots);
-    val exact_count = bigint_add(&column_count, &twice_roots);
+    var radius = bigint_from_i64(certificate.radius);
+    var two = bigint_from_i64(2);
+    var one = bigint_from_i64(1);
+    var twice_radius = bigint_mul(&two, &radius);
+    var column_count = bigint_add(&twice_radius, &one);
+    var twice_roots = bigint_mul(&two, &weighted_roots);
+    var exact_count = bigint_add(&column_count, &twice_roots);
     return bigint_cmp(&exact_count, &certificate.point_count) == 0;
 }

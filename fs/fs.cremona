@@ -1,0 +1,132 @@
+module fs;
+
+import std::fs::FileStat;
+import std::fs::exists;
+import std::fs::is_dir;
+import std::fs::is_file;
+import std::fs::stat;
+import std::fs::list_dir;
+import std::fs::mkdir;
+import std::fs::rmdir;
+import std::fs::remove;
+import std::fs::rename;
+import std::fs::chdir;
+import std::sys::cwd;
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// LuaFileSystem-inspired filesystem package built on std::fs.
+
+pub fun currentdir(): String {
+    return cwd();
+}
+
+pub fun attributes(path: String): Result<FileStat, String> {
+    return stat(path);
+}
+
+pub fun dir(path: String): Result<Vec<String>, String> {
+    return list_dir(path);
+}
+
+pub fun fs_ok_exists(path: String): Bool {
+    return exists(path);
+}
+
+pub fun fs_ok_is_dir(path: String): Bool {
+    return is_dir(path);
+}
+
+pub fun fs_ok_is_file(path: String): Bool {
+    return is_file(path);
+}
+
+pub fun make_dir(path: String): Result<Int64, String> {
+    return mkdir(path);
+}
+
+pub fun rm_dir(path: String): Result<Int64, String> {
+    return rmdir(path);
+}
+
+pub fun rm_file(path: String): Result<Int64, String> {
+    return remove(path);
+}
+
+pub fun mv(src: String, dst: String): Result<Int64, String> {
+    return rename(src, dst);
+}
+
+pub fun cd(path: String): Result<Int64, String> {
+    return chdir(path);
+}
+
+fun join_path(a: String, b: String): String {
+    if (a == "") { return b; }
+    if (b == "") { return a; }
+    var n: Write<Int64> = bytes_len(&a);    var last = match (bytes_slice(&a, n - 1, n)) { Some(v) -> v, None -> "", };
+    if (last == "/") {
+        return a + b;
+    }
+    return a + "/" + b;
+}
+
+pub fun mkdir_p(path: String): Result<Int64, String> {
+    if (path == "" || exists(path.clone())) {
+        return Ok(0 as Int64);
+    }
+    var n: Write<Int64> = bytes_len(&path);    var i: Write<Int64> = 1;
+    while (i <= n) {
+        var at_end = i == n;
+        var is_sep = if (at_end) { true } else {
+            var ch = match (bytes_slice(&path, i, i + 1)) { Some(v) -> v, None -> "", };
+            ch == "/"
+        };
+        if (is_sep) {
+            var sub = match (bytes_slice(&path, 0, i)) { Some(v) -> v, None -> "", };
+            if (sub != "" && !exists(sub.clone())) {
+                var _m = mkdir(sub)?;
+            }
+        }
+        i = i + 1;
+    }
+    return Ok(0 as Int64);
+}
+
+pub fun walk_dir(root: String): Result<Vec<String>, String> {
+    var out: Write<Vec<String>> = vec![];    var stack: Write<Vec<String>> = vec![root];    while (stack.len() > 0) {
+        var cur = match (stack.pop()) { Some(v) -> v, None -> "", };
+        var entries = list_dir(cur.clone())?;
+        var i: Write<Int64> = 0;
+        while (i < entries.len()) {
+            var full = join_path(cur.clone(), entries[i]);
+            out.push(full.clone());
+            if (is_dir(full.clone())) {
+                stack.push(full);
+            }
+            i = i + 1;
+        }
+    }
+    return Ok(out);
+}
+
+pub fun remove_tree(root: String): Result<Int64, String> {
+    if (!exists(root.clone())) {
+        return Ok(0 as Int64);
+    }
+    if (!is_dir(root.clone())) {
+        return remove(root);
+    }
+    var entries = list_dir(root.clone())?;
+    var i: Write<Int64> = 0;
+    while (i < entries.len()) {
+        var full = join_path(root.clone(), entries[i]);
+        if (is_dir(full.clone())) {
+            var _r = remove_tree(full)?;
+        } else {
+            var _r = remove(full)?;
+        }
+        i = i + 1;
+    }
+    return rmdir(root);
+}

@@ -44,7 +44,7 @@ pub fun rem_i64_checked(a: Int64, b: Int64): Option<Int64> {
         return None;
     }
     if (a == i64_min_value() && b == -1) {
-        val zero: Int64 = 0;
+        var zero: Write<Int64> = 0;
         return Some(zero);
     }
     return Some(a % b);
@@ -59,10 +59,10 @@ pub fun gcd_i64_checked(a: Int64, b: Int64): Option<Int64> {
     let Some(bb) = abs_i64_checked(b) else {
         return None;
     };
-    var x: Int64 = aa;
-    var y: Int64 = bb;
+    var x: Write<Int64> = aa;
+    var y: Write<Int64> = bb;
     while (y != 0) {
-        val r = x % y;
+        var r = x % y;
         x = y;
         y = r;
     }
@@ -74,10 +74,10 @@ pub fun isqrt_i64(n: Int64): Option<Int64> {
     if (n < 0) {
         return None;
     }
-    var lo: Int64 = 0;
-    var hi: Int64 = 3037000499;
+    var lo: Write<Int64> = 0;
+    var hi: Write<Int64> = 3037000499;
     while (lo < hi) {
-        val mid = lo + (hi - lo + 1) / 2;
+        var mid = lo + (hi - lo + 1) / 2;
         if (mid <= n / mid) {
             lo = mid;
         } else {
@@ -92,9 +92,9 @@ pub fun pow_i64_checked(base: Int64, exponent: Int64): Option<Int64> {
     if (exponent < 0) {
         return None;
     }
-    var acc: Int64 = 1;
-    var x: Int64 = base;
-    var n: Int64 = exponent;
+    var acc: Write<Int64> = 1;
+    var x: Write<Int64> = base;
+    var n: Write<Int64> = exponent;
     while (n > 0) {
         if (n % 2 != 0) {
             let Some(next_acc) = mul_i64(acc, x) else {

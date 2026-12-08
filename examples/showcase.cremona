@@ -122,10 +122,10 @@ fun magnitude(p: &Point): Float64 {
 
 fun main() {
     // ---- literals, typed casts, interpolation, multi-arg println ----
-    var a = 1 as Int64;
-    var b: Int64 = 2;
-    val pi = 3.14159;
-    val name = "world";
+    var a: Write<Int64> = 1 as Int64;
+    var b: Write<Int64> = 2;
+    var pi = 3.14159;
+    var name = "world";
     println("hello $name, ${a + b}, pi=$pi");
     println(7, "seven", true);
 
@@ -135,29 +135,29 @@ fun main() {
     println(short_and(false, true) || short_or(false, true));
 
     // ---- if-expression, unless / until / postfix if --------------
-    val parity = if (a % 2 == 0) { "even" } else { "odd" };
+    var parity = if (a % 2 == 0) { "even" } else { "odd" };
     println(parity);
     unless (parity == "odd") { println("unexpected"); }
-    var u = 0;
+    var u: Write<Int64> = 0;
     until (u == 3) { u += 1; }
     println(u);
     println("postfix") if true;
 
     // ---- loops: while, for ranges, for-in, continue/break --------
-    var total = 0;
-    var i = 1;
+    var total: Write<Int64> = 0;
+    var i: Write<Int64> = 1;
     while (i <= 10) {
         if (i % 2 == 0) { i += 1; continue; }
         total += i;
         i += 1;
     }
     println(total);
-    var closed = 0;
+    var closed: Write<Int64> = 0;
     for (j in 1..=5) { closed += j; }
     println(closed);
     for (k in 0..3) { print(k); }
     println("");
-    val found = loop {
+    var found = loop {
         if (i > 20) { break i; }
         i += 1;
     };
@@ -171,16 +171,16 @@ fun main() {
     println(v.slice(1, 3));
     v.sort();
     println(v);
-    val order = vec![30, 10, 20].order();
+    var order = vec![30, 10, 20].order();
     println(order);
     var ints = vec![5, 3, 9, 1];
     ints.sort();
     println(ints);
 
     // ---- comprehension, map/filter/fold, pipes ------------------
-    val doubled: Vec<Float64> = [x * 2.0 for x in v];
+    var doubled: Vec<Float64> = [x * 2.0 for x in v];
     println(doubled);
-    val evens: Vec<Float64> = [x for x in v if mod(x as Int64, 2) == 0];
+    var evens: Vec<Float64> = [x for x in v if mod(x as Int64, 2) == 0];
     println(evens);
     println(map(v.clone(), twice));
     println(filter(v.clone(), positive));
@@ -188,12 +188,12 @@ fun main() {
     println(21 |> double |> add(1));
 
     // ---- multi-assign swap, destructuring -----------------------
-    var p = 1;
-    var q = 2;
+    var p: Write<Int64> = 1;
+    var q: Write<Int64> = 2;
     p, q = q, p;
     println(p, q);
-    val pt = Point { x: 3.0, y: 4.0 };
-    val Point { x, y } = pt;
+    var pt = Point { x: 3.0, y: 4.0 };
+    var Point { x, y } = pt;
     println(x, y);
 
     // ---- Option / Result, ?, let-else, if-let, while-let, ?? ----
@@ -217,34 +217,34 @@ fun main() {
     println(area(Shape::Rect(3.0, 4.0)));
     println(area(Shape::Empty));
     println(classify(-1), classify(0), classify(9));
-    val m = Meters(1.5);
+    var m = Meters(1.5);
     println(m.0);
     println(magnitude(&pt));
 
     // ---- ownership: borrow, &mut, clone -------------------------
-    var counter = 10;
+    var counter: Write<Int64> = 10;
     bump(&mut counter);
     println(counter);
-    val shared = &counter;
+    var shared = &counter;
     println(*shared);
-    val copy = v.clone();
+    var copy = v.clone();
     println(copy.len());
     println(fib(10));
 
     // ---- StringIndex -------------------------------------------------
-    val idx = StringIndex::new();
+    var idx = StringIndex::new();
     println(idx.get_or_insert("alpha"));
     println(idx.get_or_insert("beta"));
     println(idx.get("alpha"));
     println(idx.keys());
 
     // ---- Mat ---------------------------------------------------------
-    val idm = mat_identity(2);
+    var idm = mat_identity(2);
     println(idm);
     println(idm.clone().det());
 
     // ---- Factor ------------------------------------------------------
-    val fct = factor_from_strings(vec!["b", "a", "b", "c"]);
+    var fct = factor_from_strings(vec!["b", "a", "b", "c"]);
     println(fct.levels());
     println(fct.codes());
 
@@ -293,26 +293,26 @@ fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
 
 // Autodiff target: f(x) = (x - 2)^2 over dual numbers.
 fun dual_square(p: Vec<Dual>): Dual {
-    val e = dual_sub(p[0], dual_const(2.0));
+    var e = dual_sub(p[0], dual_const(2.0));
     return dual_mul(e, e);
 }
 
 fun stdlib_tour() {
     // ---- units of measure -------------------------------------------
     println("speed=" + to_string(speed(100.0, 9.58)));
-    val v_kmh: Float64 @km/h = 72.0;
-    val v_ms: Float64 @m/s = v_kmh;   // automatic scale conversion
+    var v_kmh: Float64 @km/h = 72.0;
+    var v_ms: Float64 @m/s = v_kmh;   // automatic scale conversion
     println("m/s=" + to_string(v_ms));
 
     // ---- math and numeric kernels -----------------------------------
     println(sqrt(2.0), abs(-3.5), pow_int(2.0, 10 as Int64));
-    val xs = vec![1.0, 2.0, 3.0];
-    val ys = vec![4.0, 5.0, 6.0];
+    var xs = vec![1.0, 2.0, 3.0];
+    var ys = vec![4.0, 5.0, 6.0];
     println(sum(&xs), dot(&xs, &ys), norm2(&xs));
     println(axpy(2.0, &xs, 1.0, &ys));
 
     // ---- statistics over explicit missing values --------------------
-    val col: Vec<Missing<Float64>> = vec![
+    var col: Vec<Missing<Float64>> = vec![
         Missing::Present(2.0), Missing::Present(4.0), Missing,
         Missing::Present(8.0)
     ];
@@ -325,11 +325,11 @@ fun stdlib_tour() {
     println(normal_quantile(0.975, 0.0, 1.0));
 
     // ---- forward-mode automatic differentiation ---------------------
-    val seeded = seed(vec![3.0], 0 as Int64);
+    var seeded = seed(vec![3.0], 0 as Int64);
     println("d/dx (x-2)^2 at 3 = " + to_string(dual_square(seeded).d));
 
     // ---- strings and regex ------------------------------------------
-    val msg = "Cremona is a memory-safe language";
+    var msg = "Cremona is a memory-safe language";
     println(str_contains(msg.clone(), "safe"));
     println(str_replace(msg.clone(), "safe", "sound"));
     println(str_substring(msg.clone(), 0 as Int64, 7 as Int64));
@@ -337,7 +337,7 @@ fun stdlib_tour() {
     println(re_detect("^[0-9]+$", "12a"));
 
     // ---- dates and times --------------------------------------------
-    val d = match (date_from_ymd(2024 as Int64, 2 as Int64, 29 as Int64)) {
+    var d = match (date_from_ymd(2024 as Int64, 2 as Int64, 29 as Int64)) {
         Some(x) -> x,
         None -> date_add_days(match (date_from_ymd(1970 as Int64, 1 as Int64, 1 as Int64)) {
             Some(y) -> y,
@@ -346,7 +346,7 @@ fun stdlib_tour() {
     };
     println(date_to_string(d));
     println(date_to_string(date_add_days(d, 1 as Int64)));
-    val t = match (time_from_hms(23 as Int64, 59 as Int64, 30 as Int64)) {
+    var t = match (time_from_hms(23 as Int64, 59 as Int64, 30 as Int64)) {
         Some(x) -> x,
         None -> time_from_hms(0 as Int64, 0 as Int64, 0 as Int64) ?? panic_time(),
     };
@@ -358,8 +358,8 @@ fun stdlib_tour() {
     println(isqrt_i64(144 as Int64));
 
     // ---- complex numbers and exact rationals ------------------------
-    val z = cnew(1.0, 2.0);
-    val w = cnew(3.0, 4.0);
+    var z = cnew(1.0, 2.0);
+    var w = cnew(3.0, 4.0);
     println(cmul(&z, &w).re, cmul(&z, &w).im);
     println(cabs(&z));
     let Some(half) = rational_from_i64(1 as Int64, 2 as Int64) else {
@@ -370,16 +370,16 @@ fun stdlib_tour() {
         println("rational failed");
         return;
     };
-    val rsum = rational_add(&half, &third);
+    var rsum = rational_add(&half, &third);
     println(rational_to_string(&rsum));
 
     // ---- frames, SQL, and plotting ----------------------------------
-    val f = DynamicFrame {
+    var f = DynamicFrame {
         names: vec!["g", "x"],
         cols: vec![vec!["a", "a", "b", "b"], vec!["1", "2", "3", "4"]],
         nrows: 4 as Int64
     };
-    val grouped = frame_group_mean(&f, "g", "x");
+    var grouped = frame_group_mean(&f, "g", "x");
     println(frame_col(&grouped, "mean"));
     let Ok(q) = sql(&f, "SELECT g, SUM(x) FROM f GROUP BY g ORDER BY g") else {
         println("sql failed");
@@ -387,12 +387,12 @@ fun stdlib_tour() {
     };
     println(q.cols);
     // ---- data validation contracts ----------------------------------
-    val specs: Vec<Check> = vec![check_range("x", 0.0, 10.0)];
-    val allowed: Vec<Vec<String>> = vec![];
-    val report = validate(&f, specs, allowed);
+    var specs: Vec<Check> = vec![check_range("x", 0.0, 10.0)];
+    var allowed: Vec<Vec<String>> = vec![];
+    var report = validate(&f, specs, allowed);
     println(report_string(&report));
 
-    val svg = match (plot_new(f) |> plot_add_points("g", "x") |> plot_render) {
+    var svg = match (plot_new(f) |> plot_add_points("g", "x") |> plot_render) {
         Ok(s) -> "svg(" + to_string(s.len()) + " bytes)",
         Err(e) -> e,
     };
@@ -400,22 +400,22 @@ fun stdlib_tour() {
 
 
     // ---- provenance --------------------------------------------------
-    val prov = provenance_of_text("inline", "g,x\na,1\n");
+    var prov = provenance_of_text("inline", "g,x\na,1\n");
     println(prov_report(&prov));
 
     // ---- typed multi-dimensional arrays ----------------------------
-    var md = Array<Float64, 2>::from_vec(vec![2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    var md: Write<Array<Float64, 2>> = Array<Float64, 2>::from_vec(vec![2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
     md[0, 1] = 20.0;
     println(md.shape(), md[0, 1], md.len());
-    var dynmd = ArrayD<Int64>::zeros(vec![2, 2]);
+    var dynmd: Write<ArrayD<Int64>> = ArrayD<Int64>::zeros(vec![2, 2]);
     dynmd[1, 1] = 9;
     println(dynmd.rank(), dynmd[1, 1]);
 
     // ---- RNG and deterministic parallelism --------------------------
-    val rng = rng_seeded(42 as Int64);
+    var rng = rng_seeded(42 as Int64);
     println(rng.next_f64() >= 0.0 && rng.next_f64() < 1.0);
-    var big: Vec<Float64> = vec![];
-    var i = 0 as Int64;
+    var big: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0 as Int64;
     while (i < 1000 as Int64) {
         big.push(i as Float64);
         i += 1 as Int64;

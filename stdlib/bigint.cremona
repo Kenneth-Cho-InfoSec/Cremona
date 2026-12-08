@@ -15,16 +15,16 @@ fun bigint_base(): Int64 {
 }
 
 fun bigint_zero(): BigInt {
-    val digits: Vec<Int64> = vec![];
-    val zero: Int64 = 0;
+    var digits: Write<Vec<Int64>> = vec![];
+    var zero: Write<Int64> = 0;
     return BigInt { sign: zero, limbs: digits };
 }
 
 fun bigint_make(sign: Int64, limbs: Vec<Int64>): BigInt {
     var digits = limbs;
-    val zero: Int64 = 0;
-    val negative: Int64 = -1;
-    val positive: Int64 = 1;
+    var zero: Write<Int64> = 0;
+    var negative: Write<Int64> = -1;
+    var positive: Write<Int64> = 1;
     while (digits.len() > 0 && digits[digits.len() - 1] == zero) {
         digits.resize(digits.len() - 1, zero);
     }
@@ -41,11 +41,11 @@ pub fun bigint_from_i64(x: Int64): BigInt {
     if (x == (0)) {
         return bigint_zero();
     }
-    val sign: Int64 = if (x < 0) { -1 } else { 1 };
-    var n = x;
+    var sign: Write<Int64> = if (x < 0) { -1 } else { 1 };
+    var n: Write<Int64> = x;
     var digits = Vec<Int64>::with_capacity(3);
     while (n != (0)) {
-        val rem = n % bigint_base();
+        var rem = n % bigint_base();
         if (rem < (0)) {
             digits.push((0) - rem);
         } else {
@@ -83,7 +83,7 @@ fun bigint_abs_cmp(a: &BigInt, b: &BigInt): Int64 {
     if (a.limbs.len() > b.limbs.len()) {
         return 1;
     }
-    var i = a.limbs.len();
+    var i: Write<Int64> = a.limbs.len();
     while (i > (0)) {
         i = i - (1);
         if (a.limbs[i] < b.limbs[i]) {
@@ -106,7 +106,7 @@ pub fun bigint_cmp(a: &BigInt, b: &BigInt): Int64 {
     if (a.sign == (0)) {
         return 0;
     }
-    val mag = bigint_abs_cmp(a, b);
+    var mag = bigint_abs_cmp(a, b);
     if (a.sign < (0)) {
         return (0) - mag;
     }
@@ -114,15 +114,15 @@ pub fun bigint_cmp(a: &BigInt, b: &BigInt): Int64 {
 }
 
 fun bigint_add_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
-    val n = if (a.limbs.len() > b.limbs.len()) { a.limbs.len() } else { b.limbs.len() };
+    var n = if (a.limbs.len() > b.limbs.len()) { a.limbs.len() } else { b.limbs.len() };
     var out = Vec<Int64>::with_capacity(n + (1));
-    val zero: Int64 = 0;
-    var carry: Int64 = 0;
-    var i: Int64 = 0;
+    var zero: Write<Int64> = 0;
+    var carry: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
     while (i < n) {
-        val av = if (i < a.limbs.len()) { a.limbs[i] } else { zero };
-        val bv = if (i < b.limbs.len()) { b.limbs[i] } else { zero };
-        val sum = av + bv + carry;
+        var av = if (i < a.limbs.len()) { a.limbs[i] } else { zero };
+        var bv = if (i < b.limbs.len()) { b.limbs[i] } else { zero };
+        var sum = av + bv + carry;
         out.push(sum % bigint_base());
         carry = sum / bigint_base();
         i = i + (1);
@@ -136,13 +136,13 @@ fun bigint_add_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
 // Precondition: |a| >= |b|.
 fun bigint_sub_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
     var out = Vec<Int64>::with_capacity(a.limbs.len());
-    val zero: Int64 = 0;
-    var borrow: Int64 = 0;
-    var i: Int64 = 0;
+    var zero: Write<Int64> = 0;
+    var borrow: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
     while (i < a.limbs.len()) {
-        val av = a.limbs[i];
-        val bv = if (i < b.limbs.len()) { b.limbs[i] } else { zero };
-        var digit = av - bv - borrow;
+        var av = a.limbs[i];
+        var bv = if (i < b.limbs.len()) { b.limbs[i] } else { zero };
+        var digit: Write<Int64> = av - bv - borrow;
         if (digit < (0)) {
             digit = digit + bigint_base();
             borrow = 1;
@@ -165,7 +165,7 @@ pub fun bigint_add(a: &BigInt, b: &BigInt): BigInt {
     if (a.sign == b.sign) {
         return bigint_make(a.sign, bigint_add_abs(a, b));
     }
-    val cmp = bigint_abs_cmp(a, b);
+    var cmp = bigint_abs_cmp(a, b);
     if (cmp == (0)) {
         return bigint_zero();
     }
@@ -176,37 +176,37 @@ pub fun bigint_add(a: &BigInt, b: &BigInt): BigInt {
 }
 
 pub fun bigint_sub(a: &BigInt, b: &BigInt): BigInt {
-    val neg_b = bigint_neg(b);
+    var neg_b = bigint_neg(b);
     return bigint_add(a, &neg_b);
 }
 
 fun bigint_mul_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
-    val n = a.limbs.len();
-    val m = b.limbs.len();
+    var n = a.limbs.len();
+    var m = b.limbs.len();
     if (n == (0) || m == (0)) {
         return vec![];
     }
-    var out = Vec<Int64>::with_capacity(n + m);
-    val zero: Int64 = 0;
-    var z: Int64 = 0;
+    var out: Write<Vec<Int64>> = Vec<Int64>::with_capacity(n + m);
+    var zero: Write<Int64> = 0;
+    var z: Write<Int64> = 0;
     while (z < n + m) {
         out.push(zero);
         z = z + (1);
     }
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i < n) {
-        var carry: Int64 = 0;
-        var j: Int64 = 0;
+        var carry: Write<Int64> = 0;
+        var j: Write<Int64> = 0;
         while (j < m) {
-            val k = i + j;
-            val cur = out[k] + a.limbs[i] * b.limbs[j] + carry;
+            var k: Write<Int64> = i + j;
+            var cur = out[k] + a.limbs[i] * b.limbs[j] + carry;
             out[k] = cur % bigint_base();
             carry = cur / bigint_base();
             j = j + (1);
         }
-        var k = i + m;
+        var k: Write<Int64> = i + m;
         while (carry > (0) && k < out.len()) {
-            val cur = out[k] + carry;
+            var cur = out[k] + carry;
             out[k] = cur % bigint_base();
             carry = cur / bigint_base();
             k = k + (1);
@@ -228,10 +228,10 @@ fun bigint_mul_small(a: &BigInt, factor: Int64): BigInt {
         return bigint_zero();
     }
     var out = Vec<Int64>::with_capacity(a.limbs.len() + (1));
-    var carry: Int64 = 0;
-    var i: Int64 = 0;
+    var carry: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
     while (i < a.limbs.len()) {
-        val cur = a.limbs[i] * factor + carry;
+        var cur = a.limbs[i] * factor + carry;
         out.push(cur % bigint_base());
         carry = cur / bigint_base();
         i = i + (1);
@@ -246,11 +246,11 @@ fun bigint_add_small(a: &BigInt, amount: Int64): BigInt {
     if (amount == (0)) {
         return bigint_clone(a);
     }
-    var out = a.limbs.clone();
-    var carry = amount;
-    var i: Int64 = 0;
+    var out: Write<Vec<Int64>> = a.limbs.clone();
+    var carry: Write<Int64> = amount;
+    var i: Write<Int64> = 0;
     while (carry > (0) && i < out.len()) {
-        val cur = out[i] + carry;
+        var cur = out[i] + carry;
         out[i] = cur % bigint_base();
         carry = cur / bigint_base();
         i = i + (1);
@@ -264,7 +264,7 @@ fun bigint_add_small(a: &BigInt, amount: Int64): BigInt {
 fun bigint_shift_base_add(a: &BigInt, digit: Int64): BigInt {
     var out = Vec<Int64>::with_capacity(a.limbs.len() + (1));
     out.push(digit);
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i < a.limbs.len()) {
         out.push(a.limbs[i]);
         i = i + (1);
@@ -279,27 +279,27 @@ pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
     if (a.sign == (0)) {
         return Some(BigIntDiv { quotient: bigint_zero(), remainder: bigint_zero() });
     }
-    val aa = bigint_abs(a);
-    val bb = bigint_abs(b);
-    var qdigits = Vec<Int64>::with_capacity(aa.limbs.len());
-    val zero: Int64 = 0;
-    var z: Int64 = 0;
+    var aa = bigint_abs(a);
+    var bb = bigint_abs(b);
+    var qdigits: Write<Vec<Int64>> = Vec<Int64>::with_capacity(aa.limbs.len());
+    var zero: Write<Int64> = 0;
+    var z: Write<Int64> = 0;
     while (z < aa.limbs.len()) {
         qdigits.push(zero);
         z = z + (1);
     }
-    var rem = bigint_zero();
-    var i = aa.limbs.len();
+    var rem: Write<BigInt> = bigint_zero();
+    var i: Write<Int64> = aa.limbs.len();
     while (i > (0)) {
         i = i - (1);
-        val shifted_rem = bigint_shift_base_add(&rem, aa.limbs[i]);
+        var shifted_rem = bigint_shift_base_add(&rem, aa.limbs[i]);
         rem = shifted_rem;
-        var lo: Int64 = 0;
-        var hi = bigint_base() - (1);
-        var best: Int64 = 0;
+        var lo: Write<Int64> = 0;
+        var hi: Write<Int64> = bigint_base() - (1);
+        var best: Write<Int64> = 0;
         while (lo <= hi) {
-            val mid = lo + (hi - lo) / (2);
-            val product = bigint_mul_small(&bb, mid);
+            var mid = lo + (hi - lo) / (2);
+            var product = bigint_mul_small(&bb, mid);
             if (bigint_abs_cmp(&product, &rem) <= (0)) {
                 best = mid;
                 lo = mid + (1);
@@ -310,13 +310,13 @@ pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
             }
         }
         qdigits[i] = best;
-        val product = bigint_mul_small(&bb, best);
-        val next_rem = bigint_make(1, bigint_sub_abs(&rem, &product));
+        var product = bigint_mul_small(&bb, best);
+        var next_rem = bigint_make(1, bigint_sub_abs(&rem, &product));
         rem = next_rem;
     }
-    val qsign = a.sign * b.sign;
-    val quotient = bigint_make(qsign, qdigits);
-    val remainder = bigint_make(a.sign, rem.limbs.clone());
+    var qsign = a.sign * b.sign;
+    var quotient = bigint_make(qsign, qdigits);
+    var remainder = bigint_make(a.sign, rem.limbs.clone());
     return Some(BigIntDiv { quotient: quotient, remainder: remainder });
 }
 
@@ -339,28 +339,28 @@ pub fun bigint_isqrt_floor(n: &BigInt): Option<BigInt> {
     if (n.sign == 0) {
         return Some(bigint_zero());
     }
-    val half_limbs = (n.limbs.len() + 1) / 2;
-    var seed_digits: Vec<Int64> = vec![];
+    var half_limbs = (n.limbs.len() + 1) / 2;
+    var seed_digits: Write<Vec<Int64>> = vec![];
     seed_digits.reserve(half_limbs + 1);
-    val zero_limb: Int64 = 0;
-    val one_limb: Int64 = 1;
-    var i: Int64 = 0;
+    var zero_limb: Write<Int64> = 0;
+    var one_limb: Write<Int64> = 1;
+    var i: Write<Int64> = 0;
     while (i < half_limbs) {
         seed_digits.push(zero_limb);
         i = i + 1;
     }
     seed_digits.push(one_limb);
-    var estimate = bigint_make(1, seed_digits);
-    val two = bigint_from_i64(2);
+    var estimate: Write<BigInt> = bigint_make(1, seed_digits);
+    var two = bigint_from_i64(2);
     while (true) {
         let Some(divided) = bigint_divmod(n, &estimate) else {
             return None;
         };
-        val total = bigint_add(&estimate, &divided.quotient);
+        var total = bigint_add(&estimate, &divided.quotient);
         let Some(halved) = bigint_divmod(&total, &two) else {
             return None;
         };
-        val next = halved.quotient;
+        var next = halved.quotient;
         if (bigint_cmp(&next, &estimate) >= 0) {
             return Some(estimate);
         }
@@ -373,13 +373,13 @@ pub fun bigint_is_square(n: &BigInt): Bool {
     let Some(root) = bigint_isqrt_floor(n) else {
         return false;
     };
-    val square = bigint_mul(&root, &root);
+    var square = bigint_mul(&root, &root);
     return bigint_cmp(&square, n) == 0;
 }
 
 pub fun bigint_gcd(a: &BigInt, b: &BigInt): BigInt {
-    var x = bigint_abs(a);
-    var y = bigint_abs(b);
+    var x: Write<BigInt> = bigint_abs(a);
+    var y: Write<BigInt> = bigint_abs(b);
     while (y.sign != (0)) {
         let Some(dm) = bigint_divmod(&x, &y) else {
             return bigint_zero();
@@ -391,8 +391,8 @@ pub fun bigint_gcd(a: &BigInt, b: &BigInt): BigInt {
 }
 
 pub fun bigint_to_i64(x: &BigInt): Option<Int64> {
-    var acc: Int64 = 0;
-    var i = x.limbs.len();
+    var acc: Write<Int64> = 0;
+    var i: Write<Int64> = x.limbs.len();
     while (i > (0)) {
         i = i - (1);
         let Some(next) = bigint_accumulate_i64(acc, x.limbs[i], x.sign < (0)) else {
@@ -417,14 +417,14 @@ pub fun bigint_to_string(x: &BigInt): String {
     if (x.sign == (0)) {
         return "0";
     }
-    var out = if (x.sign < (0)) { "-" } else { "" };
-    val top = x.limbs.len() - (1);
+    var out: Write<String> = if (x.sign < (0)) { "-" } else { "" };
+    var top = x.limbs.len() - (1);
     out = out + to_string(x.limbs[top]);
-    var i = top;
+    var i: Write<Int64> = top;
     while (i > (0)) {
         i = i - (1);
-        val part = to_string(x.limbs[i]);
-        var pad = (9) - part.len();
+        var part = to_string(x.limbs[i]);
+        var pad: Write<Int64> = (9) - part.len();
         while (pad > (0)) {
             out = out + "0";
             pad = pad - (1);
@@ -435,13 +435,13 @@ pub fun bigint_to_string(x: &BigInt): String {
 }
 
 pub fun bigint_parse(s: String): Option<BigInt> {
-    val n = s.len();
+    var n = s.len();
     if (n == (0)) {
         return None;
     }
-    var negative = false;
-    var i: Int64 = 0;
-    val first = s.byte_at(0);
+    var negative: Write<Bool> = false;
+    var i: Write<Int64> = 0;
+    var first = s.byte_at(0);
     if (first == 45) {
         negative = true;
         i = 1;
@@ -453,16 +453,16 @@ pub fun bigint_parse(s: String): Option<BigInt> {
     if (i == n) {
         return None;
     }
-    var value = bigint_zero();
+    var value: Write<BigInt> = bigint_zero();
     while (i < n) {
-        val code = s.byte_at(i);
+        var code = s.byte_at(i);
         if (code < 48 || code > 57) {
             return None;
         }
-        val scaled = bigint_mul_small(&value, 10);
+        var scaled = bigint_mul_small(&value, 10);
         value = bigint_add_small(&scaled, code - 48);
         i = i + (1);
     }
-    val sign: Int64 = if (negative) { -1 } else { 1 };
+    var sign: Write<Int64> = if (negative) { -1 } else { 1 };
     return Some(bigint_make(sign, value.limbs.clone()));
 }

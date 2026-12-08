@@ -10,7 +10,7 @@ fun need_two(v: Vec<String>): Result<String, String> {
 }
 
 fun second_of(csv: String): Result<String, String> {
-    val rows = csv_rows(csv.clone(), true)?;
+    var rows = csv_rows(csv.clone(), true)?;
     return Ok(need_two(rows[0])?);
 }
 

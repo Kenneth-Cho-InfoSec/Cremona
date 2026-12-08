@@ -3,7 +3,7 @@ use std::process::Command;
 
 use cremona_core::{codegen, pipeline};
 
-const VERSION: &str = "0.7.0";
+const VERSION: &str = "0.8.0";
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -57,6 +57,8 @@ fn run(args: Vec<String>) -> i32 {
     };
     match args[0].as_str() {
         "check" => cmd_check(get_path(&args)),
+        "lint" => cmd_lint(get_path(&args), args.iter().any(|a| a == "--json")),
+        "doc" => cmd_doc(get_path(&args)),
         "unsafe-audit" => cmd_unsafe_audit(get_path(&args), args.iter().any(|a| a == "--json")),
         "explain" => cmd_explain(args.get(1).map(|s| s.as_str())),
         "build" => cmd_build(
@@ -161,6 +163,8 @@ fn print_help() {
     println!();
     println!("USAGE:");
     println!("    cremona check <file>        parse and analyse without linking");
+    println!("    cremona lint <file> [--json]  run static lint checks (unused/shadow/unreachable)");
+    println!("    cremona doc <file>            generate Markdown API docs for pub items");
     println!("    cremona build <file>        compile and link an executable");
     println!("    cremona build <file> --frozen  verify against cremona.lock");
     println!("    cremona run <file>          compile, link and execute");
@@ -214,7 +218,7 @@ fn cmd_explain(code: Option<&str>) -> i32 {
         "E0011" => "`unsafe` requires a `safety \"...\"` clause explaining why it is sound.\nAdd one, or remove the unsafe construct in favour of a safe API.",
         "E0012" => "`--deny-unsafe` (or CREMONA_DENY_UNSAFE) rejected an unsafe construct.\nMove the unsafe code behind a typed standard-library seam.",
         "E0201" => "Type mismatch: the value's type does not match what the operation expects.\nCheck the annotation, argument types, and numeric widths.",
-        "E0205" => "Assignment to an immutable binding (`val`).\nDeclare it `var`, or build a new value instead of mutating.",
+        "E0205" => "Assignment or mutable borrow of a read-only (`Read<T>`) binding or shared (`&`) reference.\nDeclare the binding with `Write<T>` (e.g. `var x: Write<T> = ...`) or use `&mut`.",
         "E0301" => "Use of a moved or borrowed value.\nOwned values move on assignment/return; re-borrow (`&x`) or clone before reuse.",
         "E0302" => "Conflicting borrows: a place is used while a live borrow overlaps it.\nFor two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)` instead of `&mut v[i]` twice.",
         "E0303" => "Cannot borrow this expression: only place expressions (variables, fields, derefs, indices) have addresses.\nBind the value to a local first.",
@@ -258,6 +262,136 @@ fn cmd_check(path: &str) -> i32 {
             1
         }
     }
+}
+
+/// `cremona lint <file> [--json]`: run static lint checks (luacheck-style).
+fn cmd_lint(path: &str, json: bool) -> i32 {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: cannot read `{}`: {}", path, e);
+            return 2;
+        }
+    };
+    let src = cremona_core::source::Source::new(path.to_string(), text);
+    let prog = match pipeline::parse_unit(&src) {
+        Ok(p) => p,
+        Err(ds) => {
+            for d in &ds {
+                eprintln!("{}", d.render(&src));
+            }
+            return 1;
+        }
+    };
+    let warnings = cremona_core::lint::lint_program(&prog);
+    if json {
+        let mut rows = Vec::new();
+        for w in &warnings {
+            let (line, col) = src.line_col(w.span.start);
+            rows.push(format!(
+                "{{\"code\":\"{}\",\"line\":{},\"col\":{},\"message\":\"{}\"}}",
+                w.code,
+                line,
+                col,
+                w.message.replace('"', "\\\"")
+            ));
+        }
+        println!("[{}]", rows.join(","));
+    } else if warnings.is_empty() {
+        println!("ok: {} has no lint warnings", path);
+    } else {
+        for w in &warnings {
+            let (line, col) = src.line_col(w.span.start);
+            eprintln!("lint[{}]: {} --> {}:{}:{}", w.code, w.message, path, line, col);
+        }
+    }
+    if warnings.is_empty() { 0 } else { 1 }
+}
+
+/// `cremona doc <file>`: generate Markdown API docs from `pub` items & leading `//` comments.
+fn cmd_doc(path: &str) -> i32 {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: cannot read `{}`: {}", path, e);
+            return 2;
+        }
+    };
+    let src = cremona_core::source::Source::new(path.to_string(), text.clone());
+    let prog = match pipeline::parse_unit(&src) {
+        Ok(p) => p,
+        Err(ds) => {
+            for d in &ds {
+                eprintln!("{}", d.render(&src));
+            }
+            return 1;
+        }
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    let leading_doc = |byte_pos: usize| -> String {
+        let (ln, _) = src.line_col(byte_pos);
+        if ln <= 1 {
+            return String::new();
+        }
+        let mut idx = ln - 2;
+        let mut docs = Vec::new();
+        loop {
+            let t = lines.get(idx).map(|s| s.trim()).unwrap_or("");
+            if let Some(rest) = t.strip_prefix("//") {
+                docs.push(rest.trim());
+                if idx == 0 {
+                    break;
+                }
+                idx -= 1;
+            } else {
+                break;
+            }
+        }
+        docs.reverse();
+        docs.join(" ")
+    };
+
+    let mod_name = prog.module.as_deref().unwrap_or(path);
+    println!("# Module `{}`\n", mod_name);
+    for s in &prog.structs {
+        if !s.is_pub {
+            continue;
+        }
+        println!("## `struct {}`", s.name);
+        let d = leading_doc(s.span.start);
+        if !d.is_empty() {
+            println!("\n{}", d);
+        }
+        println!();
+    }
+    for e in &prog.enums {
+        if !e.is_pub {
+            continue;
+        }
+        println!("## `enum {}`", e.name);
+        let d = leading_doc(e.span.start);
+        if !d.is_empty() {
+            println!("\n{}", d);
+        }
+        println!();
+    }
+    for f in &prog.funs {
+        if !f.is_pub {
+            continue;
+        }
+        let params: Vec<String> = f
+            .params
+            .iter()
+            .map(|p| format!("{}: {}", p.name, p.ty.display()))
+            .collect();
+        println!("### `fun {}({}): {}`", f.name, params.join(", "), f.ret.display());
+        let d = leading_doc(f.span.start);
+        if !d.is_empty() {
+            println!("\n{}", d);
+        }
+        println!();
+    }
+    0
 }
 
 /// `cremona unsafe-audit <file> [--json]`: list every `unsafe` construct and
@@ -349,8 +483,9 @@ fn cmd_new(name: Option<&str>) -> i32 {
     }
     let main = dir.join("main.cremona");
     let template = "mode exp;
-fun main() {
-    print(42)
+func main() {
+    var answer: Read<Int32> = 42
+    println(answer)
 }
 ";
     if let Err(e) = std::fs::write(&main, template) {
@@ -1120,11 +1255,7 @@ fn cmd_fmt(path: &str) -> i32 {
             return 1;
         }
     };
-    let mut out = String::new();
-    for line in src.lines() {
-        out.push_str(line.trim_end().replace('\t', "    ").as_str());
-        out.push('\n');
-    }
+    let out = cremona_core::fmt::format_source(&src);
     match std::fs::write(path, out) {
         Ok(_) => 0,
         Err(e) => {

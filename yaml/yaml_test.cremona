@@ -1,0 +1,17 @@
+import yaml::parse_yaml;
+import yaml::yaml_get;
+
+var src: Write<String> = "# config\nserver:\n  host: \"127.0.0.1\"\n  port: 9000\nroutes:\n  - /health\n  - /api\nusers:\n  - name: alice\n    role: admin\n  - name: bob\nname: cremona\n";
+let Ok(doc) = parse_yaml(src) else { return 1; };
+var host = match (yaml_get(&doc, "server.host")) { Some(v) -> v, None -> "", };
+var port = match (yaml_get(&doc, "server.port")) { Some(v) -> v, None -> "", };
+var name = match (yaml_get(&doc, "name")) { Some(v) -> v, None -> "", };
+var r0 = match (yaml_get(&doc, "routes.0")) { Some(v) -> v, None -> "", };
+var r1 = match (yaml_get(&doc, "routes.1")) { Some(v) -> v, None -> "", };
+var u0 = match (yaml_get(&doc, "users.0.name")) { Some(v) -> v, None -> "", };
+var u0r = match (yaml_get(&doc, "users.0.role")) { Some(v) -> v, None -> "", };
+var u1 = match (yaml_get(&doc, "users.1.name")) { Some(v) -> v, None -> "", };
+println(name + " -> " + host + ":" + port + " routes=" + r0 + "," + r1 + " user0=" + u0 + ":" + u0r);
+if (host != "127.0.0.1" || port != "9000" || name != "cremona") { return 1; }
+if (r0 != "/health" || r1 != "/api" || u0 != "alice" || u0r != "admin" || u1 != "bob") { return 1; }
+return 0;

@@ -1,5 +1,5 @@
 fun main() {
-    val pi = 3.25
+    var pi = 3.25
     println(pi * 4.0)
     println(1 < 2 && true)
     println("a" == "a")

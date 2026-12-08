@@ -66,9 +66,9 @@ fun show(t: &TypedFrame) {
     println(tf_names(t));
     println(tf_nrows(t));
     println(tf_kinds(t));
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < tf_names(t).len()) {
-        val c = tf_col_at(t, i);
+        var c = tf_col_at(t, i);
         match (c) {
             Some(col) -> println(col_strings(col)),
             None -> println("missing"),
@@ -90,29 +90,29 @@ fun show_err(r: Result<TypedFrame, String>) {
 }
 
 fun factor_left(): TypedFrame {
-    val g = parse_factor_col(vec!["a".clone(), "b".clone(), "a".clone(), "".clone()]);
-    val v: Vec<Missing<Int64>> = vec![Missing::Present(10 as Int64), Missing::Present(20 as Int64), Missing::Present(30 as Int64), Missing::Present(40 as Int64)];
-    val cols: Vec<Column> = vec![Column::Factor(g), Column::Int(v)];
-    val names: Vec<String> = vec!["g".clone(), "v".clone()];
+    var g = parse_factor_col(vec!["a".clone(), "b".clone(), "a".clone(), "".clone()]);
+    var v: Vec<Missing<Int64>> = vec![Missing::Present(10 as Int64), Missing::Present(20 as Int64), Missing::Present(30 as Int64), Missing::Present(40 as Int64)];
+    var cols: Vec<Column> = vec![Column::Factor(g), Column::Int(v)];
+    var names: Vec<String> = vec!["g".clone(), "v".clone()];
     return unwrap_tf(tf_new(names, cols, 4 as Int64));
 }
 
 fun factor_right(): TypedFrame {
-    val g = parse_factor_col(vec!["b".clone(), "a".clone(), "c".clone(), "".clone()]);
-    val w: Vec<Missing<Int64>> = vec![Missing::Present(200 as Int64), Missing::Present(100 as Int64), Missing::Present(300 as Int64), Missing::Present(400 as Int64)];
-    val cols: Vec<Column> = vec![Column::Factor(g), Column::Int(w)];
-    val names: Vec<String> = vec!["g".clone(), "w".clone()];
+    var g = parse_factor_col(vec!["b".clone(), "a".clone(), "c".clone(), "".clone()]);
+    var w: Vec<Missing<Int64>> = vec![Missing::Present(200 as Int64), Missing::Present(100 as Int64), Missing::Present(300 as Int64), Missing::Present(400 as Int64)];
+    var cols: Vec<Column> = vec![Column::Factor(g), Column::Int(w)];
+    var names: Vec<String> = vec!["g".clone(), "w".clone()];
     return unwrap_tf(tf_new(names, cols, 4 as Int64));
 }
 
 fun main() {
-    val l = factor_left();
-    val r = factor_right();
+    var l = factor_left();
+    var r = factor_right();
     match (tf_join_inner(&l, vec!["g".clone()], &r, vec!["g".clone()])) {
         Ok(j) -> {
-            val f = tf_join_frame(&j);
+            var f = tf_join_frame(&j);
             show(&f);
-            val g = match (tf_factor_col(&f, "g".clone())) { Some(v) -> v, None -> parse_factor_col(vec![]) };
+            var g = match (tf_factor_col(&f, "g".clone())) { Some(v) -> v, None -> parse_factor_col(vec![]) };
             println(g.levels());
             println(g.codes());
         },

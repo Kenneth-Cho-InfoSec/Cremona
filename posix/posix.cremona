@@ -1,0 +1,13 @@
+module posix;
+
+// luaposix-inspired POSIX process/terminal/random utilities.
+
+foreign "C" {
+    fun getpid(): Int32;
+    fun getppid(): Int32;
+}
+
+pub fun pid(): Int64 { return getpid() as Int64; }
+pub fun ppid(): Int64 { return getppid() as Int64; }
+pub fun is_tty(fd: Int64): Bool { return sys_isatty(fd); }
+pub fun urandom(n: Int64): Result<Vec<Int64>, String> { return sys_urandom_bytes(n); }

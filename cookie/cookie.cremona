@@ -1,0 +1,80 @@
+module cookie;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// calio/lua-resty-cookie-inspired HTTP Cookie & Set-Cookie parser/serializer.
+
+pub struct CookieJar {
+    names: Vec<String>,
+    vals: Vec<String>,
+}
+
+pub struct SetCookieOpts {
+    name: String,
+    value: String,
+    path: String,
+    domain: String,
+    max_age: Int64,
+    http_only: Bool,
+    secure: Bool,
+    same_site: String,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", }
+}
+
+fun trim_ws(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var lo: Write<Int64> = 0;
+    while (lo < n && (char_at(&s, lo) == " " || char_at(&s, lo) == "\t")) { lo = lo + 1; }
+    var hi: Write<Int64> = n;
+    while (hi > lo && (char_at(&s, hi - 1) == " " || char_at(&s, hi - 1) == "\t")) { hi = hi - 1; }
+    match (bytes_slice(&s, lo, hi)) { Some(v) -> v, None -> "", }
+}
+
+fun find_char(s: &String, ch: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = start;
+    while (i < n) {
+        if (char_at(s, i) == ch) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun parse_cookies(header: String): CookieJar {
+    var names: Write<Vec<String>> = vec![];    var vals: Write<Vec<String>> = vec![];    var n: Int64 = bytes_len(&header);
+    var pos: Write<Int64> = 0;
+    while (pos < n) {
+        var semi = find_char(&header, ";", pos);
+        var end_p = if (semi >= 0) { semi } else { n };
+        var part = trim_ws(match (bytes_slice(&header, pos, end_p)) { Some(v) -> v, None -> "", });
+        var eq = find_char(&part, "=", 0);
+        if (eq > 0) {
+            names.push(trim_ws(match (bytes_slice(&part, 0, eq)) { Some(v) -> v, None -> "", }));
+            vals.push(trim_ws(match (bytes_slice(&part, eq + 1, bytes_len(&part))) { Some(v) -> v, None -> "", }));
+        }
+        pos = end_p + 1;
+    }
+    return CookieJar { names: names, vals: vals };
+}
+
+pub fun cookie_get(jar: &CookieJar, name: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < jar.names.len()) {
+        if (jar.names[i] == name) { return Some(jar.vals[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun format_set_cookie(c: &SetCookieOpts): String {
+    var out: Write<String> = c.name.clone() + "=" + c.value.clone();
+    if (c.path != "") { out = out + "; Path=" + c.path.clone(); }
+    if (c.domain != "") { out = out + "; Domain=" + c.domain.clone(); }
+    if (c.max_age >= 0) { out = out + "; Max-Age=" + to_string(c.max_age); }
+    if (c.secure) { out = out + "; Secure"; }
+    if (c.http_only) { out = out + "; HttpOnly"; }
+    if (c.same_site != "") { out = out + "; SameSite=" + c.same_site.clone(); }
+    return out;
+}

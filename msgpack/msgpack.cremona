@@ -1,0 +1,124 @@
+module msgpack;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// fperrad/lua-MessagePack-inspired binary MessagePack encoder/decoder.
+
+// kind: 0=Nil, 1=Bool, 2=Int, 3=Str
+pub struct MpStep {
+    kind: Int64,
+    int_val: Int64,
+    bool_val: Bool,
+    str_val: String,
+    next: Int64,
+}
+
+pub fun pack_nil(out: &mut Vec<Int64>) {
+    (*out).push(192);
+}
+
+pub fun pack_bool(out: &mut Vec<Int64>, b: Bool) {
+    (*out).push(if (b) { 195 } else { 194 });
+}
+
+pub fun pack_int(out: &mut Vec<Int64>, n: Int64) {
+    if (n >= 0 && n <= 127) {
+        (*out).push(n);
+        return;
+    }
+    if (n < 0 && n >= -32) {
+        (*out).push(band(n, 255));
+        return;
+    }
+    (*out).push(211);
+    var s: Write<Int64> = 56;
+    while (s >= 0) {
+        (*out).push(band(rshift(n, s), 255));
+        s = s - 8;
+    }
+}
+
+pub fun pack_str(out: &mut Vec<Int64>, text: String) {
+    var n: Write<Int64> = bytes_len(&text);    if (n <= 31) {
+        (*out).push(bor(160, n));
+    } else {
+        (*out).push(217);
+        (*out).push(band(n, 255));
+    }
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        (*out).push(match (bytes_u8(&text, i)) { Some(v) -> v, None -> 0 as Int64, });
+        i = i + 1;
+    }
+}
+
+pub fun pack_arr_header(out: &mut Vec<Int64>, len: Int64) {
+    (*out).push(bor(144, band(len, 15)));
+}
+
+fun bytes_to_str(buf: &Vec<Int64>, start: Int64, len: Int64): String {
+    var b = Bytes::from_string("");
+    var i: Write<Int64> = 0;
+    var out: Write<String> = "";
+    while (i < len) {
+        var ch = Bytes::from_string(" ");
+        var _w = ch.write_u8((*buf)[start + i], 0);
+        var s = match (ch.to_string()) { Ok(v) -> v, Err(_) -> "", };
+        out = out + s;
+        i = i + 1;
+    }
+    var _unused = b.len();
+    return out;
+}
+
+fun mk_step(kind: Int64, iv: Int64, bv: Bool, sv: String, next: Int64): MpStep {
+    MpStep { kind: kind, int_val: iv, bool_val: bv, str_val: sv, next: next }
+}
+
+pub fun unpack_at(buf: &Vec<Int64>, pos: Int64): Result<MpStep, String> {
+    if (pos < 0 || pos >= (*buf).len()) {
+        return Err("msgpack EOF at " + to_string(pos));
+    }
+    var tag = (*buf)[pos];
+    if (tag <= 127) {
+        return Ok(mk_step(2, tag, false, "", pos + 1));
+    }
+    if (tag >= 224) {
+        return Ok(mk_step(2, tag - 256, false, "", pos + 1));
+    }
+    if (tag == 192) {
+        return Ok(mk_step(0, 0, false, "", pos + 1));
+    }
+    if (tag == 194) {
+        return Ok(mk_step(1, 0, false, "", pos + 1));
+    }
+    if (tag == 195) {
+        return Ok(mk_step(1, 0, true, "", pos + 1));
+    }
+    if (tag >= 160 && tag <= 191) {
+        var slen = band(tag, 31);
+        if (pos + 1 + slen > (*buf).len()) { return Err("truncated fixstr"); }
+        return Ok(mk_step(3, 0, false, bytes_to_str(buf, pos + 1, slen), pos + 1 + slen));
+    }
+    if (tag == 217) {
+        if (pos + 2 > (*buf).len()) { return Err("truncated str8"); }
+        var slen = (*buf)[pos + 1];
+        if (pos + 2 + slen > (*buf).len()) { return Err("truncated str8 payload"); }
+        return Ok(mk_step(3, 0, false, bytes_to_str(buf, pos + 2, slen), pos + 2 + slen));
+    }
+    if (tag == 211) {
+        if (pos + 9 > (*buf).len()) { return Err("truncated int64"); }
+        var acc: Write<Int64> = 0;
+        var i: Write<Int64> = 0;        while (i < 8) {
+            acc = bor(lshift(acc, 8), (*buf)[pos + 1 + i]);
+            i = i + 1;
+        }
+        return Ok(mk_step(2, acc, false, "", pos + 9));
+    }
+    return Err("unsupported msgpack tag " + to_string(tag));
+}

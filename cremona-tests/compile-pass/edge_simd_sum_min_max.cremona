@@ -1,7 +1,7 @@
 fun main() {
-    val a = F64x4::splat(2.0);
-    val b = F64x4::splat(3.0);
-    val c = a * b;
+    var a = F64x4::splat(2.0);
+    var b = F64x4::splat(3.0);
+    var c = a * b;
     println(c.sum());
     println(c.min());
     println(c.max());

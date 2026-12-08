@@ -1,0 +1,32 @@
+module resty_str;
+
+import basexx::to_hex;
+import std::bit::band;
+import std::bit::rshift;
+import std::bytes::bytes_slice;
+
+// openresty/lua-resty-string-inspired hex & random-token helpers.
+
+fun hex_byte(v: Int64): String {
+    var h: Write<String> = "0123456789abcdef";
+    var hi = band(rshift(v, 4), 15);
+    var lo = band(v, 15);
+    var s1 = match (bytes_slice(&h, hi, hi + 1)) { Some(x) -> x, None -> "0", };
+    var s2 = match (bytes_slice(&h, lo, lo + 1)) { Some(x) -> x, None -> "0", };
+    return s1 + s2;
+}
+
+pub fun str_to_hex(s: String): String {
+    return to_hex(s);
+}
+
+pub fun random_hex(n_bytes: Int64): Result<String, String> {
+    var rb = sys_urandom_bytes(n_bytes)?;
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < rb.len()) {
+        out = out + hex_byte(rb[i]);
+        i = i + 1;
+    }
+    return Ok(out);
+}

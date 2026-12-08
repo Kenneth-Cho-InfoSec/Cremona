@@ -27,10 +27,10 @@ pub fun point2_clone(p: &Point2Rat): Point2Rat {
 }
 
 pub fun distance_squared(a: &Point2Rat, b: &Point2Rat): Rational {
-    val dx = rational_sub(&a.x, &b.x);
-    val dy = rational_sub(&a.y, &b.y);
-    val dx2 = rational_mul(&dx, &dx);
-    val dy2 = rational_mul(&dy, &dy);
+    var dx = rational_sub(&a.x, &b.x);
+    var dy = rational_sub(&a.y, &b.y);
+    var dx2 = rational_mul(&dx, &dx);
+    var dy2 = rational_mul(&dy, &dy);
     return rational_add(&dx2, &dy2);
 }
 
@@ -40,13 +40,13 @@ pub fun distance_exact(a: &Point2Rat, b: &Point2Rat): Option<QuadraticReal> {
 
 // Tests a common lower bound on squared pair distances.
 pub fun pairwise_squared_at_least(points: &Vec<Point2Rat>, threshold: &Rational): Bool {
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i < (*points).len()) {
-        var j = i + 1;
+        var j: Write<Int64> = i + 1;
         while (j < (*points).len()) {
-            val a = (*points)[i];
-            val b = (*points)[j];
-            val d2 = distance_squared(&a, &b);
+            var a = (*points)[i];
+            var b = (*points)[j];
+            var d2 = distance_squared(&a, &b);
             if (rational_cmp(&d2, threshold) < 0) {
                 return false;
             }
@@ -58,19 +58,19 @@ pub fun pairwise_squared_at_least(points: &Vec<Point2Rat>, threshold: &Rational)
 }
 
 pub fun unit_separated(points: &Vec<Point2Rat>): Bool {
-    val one = rational_one();
+    var one = rational_one();
     return pairwise_squared_at_least(points, &one);
 }
 
 pub fun diameter_squared(points: &Vec<Point2Rat>): Rational {
-    var best = rational_zero();
-    var i: Int64 = 0;
+    var best: Write<Rational> = rational_zero();
+    var i: Write<Int64> = 0;
     while (i < (*points).len()) {
-        var j = i + 1;
+        var j: Write<Int64> = i + 1;
         while (j < (*points).len()) {
-            val a = (*points)[i];
-            val b = (*points)[j];
-            val d2 = distance_squared(&a, &b);
+            var a = (*points)[i];
+            var b = (*points)[j];
+            var d2 = distance_squared(&a, &b);
             if (rational_cmp(&d2, &best) > 0) {
                 best = d2;
             }
@@ -85,13 +85,13 @@ pub fun distance_matrix(points: &Vec<Point2Rat>): Option<ExactMatrix> {
     let Some(matrix0) = exact_matrix_zeros((*points).len(), (*points).len()) else {
         return None;
     };
-    var matrix = matrix0;
-    var i: Int64 = 0;
+    var matrix: Write<ExactMatrix> = matrix0;
+    var i: Write<Int64> = 0;
     while (i < (*points).len()) {
-        var j: Int64 = 0;
+        var j: Write<Int64> = 0;
         while (j < (*points).len()) {
-            val a = (*points)[i];
-            val b = (*points)[j];
+            var a = (*points)[i];
+            var b = (*points)[j];
             matrix.data[i * (*points).len() + j] = distance_squared(&a, &b);
             j = j + 1;
         }
@@ -106,16 +106,16 @@ pub fun distance_matrices_match(a: &ExactMatrix, b: &ExactMatrix, permutation: &
     if (a.rows != b.rows || a.cols != b.cols || a.rows != a.cols || (*permutation).len() != a.rows) {
         return false;
     }
-    var seen: Vec<Bool> = vec![];
+    var seen: Write<Vec<Bool>> = vec![];
     seen.reserve(a.rows);
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i < a.rows) {
         seen.push(false);
         i = i + 1;
     }
     i = 0;
     while (i < a.rows) {
-        val image = (*permutation)[i];
+        var image = (*permutation)[i];
         if (image < 0 || image >= a.rows || seen[image]) {
             return false;
         }
@@ -124,10 +124,10 @@ pub fun distance_matrices_match(a: &ExactMatrix, b: &ExactMatrix, permutation: &
     }
     i = 0;
     while (i < a.rows) {
-        var j: Int64 = 0;
+        var j: Write<Int64> = 0;
         while (j < a.cols) {
-            val ai = a.data[i * a.cols + j];
-            val bi = b.data[(*permutation)[i] * b.cols + (*permutation)[j]];
+            var ai = a.data[i * a.cols + j];
+            var bi = b.data[(*permutation)[i] * b.cols + (*permutation)[j]];
             if (!rational_eq(&ai, &bi)) {
                 return false;
             }

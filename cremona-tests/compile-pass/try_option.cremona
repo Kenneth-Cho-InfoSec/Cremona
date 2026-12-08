@@ -6,17 +6,17 @@ fun find(n: Int32): Option<Int32> {
 }
 
 fun use_it(n: Int32): Option<Int32> {
-    val m = find(n)?;
+    var m = find(n)?;
     return Some(m + 1);
 }
 
 fun main() {
-    val a = match (use_it(10)) {
+    var a = match (use_it(10)) {
         Some(v) -> v,
         None -> 0 - 1,
     }
     println(a)
-    val b = match (use_it(0 - 5)) {
+    var b = match (use_it(0 - 5)) {
         Some(v) -> v,
         None -> 0 - 1,
     }

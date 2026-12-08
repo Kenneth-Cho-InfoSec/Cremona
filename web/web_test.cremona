@@ -1,0 +1,47 @@
+import std::net::tcp_listen;
+import std::net::tcp_connect;
+import std::net::tcp_local_port;
+import std::net::tcp_write_str;
+import std::net::tcp_read;
+import std::net::tcp_close;
+import std::net::listener_close;
+import web::serve_one;
+import web::serve_one_with;
+import web::build_response;
+import web::parse_query;
+import web::query_get;
+import std::bytes::bytes_slice;
+import std::bytes::bytes_len;
+
+let Ok(srv) = tcp_listen("127.0.0.1", 0) else { return 1; };
+let Ok(port) = tcp_local_port(&srv) else { return 1; };
+let Ok(cli) = tcp_connect("127.0.0.1", port) else { return 1; };
+let Ok(_w) = tcp_write_str(&cli, "GET /hello?user=kenneth&role=admin HTTP/1.1\r\nHost: localhost\r\n\r\n") else { return 1; };
+
+let Ok(req) = serve_one(&srv, "hi kenneth") else { return 1; };
+var qp = parse_query(req.query.clone());
+var role = match (query_get(&qp, "role")) { Some(v) -> v, None -> "", };
+if (req.method != "GET" || req.path != "/hello" || role != "admin") { return 1; }
+
+let Ok(raw_resp) = tcp_read(&cli, 4096) else { return 1; };
+var _c1 = tcp_close(cli);
+
+// Test status_text codes & serve_one_with on live TCP
+var r404 = build_response(404, "text/plain", "missing");
+if (match (bytes_slice(&r404, 0, 22)) { Some(v) -> v != "HTTP/1.1 404 Not Found", None -> true, }) { return 1; }
+var r500 = build_response(500, "text/plain", "boom");
+if (match (bytes_slice(&r500, 0, 34)) { Some(v) -> v != "HTTP/1.1 500 Internal Server Error", None -> true, }) { return 1; }
+var r999 = build_response(999, "text/plain", "weird");
+if (match (bytes_slice(&r999, 0, 20)) { Some(v) -> v != "HTTP/1.1 999 Unknown", None -> true, }) { return 1; }
+
+let Ok(cli2) = tcp_connect("127.0.0.1", port) else { return 1; };
+let Ok(_w2) = tcp_write_str(&cli2, "POST /items HTTP/1.1\r\nHost: localhost\r\n\r\n{\"a\":1}") else { return 1; };
+let Ok(req2) = serve_one_with(&srv, 201, "application/json", "{\"created\":true}") else { return 1; };
+if (req2.method != "POST" || req2.path != "/items") { return 1; }
+let Ok(resp2) = tcp_read(&cli2, 4096) else { return 1; };
+if (match (bytes_slice(&resp2, 0, 20)) { Some(v) -> v != "HTTP/1.1 201 Created", None -> true, }) { return 1; }
+var _c3 = tcp_close(cli2);
+
+println("web live tcp ok: path=" + req.path + " role=" + role + " + 201/404/500 ok");
+var _c2 = listener_close(srv);
+return 0;

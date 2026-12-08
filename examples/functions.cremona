@@ -9,8 +9,8 @@ fun classify(n: Int32): String {
 fun main() {
     println(add(20, 22))
     println(classify(7))
-    var total = 0
-    var i = 1
+    var total: Write<Int32> = 0
+    var i: Write<Int32> = 1
     while (i <= 10) {
         total += i
         i += 1

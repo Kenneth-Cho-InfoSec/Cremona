@@ -1,6 +1,6 @@
 fun main() {
-    var y = 20
-    val m = &mut y
+    var y: Write<Int32> = 20
+    var m = &mut y
     *m = *m + 5
     println(*m)
     println(y)

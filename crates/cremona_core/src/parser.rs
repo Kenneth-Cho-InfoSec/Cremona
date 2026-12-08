@@ -648,7 +648,7 @@ impl Parser {
         })
     }
 
-    /// Contextual `global`: `global val|var NAME :`. Keeps `global` usable as
+    /// Contextual `global`: `global var NAME :`. Keeps `global` usable as
     /// an ordinary identifier elsewhere.
     fn looks_like_global(&self) -> bool {
         let kind = |k: usize| self.toks.get(k).map(|t| &t.kind);
@@ -656,7 +656,9 @@ impl Parser {
         while matches!(kind(j), Some(Tok::Nl)) {
             j += 1;
         }
-        if !matches!(kind(j), Some(Tok::Val | Tok::Var)) {
+        let is_var = matches!(kind(j), Some(Tok::Var));
+        let is_legacy_val = matches!(kind(j), Some(Tok::Ident(s)) if s == "val");
+        if !is_var && !is_legacy_val {
             return false;
         }
         j += 1;
@@ -701,7 +703,7 @@ impl Parser {
                 let (pn, ps) = match self.expect_ident("parameter name") { Some(x)=>x, None=>return None };
                 self.expect(Tok::Colon, "expected `:` after parameter name")?;
                 let ty = self.parse_type()?;
-                params.push(Param { name: pn, span: ps, ty, unit: None });
+                params.push(Param { name: pn, span: ps, ty, mutable: false, unit: None });
                 self.skip_nls();
                 match self.cur() { Tok::Comma => { self.bump(); } Tok::RParen => {} _ => { self.err("E0005", "expected `,` or `)`"); return None; } }
             }
@@ -735,18 +737,24 @@ impl Parser {
         Some(Item::ForeignDecl(first))
     }
 
-    /// `global val NAME: T = init;` / `global var NAME: T = init;`.
+    /// `global var NAME: T = init;` (with `Read<T>` or `Write<T>`).
     fn parse_global(&mut self, is_pub: bool) -> Option<GlobalDecl> {
         let start = self.cur_span().start;
         self.bump(); // global
-        let mutable = match self.cur() {
-            Tok::Val => false,
-            Tok::Var => true,
-            _ => {
-                self.err("E0005", "expected `val` or `var` after `global`");
+        match self.cur() {
+            Tok::Var => {}
+            Tok::Ident(s) if s == "val" => {
+                self.err(
+                    "E0005",
+                    "legacy `val` keyword was removed; use `global var NAME: Read<T> = ...` or `Write<T>`",
+                );
                 return None;
             }
-        };
+            _ => {
+                self.err("E0005", "expected `var` after `global`");
+                return None;
+            }
+        }
         self.bump();
         let (name, name_span) = self.expect_ident("global name")?;
         self.expect(Tok::Colon, "expected `:` after global name")?;
@@ -767,7 +775,6 @@ impl Parser {
             ty,
             unit,
             init,
-            mutable,
             span: Span::new(start, end),
             module: String::new(),
             is_pub,
@@ -806,6 +813,7 @@ impl Parser {
                 name: pn,
                 span: ps,
                 ty,
+                mutable: false,
                 unit,
             });
             match self.cur() {
@@ -822,7 +830,7 @@ impl Parser {
         let mut ret = Ty::Unit;
         let mut ret_span = Span::empty(self.cur_span().start);
         let mut ret_unit = None;
-        if matches!(self.cur(), Tok::Colon) {
+        if matches!(self.cur(), Tok::Colon | Tok::Arrow) {
             self.bump();
             ret_span = self.cur_span();
             ret = self.parse_type()?;
@@ -1127,7 +1135,12 @@ impl Parser {
         type_args: Vec<Ty>,
         start: usize,
     ) -> Option<Expr> {
-        self.expect(Tok::ColonColon, "expected `::` after type arguments")?;
+        if matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
+            self.bump();
+        } else {
+            self.err("E0005", "expected `.` or `::` after type arguments");
+            return None;
+        }
         let (method, mspan) = self.expect_ident("associated function name")?;
         self.expect(Tok::LParen, "expected `(` after associated function")?;
         let mut args = vec![];
@@ -1171,7 +1184,28 @@ impl Parser {
 
     fn parse_type_inner(&mut self) -> Option<Ty> {
         self.skip_nls();
-        // `&T`, `&mut T`, `&'a T`, `&'a mut T` (nesting rejected in sema).
+        // Swift-style `borrow T` / `inout T` parameter & reference qualifiers.
+        if matches!(self.cur(), Tok::Ident(k) if k == "borrow" || k == "inout") {
+            let mutable = matches!(self.cur(), Tok::Ident(k) if k == "inout");
+            self.bump();
+            self.skip_nls();
+            let inner = self.parse_type()?;
+            return Some(Ty::Reference {
+                lifetime: None,
+                mutable,
+                inner: Box::new(inner),
+            });
+        }
+        // Secondary shorthand `*T` for raw pointers (`Pointer<T>` is primary).
+        if matches!(self.cur(), Tok::Star) {
+            self.bump();
+            self.skip_nls();
+            let inner = self.parse_type()?;
+            return Some(Ty::Pointer {
+                inner: Box::new(inner),
+            });
+        }
+        // `&T`, `&mut T`, `&'a T`, `&'a mut T` (secondary shorthand; nesting rejected in sema).
         if matches!(self.cur(), Tok::Amp | Tok::AmpMut) {
             let mutable = matches!(self.cur(), Tok::AmpMut);
             self.bump();
@@ -1234,6 +1268,19 @@ impl Parser {
                 // reach sema; anything else is rejected there).
                 if matches!(self.cur(), Tok::Lt) {
                     self.bump();
+                    self.skip_nls();
+                    let mut ref_lt: Option<String> = None;
+                    if (base == "Reference" || base == "MutableReference")
+                        && matches!(self.cur(), Tok::Lifetime(_))
+                    {
+                        if let Tok::Lifetime(lt) = self.cur().clone() {
+                            ref_lt = Some(lt);
+                            self.bump();
+                            self.skip_nls();
+                            self.expect(Tok::Comma, "expected `,` after reference lifetime")?;
+                            self.skip_nls();
+                        }
+                    }
                     let mut args = vec![];
                     loop {
                         self.skip_nls();
@@ -1253,6 +1300,29 @@ impl Parser {
                                 return None;
                             }
                         }
+                    }
+                    if base == "Pointer" {
+                        if args.len() != 1 {
+                            self.err("E0201", "`Pointer<T>` expects exactly 1 type argument");
+                            return None;
+                        }
+                        return Some(Ty::Pointer {
+                            inner: Box::new(args.remove(0)),
+                        });
+                    }
+                    if base == "Reference" || base == "MutableReference" {
+                        if args.len() != 1 {
+                            self.err(
+                                "E0201",
+                                format!("`{}<T>` expects exactly 1 type argument", base),
+                            );
+                            return None;
+                        }
+                        return Some(Ty::Reference {
+                            lifetime: ref_lt,
+                            mutable: base == "MutableReference",
+                            inner: Box::new(args.remove(0)),
+                        });
                     }
                     let _ = sp;
                     return Some(Ty::Generic { base, args });
@@ -1367,6 +1437,78 @@ impl Parser {
                         }
                     }
                 }
+            }
+        }
+        Some((scrutinee, arms))
+    }
+
+    /// Swift-style `switch expr { case PAT [where guard]: body ... default: body }`.
+    fn parse_switch(&mut self) -> Option<(Expr, Vec<MatchArm>)> {
+        let scrutinee = self.parse_nostruct_expr()?;
+        self.skip_nls();
+        self.expect(Tok::LBrace, "expected `{` for `switch` cases")?;
+        let mut arms = vec![];
+        loop {
+            self.skip_nls();
+            if matches!(self.cur(), Tok::RBrace) {
+                self.bump();
+                break;
+            }
+            if matches!(self.cur(), Tok::Eof) {
+                self.err("E0005", "unclosed `switch`: missing `}`");
+                return None;
+            }
+            let asp = self.cur_span().start;
+            let (pat, guard) = match self.cur() {
+                Tok::Default => {
+                    self.bump();
+                    (Pat::Wild, None)
+                }
+                Tok::Case => {
+                    self.bump();
+                    let p = self.parse_pat()?;
+                    let g = if matches!(self.cur(), Tok::Where | Tok::If) {
+                        self.bump();
+                        Some(self.parse_expr()?)
+                    } else {
+                        None
+                    };
+                    (p, g)
+                }
+                _ => {
+                    self.err("E0005", "expected `case` or `default` inside `switch`");
+                    return None;
+                }
+            };
+            if matches!(self.cur(), Tok::Colon | Tok::Arrow) {
+                self.bump();
+            } else {
+                self.err("E0005", "expected `:` after `case` pattern");
+                return None;
+            }
+            self.skip_nls();
+            let body = if matches!(self.cur(), Tok::LBrace) {
+                self.parse_block()?
+            } else {
+                let e = self.parse_expr()?;
+                let esp = e.span;
+                Block {
+                    id: self.fresh(),
+                    stmts: vec![],
+                    tail: Some(Box::new(e)),
+                    span: esp,
+                }
+            };
+            let end = body.span.end;
+            arms.push(MatchArm {
+                pat,
+                guard,
+                body,
+                span: Span::new(asp, end),
+            });
+            self.skip_nls();
+            if matches!(self.cur(), Tok::Comma) {
+                self.bump();
             }
         }
         Some((scrutinee, arms))
@@ -1807,6 +1949,50 @@ impl Parser {
     fn parse_stmt_inner(&mut self) -> Option<ParsedStmt> {
         self.skip_nls();
         match self.cur().clone() {
+            Tok::Guard => {
+                // Swift-style `guard let PAT = expr else { ... }` or `guard cond else { ... }`.
+                let start = self.cur_span().start;
+                self.bump();
+                if matches!(self.cur(), Tok::Let) {
+                    self.bump();
+                    let pat = self.parse_pat()?;
+                    self.expect(Tok::Eq, "expected `=` after `guard let` pattern")?;
+                    let scrutinee = self.parse_nostruct_expr()?;
+                    self.skip_nls();
+                    self.expect(Tok::Else, "expected `else` in `guard let`")?;
+                    let else_b = Box::new(self.parse_block()?);
+                    let end = else_b.span.end;
+                    self.expect_separator_opt();
+                    return Some(ParsedStmt::Stmt(Stmt::LetElse {
+                        id: self.fresh(),
+                        scrutinee: Box::new(scrutinee),
+                        pat,
+                        else_b,
+                        span: Span::new(start, end),
+                    }));
+                }
+                let cond = self.parse_nostruct_expr()?;
+                self.skip_nls();
+                self.expect(Tok::Else, "expected `else` in `guard`")?;
+                let else_b = Box::new(self.parse_block()?);
+                let end = else_b.span.end;
+                self.expect_separator_opt();
+                let neg_cond = Expr {
+                    id: self.fresh(),
+                    span: cond.span,
+                    kind: ExprKind::Unary {
+                        op: UnOp::Not,
+                        expr: Box::new(cond),
+                    },
+                };
+                Some(ParsedStmt::Stmt(Stmt::If {
+                    id: self.fresh(),
+                    cond: neg_cond,
+                    then_b: else_b,
+                    else_b: None,
+                    span: Span::new(start, end),
+                }))
+            }
             Tok::Let => {
                 // `let PAT = expr else DIVERGING` (B3): bindings join the
                 // current scope; divergence is enforced in sema via `Flow`.
@@ -1834,12 +2020,30 @@ impl Parser {
                     span: Span::new(start, end),
                 }))
             }
-            Tok::Val | Tok::Var => {
-                let is_val = matches!(self.cur(), Tok::Val);
+            Tok::Ident(s)
+                if s == "val"
+                    && matches!(
+                        self.toks.get(self.pos + 1).map(|t| &t.kind),
+                        Some(Tok::Ident(_))
+                    ) =>
+            {
+                self.err(
+                    "E0005",
+                    "legacy `val` keyword was removed; use `var` (defaults to `Read<T>`) or `var x: Write<T> = ...`",
+                );
+                while !matches!(
+                    self.cur(),
+                    Tok::Semi | Tok::Nl | Tok::RBrace | Tok::Eof
+                ) {
+                    self.bump();
+                }
+                None
+            }
+            Tok::Var => {
                 let start = self.cur_span().start;
                 self.bump();
                 let (name, nspan) = self.expect_ident("variable name")?;
-                // Struct destructuring (Batch 3): `val Point { x, y } = e`
+                // Struct destructuring: `var Point { x, y } = e`
                 // desugars to a hygienic temp plus one field read per name,
                 // so every later stage sees only ordinary statements.
                 if matches!(self.cur(), Tok::LBrace) {
@@ -1865,6 +2069,16 @@ impl Parser {
                         return None;
                     }
                     self.expect(Tok::RBrace, "expected `}` after destructured fields")?;
+                    let mut dperm_write = false;
+                    if matches!(self.cur(), Tok::Colon) {
+                        self.bump();
+                        let ann = self.parse_type()?;
+                        if let Ty::Generic { base, .. } = &ann {
+                            if base == "Write" {
+                                dperm_write = true;
+                            }
+                        }
+                    }
                     self.expect(Tok::Eq, "expected `=` in destructuring declaration")?;
                     let init = self.parse_expr()?;
                     let end = init.span.end;
@@ -1875,26 +2089,16 @@ impl Parser {
                     // The leading struct name annotates the temp, so a
                     // wrong name fails through the ordinary annotation check.
                     let sty = Some(Ty::Named(name));
-                    let mut out = vec![if is_val {
-                        Stmt::Val {
-                            id: self.fresh(),
-                            name: tname.clone(),
-                            name_span: tspan,
-                            ty: sty.clone(),
-                            unit: None,
-                            init,
-                            span,
-                        }
-                    } else {
-                        Stmt::Var {
-                            id: self.fresh(),
-                            name: tname.clone(),
-                            name_span: tspan,
-                            ty: sty,
-                            unit: None,
-                            init,
-                            span,
-                        }
+                    let mut out = vec![Stmt::Var {
+                        id: self.fresh(),
+                        name: tname.clone(),
+                        name_span: tspan,
+                        ty: sty,
+                        unit: None,
+                        init,
+                        synthetic: true,
+                        synthetic_writable: false,
+                        span,
                     }];
                     for (f, fs) in fields {
                         let base = Expr {
@@ -1911,26 +2115,16 @@ impl Parser {
                                 field_span: fs,
                             },
                         };
-                        out.push(if is_val {
-                            Stmt::Val {
-                                id: self.fresh(),
-                                name: f,
-                                name_span: fs,
-                                ty: None,
-                                unit: None,
-                                init: read,
-                                span: fs,
-                            }
-                        } else {
-                            Stmt::Var {
-                                id: self.fresh(),
-                                name: f,
-                                name_span: fs,
-                                ty: None,
-                                unit: None,
-                                init: read,
-                                span: fs,
-                            }
+                        out.push(Stmt::Var {
+                            id: self.fresh(),
+                            name: f,
+                            name_span: fs,
+                            ty: None,
+                            unit: None,
+                            init: read,
+                            synthetic: true,
+                            synthetic_writable: dperm_write,
+                            span: fs,
                         });
                     }
                     let mut it = out.drain(..);
@@ -1954,27 +2148,17 @@ impl Parser {
                 let end = init.span.end;
                 self.expect_separator("variable declaration")?;
                 let span = Span::new(start, end);
-                if is_val {
-                    Some(ParsedStmt::Stmt(Stmt::Val {
-                        id: self.fresh(),
-                        name,
-                        name_span: nspan,
-                        ty,
-                        unit,
-                        init,
-                        span,
-                    }))
-                } else {
-                    Some(ParsedStmt::Stmt(Stmt::Var {
-                        id: self.fresh(),
-                        name,
-                        name_span: nspan,
-                        ty,
-                        unit,
-                        init,
-                        span,
-                    }))
-                }
+                Some(ParsedStmt::Stmt(Stmt::Var {
+                    id: self.fresh(),
+                    name,
+                    name_span: nspan,
+                    ty,
+                    unit,
+                    init,
+                    synthetic: false,
+                    synthetic_writable: false,
+                    span,
+                }))
             }
             Tok::If | Tok::Unless => {
                 let start = self.cur_span().start;
@@ -2000,7 +2184,7 @@ impl Parser {
                     self.no_struct -= 1;
                     let mut levels: Vec<(Option<Pat>, Expr)> = vec![(Some(pat0), scr0)];
                     loop {
-                        if !matches!(self.peek_next(), Tok::AndAnd) {
+                        if !matches!(self.peek_next(), Tok::AndAnd | Tok::And) {
                             break;
                         }
                         self.skip_nls();
@@ -2021,7 +2205,7 @@ impl Parser {
                             levels.push((None, c));
                         }
                     }
-                    if matches!(self.peek_next(), Tok::OrOr | Tok::Pipe) {
+                    if matches!(self.peek_next(), Tok::OrOr | Tok::Or | Tok::Pipe) {
                         self.err(
                             "E0005",
                             "`||` and `|>` need parentheses inside an `if let` chain",
@@ -2199,10 +2383,15 @@ impl Parser {
                     span,
                 }))
             }
-            Tok::Match => {
+            Tok::Match | Tok::Switch => {
+                let is_switch = matches!(self.cur(), Tok::Switch);
                 let start = self.cur_span().start;
                 self.bump();
-                let (scrutinee, arms) = self.parse_match()?;
+                let (scrutinee, arms) = if is_switch {
+                    self.parse_switch()?
+                } else {
+                    self.parse_match()?
+                };
                 let end = self.prev_span().end;
                 let span = Span::new(start, end);
                 // Tail-position match is a value (D5 tail rule).
@@ -2322,8 +2511,13 @@ impl Parser {
             Tok::For => {
                 let start = self.cur_span().start;
                 self.bump();
-                self.expect(Tok::LParen, "expected `(` after `for`")?;
-                self.skip_nls();
+                let has_paren = if matches!(self.cur(), Tok::LParen) {
+                    self.bump();
+                    self.skip_nls();
+                    true
+                } else {
+                    false
+                };
                 let (var, var_span) = self.expect_ident("loop variable")?;
                 match self.cur() {
                     Tok::In => self.bump(),
@@ -2347,8 +2541,10 @@ impl Parser {
                     // No `..`: iterate a `Vec` value (sema validates).
                     _ => ForIter::Each { vec: head },
                 };
-                self.skip_nls();
-                self.expect(Tok::RParen, "expected `)` after `for` header")?;
+                if has_paren {
+                    self.skip_nls();
+                    self.expect(Tok::RParen, "expected `)` after `for` header")?;
+                }
                 let body = Box::new(self.parse_block()?);
                 let end = body.span.end;
                 self.expect_separator_opt();
@@ -2494,13 +2690,15 @@ impl Parser {
                     for r in rhss.drain(..) {
                         let rspan = r.span;
                         let tname = self.tmp_name();
-                        stmts.push(Stmt::Val {
+                        stmts.push(Stmt::Var {
                             id: self.fresh(),
                             name: tname.clone(),
                             name_span: rspan,
                             ty: None,
                             unit: None,
                             init: r,
+                            synthetic: true,
+                            synthetic_writable: false,
                             span: rspan,
                         });
                         tmps.push(Expr {
@@ -2705,7 +2903,7 @@ impl Parser {
     fn parse_or(&mut self) -> Option<Expr> {
         let mut lhs = self.parse_coalesce()?;
         loop {
-            if !matches!(self.peek_next(), Tok::OrOr) {
+            if !matches!(self.peek_next(), Tok::OrOr | Tok::Or) {
                 break;
             }
             self.skip_nls();
@@ -2793,7 +2991,7 @@ impl Parser {
     fn parse_and(&mut self) -> Option<Expr> {
         let mut lhs = self.parse_cmp()?;
         loop {
-            if !matches!(self.peek_next(), Tok::AndAnd) {
+            if !matches!(self.peek_next(), Tok::AndAnd | Tok::And) {
                 break;
             }
             self.skip_nls();
@@ -2842,13 +3040,15 @@ impl Parser {
             let mid = operands.remove(0);
             let mspan = mid.span;
             let tname = self.tmp_name();
-            stmts.push(Stmt::Val {
+            stmts.push(Stmt::Var {
                 id: self.fresh(),
                 name: tname.clone(),
                 name_span: mspan,
                 ty: None,
                 unit: None,
                 init: mid,
+                synthetic: true,
+                synthetic_writable: false,
                 span: mspan,
             });
             vals.push(Expr {
@@ -2974,7 +3174,7 @@ impl Parser {
                     },
                 })
             }
-            Tok::Bang => {
+            Tok::Bang | Tok::Not => {
                 let s = self.cur_span().start;
                 self.bump();
                 let e = self.parse_unary()?;
@@ -2985,6 +3185,27 @@ impl Parser {
                     kind: ExprKind::Unary {
                         op: UnOp::Not,
                         expr: Box::new(e),
+                    },
+                })
+            }
+            Tok::Ident(k)
+                if (k == "borrow" || k == "inout")
+                    && matches!(
+                        self.toks.get(self.pos + 1).map(|t| &t.kind),
+                        Some(Tok::Ident(_) | Tok::LParen | Tok::Star | Tok::Self_)
+                    ) =>
+            {
+                let mutable = k == "inout";
+                let s = self.cur_span().start;
+                self.bump();
+                let e = self.parse_unary()?;
+                let end = e.span.end;
+                Some(Expr {
+                    id: self.fresh(),
+                    span: Span::new(s, end),
+                    kind: ExprKind::AddrOf {
+                        expr: Box::new(e),
+                        mutable,
                     },
                 })
             }
@@ -3921,6 +4142,50 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                 None
             }
             Tok::Ident(name) => {
+                // `address(of: x)` — primary raw pointer acquisition.
+                if name == "address"
+                    && matches!(self.toks.get(self.pos + 1).map(|t| &t.kind), Some(Tok::LParen))
+                    && matches!(self.toks.get(self.pos + 2).map(|t| &t.kind), Some(Tok::Ident(k)) if k == "of")
+                    && matches!(self.toks.get(self.pos + 3).map(|t| &t.kind), Some(Tok::Colon))
+                {
+                    self.bump(); // address
+                    self.bump(); // (
+                    self.bump(); // of
+                    self.bump(); // :
+                    self.skip_nls();
+                    let inner = self.parse_expr()?;
+                    self.skip_nls();
+                    self.expect(Tok::RParen, "expected `)` after `address(of: ...)`")?;
+                    let end = self.prev_span().end;
+                    return Some(Expr {
+                        id: self.fresh(),
+                        span: Span::new(sp.start, end),
+                        kind: ExprKind::RawAddrOf {
+                            expr: Box::new(inner),
+                        },
+                    });
+                }
+                // `borrow(x)` / `borrow_mut(x)` — primary safe borrowing syntax.
+                if (name == "borrow" || name == "borrow_mut")
+                    && matches!(self.toks.get(self.pos + 1).map(|t| &t.kind), Some(Tok::LParen))
+                {
+                    let mutable = name == "borrow_mut";
+                    self.bump(); // borrow / borrow_mut
+                    self.bump(); // (
+                    self.skip_nls();
+                    let inner = self.parse_expr()?;
+                    self.skip_nls();
+                    self.expect(Tok::RParen, "expected `)` after borrow argument")?;
+                    let end = self.prev_span().end;
+                    return Some(Expr {
+                        id: self.fresh(),
+                        span: Span::new(sp.start, end),
+                        kind: ExprKind::AddrOf {
+                            expr: Box::new(inner),
+                            mutable,
+                        },
+                    });
+                }
                 // `vec![...]` — the sole builtin macro (homogeneous elements).
                 if name == "vec" {
                     let save = self.pos;
@@ -4030,27 +4295,27 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                     };
                     return self.parse_assoc_tail(assoc_base, sp, type_args, sp.start);
                 }
-                // `StringIndex::new()`: built-in zero-arity constructor.
-                if name == "StringIndex" && matches!(self.cur(), Tok::ColonColon) {
+                // `StringIndex::new()` / `StringIndex.new()`: built-in zero-arity constructor.
+                if name == "StringIndex" && matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                     return self.parse_assoc_tail("StringIndex".to_string(), sp, vec![], sp.start);
                 }
-                // `Map::new()`: alias for `Map<String,Int64>` = `StringIndex`.
-                if name == "Map" && matches!(self.cur(), Tok::ColonColon) {
+                // `Map::new()` / `Map.new()`: alias for `Map<String,Int64>` = `StringIndex`.
+                if name == "Map" && matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                     return self.parse_assoc_tail("Map".to_string(), sp, vec![], sp.start);
                 }
-                // `Bytes::from_string(...)`.
-                if name == "Bytes" && matches!(self.cur(), Tok::ColonColon) {
+                // `Bytes::from_string(...)` / `Bytes.from_string(...)`.
+                if name == "Bytes" && matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                     return self.parse_assoc_tail("Bytes".to_string(), sp, vec![], sp.start);
                 }
-                // `String::from_bytes(...)`.
-                if name == "String" && matches!(self.cur(), Tok::ColonColon) {
+                // `String::from_bytes(...)` / `String.from_bytes(...)`.
+                if name == "String" && matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                     return self.parse_assoc_tail("String".to_string(), sp, vec![], sp.start);
                 }
-                // Phase 7 SIMD `F64x4::splat` / `I32x8::splat`.
-                if name == "Pair" && matches!(self.cur(), Tok::ColonColon) {
+                // Phase 7 SIMD `F64x4.splat` / `I32x8.splat`.
+                if name == "Pair" && matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                     return self.parse_assoc_tail(name.clone(), sp, vec![], sp.start);
                 }
-                if (name == "F64x4" || name == "I32x8") && matches!(self.cur(), Tok::ColonColon) {
+                if (name == "F64x4" || name == "I32x8") && matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                     return self.parse_assoc_tail(name.clone(), sp, vec![], sp.start);
                 }
                 // `Type::Variant(args)` — enum variant construction.
@@ -4185,9 +4450,14 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                     },
                 })
             }
-            Tok::Match => {
+            Tok::Match | Tok::Switch => {
+                let is_switch = matches!(self.cur(), Tok::Switch);
                 self.bump();
-                let (scrutinee, arms) = self.parse_match()?;
+                let (scrutinee, arms) = if is_switch {
+                    self.parse_switch()?
+                } else {
+                    self.parse_match()?
+                };
                 let end = self.prev_span().end;
                 Some(Expr {
                     id: self.fresh(),
@@ -4476,13 +4746,15 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
             kind: ExprKind::Block(Block {
                 id: self.fresh(),
                 stmts: vec![
-                    Stmt::Val {
+                    Stmt::Var {
                         id: self.fresh(),
                         name: acc.clone(),
                         name_span: acc_span,
                         ty: None,
                         unit: None,
                         init: acc_init,
+                        synthetic: true,
+                        synthetic_writable: true,
                         span: acc_span,
                     },
                     Stmt::For {

@@ -7,6 +7,6 @@ fun mk(): Pt {
 
 fun main() {
     println(db(20))
-    val p = mk()
+    var p = mk()
     println(p.x)
 }

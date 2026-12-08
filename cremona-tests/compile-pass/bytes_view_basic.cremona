@@ -1,11 +1,11 @@
 fun main() {
-    val b = Bytes::from_string("hello world");
-    val v = b.view(0, 5);
+    var b = Bytes::from_string("hello world");
+    var v = b.view(0, 5);
     println(v.len());
     match (v.to_string()) { Ok(s) -> println(s), Err(e) -> println(e), }
     match (v.u8(1)) { Some(x) -> println(x), None -> println(-1), }
-    val b2 = v.to_bytes();
+    var b2 = v.to_bytes();
     println(b2.len());
-    val v2 = b.view(6, 11);
+    var v2 = b.view(6, 11);
     match (v2.to_string()) { Ok(s) -> println(s), Err(e) -> println(e), }
 }

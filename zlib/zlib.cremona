@@ -1,0 +1,61 @@
+module zlib;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// brimworks/lua-zlib-inspired zlib framing + libz.so.1 foreign "C" bindings.
+// Link with CREMONA_LDFLAGS="-Wl,--no-as-needed /usr/lib/x86_64-linux-gnu/libz.so.1"
+
+foreign "C" {
+    fun compressBound(sourceLen: Int64): Int64;
+    fun adler32(adler: Int64, buf: Int64, len: Int64): Int64;
+}
+
+pub fun compress_bound(len: Int64): Int64 {
+    return compressBound(len);
+}
+
+pub fun compress(data: String): Result<Vec<Int64>, String> {
+    return zlib_compress_bytes(data);
+}
+
+pub fun uncompress(data: Vec<Int64>, max_out: Int64): Result<String, String> {
+    return zlib_uncompress_bytes(data, max_out);
+}
+
+pub fun adler32_str(s: String): Int64 {
+    var s1: Write<Int64> = 1;
+    var s2: Write<Int64> = 0;    var n: Int64 = bytes_len(&s);
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0 as Int64, };        s1 = (s1 + b) % 65521;
+        s2 = (s2 + s1) % 65521;
+        i = i + 1;
+    }
+    return bor(lshift(s2, 16), s1);
+}
+
+// RFC 1950 zlib stored-block encoder (valid zlib stream readable by any zlib/inflate).
+pub fun zlib_wrap_stored(text: String): Vec<Int64> {
+    var n: Write<Int64> = bytes_len(&text);    var out: Write<Vec<Int64>> = vec![120, 1];    out.push(1);
+    out.push(band(n, 255));
+    out.push(band(rshift(n, 8), 255));
+    var nlen = band(65535 - n, 65535);
+    out.push(band(nlen, 255));
+    out.push(band(rshift(nlen, 8), 255));
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        out.push(match (bytes_u8(&text, i)) { Some(v) -> v, None -> 0 as Int64, });
+        i = i + 1;
+    }
+    var chk = adler32_str(text);
+    out.push(band(rshift(chk, 24), 255));
+    out.push(band(rshift(chk, 16), 255));
+    out.push(band(rshift(chk, 8), 255));
+    out.push(band(chk, 255));
+    return out;
+}

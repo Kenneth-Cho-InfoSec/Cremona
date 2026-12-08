@@ -1,0 +1,141 @@
+module md5;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::bxor;
+import std::bit::bnot;
+import std::bit::lshift;
+import std::bit::rshift;
+import std::bit::rotl32;
+
+// lunarmodules/md5-inspired RFC 1321 MD5 digest in pure Cremona using std::bit.
+
+fun u32(x: Int64): Int64 { band(x, 4294967295) }
+fun add32(a: Int64, b: Int64): Int64 { u32(a + b) }
+
+fun hex_byte(v: Int64): String {
+    var h: Write<String> = "0123456789abcdef";
+    var hi = band(rshift(v, 4), 15);
+    var lo = band(v, 15);
+    var s1 = match (bytes_slice(&h, hi, hi + 1)) { Some(x) -> x, None -> "0", };
+    var s2 = match (bytes_slice(&h, lo, lo + 1)) { Some(x) -> x, None -> "0", };
+    return s1 + s2;
+}
+
+fun md5_shifts(): Vec<Int64> {
+    var s: Write<Vec<Int64>> = vec![        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+        5,  9, 14, 20, 5,  9, 14, 20, 5,  9, 14, 20, 5,  9, 14, 20,
+        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+    ];
+    return s;
+}
+
+fun md5_k(): Vec<Int64> {
+    var k: Write<Vec<Int64>> = vec![        3614090360, 3905402710,  606105819, 3250441966,
+        4118548399, 1200080426, 2821735955, 4249261313,
+        1770035416, 2336552879, 4294925233, 2304563134,
+        1804603682, 4254626195, 2792965006, 1236535329,
+        4129170786, 3225465664,  643717713, 3921069994,
+        3593408605,   38016083, 3634488961, 3889429448,
+         568446438, 3275163606, 4107603335, 1163531501,
+        2850285829, 4243563512, 1735328473, 2368359562,
+        4294588738, 2272392833, 1839030562, 4259657740,
+        2763975236, 1272893353, 4139469664, 3200236656,
+         681279174, 3936430074, 3572445317,   76029189,
+        3654602809, 3873151461,  530742520, 3299628645,
+        4096336452, 1126891415, 2878612391, 4237533241,
+        1700485571, 2399980690, 4293915773, 2240044497,
+        1873313359, 4264355552, 2734768916, 1309151649,
+        4149444226, 3174756917,  718787259, 3951481745
+    ];
+    return k;
+}
+
+pub fun md5(text: String): String {
+    var shifts = md5_shifts();
+    var k = md5_k();
+    var n: Write<Int64> = bytes_len(&text);    var msg: Write<Vec<Int64>> = vec![];    var idx: Write<Int64> = 0;
+    while (idx < n) {
+        msg.push(match (bytes_u8(&text, idx)) { Some(v) -> v, None -> 0 as Int64, });
+        idx = idx + 1;
+    }
+    var orig_bits: Write<Int64> = n * 8;    msg.push(128);
+    while ((msg.len() + 8) % 64 != 0) {
+        msg.push(0);
+    }
+    var bshift: Write<Int64> = 0;
+    while (bshift < 64) {
+        msg.push(band(rshift(orig_bits, bshift), 255));
+        bshift = bshift + 8;
+    }
+
+    var a0: Write<Int64> = 1732584193;
+    var b0: Write<Int64> = 4023233417;    var c0: Write<Int64> = 2562383102;
+    var d0: Write<Int64> = 271733878;
+    var off: Write<Int64> = 0;
+    while (off < msg.len()) {
+        var m: Write<Vec<Int64>> = vec![];        var j: Write<Int64> = 0;
+        while (j < 16) {
+            var base = off + j * 4;
+            var w = bor(
+                bor(msg[base], lshift(msg[base + 1], 8)),
+                bor(lshift(msg[base + 2], 16), lshift(msg[base + 3], 24))
+            );
+            m.push(u32(w));
+            j = j + 1;
+        }
+        var A: Write<Int64> = a0;
+        var B: Write<Int64> = b0;
+        var C: Write<Int64> = c0;
+        var D: Write<Int64> = d0;
+        var i: Write<Int64> = 0;
+        while (i < 64) {
+            var f: Write<Int64> = 0;
+            var g: Write<Int64> = 0;            if (i < 16) {
+                f = bor(band(B, C), band(u32(bnot(B)), D));
+                g = i;
+            } else {
+                if (i < 32) {
+                    f = bor(band(D, B), band(u32(bnot(D)), C));
+                    g = (5 * i + 1) % 16;
+                } else {
+                    if (i < 48) {
+                        f = bxor(bxor(B, C), D);
+                        g = (3 * i + 5) % 16;
+                    } else {
+                        f = bxor(C, bor(B, u32(bnot(D))));
+                        g = (7 * i) % 16;
+                    }
+                }
+            }
+            var temp = D;
+            D = C;
+            C = B;
+            var sum = add32(add32(A, u32(f)), add32(k[i], m[g]));
+            B = add32(B, rotl32(sum, shifts[i]));
+            A = temp;
+            i = i + 1;
+        }
+        a0 = add32(a0, A);
+        b0 = add32(b0, B);
+        c0 = add32(c0, C);
+        d0 = add32(d0, D);
+        off = off + 64;
+    }
+
+    var out: Write<String> = "";
+    var words: Write<Vec<Int64>> = vec![a0, b0, c0, d0];    var wi: Write<Int64> = 0;
+    while (wi < 4) {
+        var w = words[wi];
+        out = out + hex_byte(band(w, 255)) +
+            hex_byte(band(rshift(w, 8), 255)) +
+            hex_byte(band(rshift(w, 16), 255)) +
+            hex_byte(band(rshift(w, 24), 255));
+        wi = wi + 1;
+    }
+    return out;
+}

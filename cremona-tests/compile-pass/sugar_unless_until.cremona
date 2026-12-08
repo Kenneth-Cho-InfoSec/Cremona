@@ -1,4 +1,4 @@
-val ok = false
+var ok = false
 unless (ok) {
 println(11)
 }
@@ -7,7 +7,7 @@ println(12)
 } else {
 println(13)
 }
-var i = 0
+var i: Write<Int32> = 0
 until (i == 3) {
 i = i + 1
 }

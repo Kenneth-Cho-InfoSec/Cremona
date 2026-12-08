@@ -1,7 +1,7 @@
 fun main() {
-    val x = 10
-    val r = &x
-    val s = &x
+    var x = 10
+    var r = &x
+    var s = &x
     println(*r)
     println(*s)
     println(x)

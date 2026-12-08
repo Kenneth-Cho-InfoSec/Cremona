@@ -1,8 +1,8 @@
 // Safe globals: no `static mut`, no `OnceLock`, no `unsafe`. Initializers run
 // once, in declaration order, before `main`'s body.
-global val TAU: Float64 = 6.283185307179586;
-global var counter: Int64 = 0;
-global val start: Int32 = 41;
+global var TAU: Float64 = 6.283185307179586;
+global var counter: Write<Int64> = 0;
+global var start: Int32 = 41;
 
 fun bump(): Int64 {
     counter = counter + 1;

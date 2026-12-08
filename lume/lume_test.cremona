@@ -1,0 +1,13 @@
+import lume::lume_clamp;
+import lume::lume_lerp;
+import lume::lume_round;
+import lume::lume_sign;
+import lume::lume_distance;
+
+if (lume_clamp(15.0, 0.0, 10.0) != 10.0) { return 1; }
+if (lume_lerp(10.0, 20.0, 0.25) != 12.5) { return 1; }
+if (lume_round(2.6) != 3.0) { return 1; }
+if (lume_sign(-5.0) != -1.0) { return 1; }
+if (lume_distance(0.0, 0.0, 3.0, 4.0) != 5.0) { return 1; }
+println("lume ok");
+return 0;

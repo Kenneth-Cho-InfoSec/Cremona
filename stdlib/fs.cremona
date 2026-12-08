@@ -1,0 +1,53 @@
+// std::fs: minimal filesystem primitives (denied under `--hermetic`).
+module std.fs;
+
+pub struct FileStat {
+    size: Int64,
+    mtime: Int64,
+    is_dir: Bool,
+    is_file: Bool,
+}
+
+pub fun exists(path: String): Bool {
+    return fs_exists(path);
+}
+
+pub fun is_dir(path: String): Bool {
+    return fs_is_dir(path);
+}
+
+pub fun is_file(path: String): Bool {
+    return fs_is_file(path);
+}
+
+pub fun stat(path: String): Result<FileStat, String> {
+    var sz = fs_size(path.clone())?;
+    var mt = fs_mtime(path.clone())?;
+    var d = fs_is_dir(path.clone());
+    var f = fs_is_file(path);
+    return Ok(FileStat { size: sz, mtime: mt, is_dir: d, is_file: f });
+}
+
+pub fun list_dir(path: String): Result<Vec<String>, String> {
+    return fs_list_dir(path);
+}
+
+pub fun mkdir(path: String): Result<Int64, String> {
+    return fs_mkdir(path);
+}
+
+pub fun rmdir(path: String): Result<Int64, String> {
+    return fs_rmdir(path);
+}
+
+pub fun remove(path: String): Result<Int64, String> {
+    return fs_remove(path);
+}
+
+pub fun rename(src: String, dst: String): Result<Int64, String> {
+    return fs_rename(src, dst);
+}
+
+pub fun chdir(path: String): Result<Int64, String> {
+    return fs_chdir(path);
+}

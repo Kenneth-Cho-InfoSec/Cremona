@@ -34,12 +34,12 @@ pub fun estimated_order(ratio: Float64, refinement: Float64): Float64 {
 pub fun solve_decay(y0: Float64, lambda: Float64, t0: Float64, h: Float64, n: Int64): Float64 {
     var y = y0;
     var t = t0;
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
-        val k1 = 0.0 - lambda * y;
-        val k2 = 0.0 - lambda * (y + 0.5 * h * k1);
-        val k3 = 0.0 - lambda * (y + 0.5 * h * k2);
-        val k4 = 0.0 - lambda * (y + h * k3);
+        var k1 = 0.0 - lambda * y;
+        var k2 = 0.0 - lambda * (y + 0.5 * h * k1);
+        var k3 = 0.0 - lambda * (y + 0.5 * h * k2);
+        var k4 = 0.0 - lambda * (y + h * k3);
         y = y + h * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0;
         t = t + h;
         i = i + 1;
@@ -50,12 +50,12 @@ pub fun solve_decay(y0: Float64, lambda: Float64, t0: Float64, h: Float64, n: In
 // Logistic growth dy/dt = r*y*(1 - y/K).
 pub fun solve_logistic(y0: Float64, r: Float64, k: Float64, h: Float64, n: Int64): Float64 {
     var y = y0;
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
-        val f1 = r * y * (1.0 - y / k);
-        val f2 = r * (y + 0.5 * h * f1) * (1.0 - (y + 0.5 * h * f1) / k);
-        val f3 = r * (y + 0.5 * h * f2) * (1.0 - (y + 0.5 * h * f2) / k);
-        val f4 = r * (y + h * f3) * (1.0 - (y + h * f3) / k);
+        var f1 = r * y * (1.0 - y / k);
+        var f2 = r * (y + 0.5 * h * f1) * (1.0 - (y + 0.5 * h * f1) / k);
+        var f3 = r * (y + 0.5 * h * f2) * (1.0 - (y + 0.5 * h * f2) / k);
+        var f4 = r * (y + h * f3) * (1.0 - (y + h * f3) / k);
         y = y + h * (f1 + 2.0 * f2 + 2.0 * f3 + f4) / 6.0;
         i = i + 1;
     }
@@ -66,16 +66,16 @@ pub fun solve_logistic(y0: Float64, r: Float64, k: Float64, h: Float64, n: Int64
 pub fun solve_harmonic(x0: Float64, v0: Float64, omega: Float64, h: Float64, n: Int64): Float64 {
     var x = x0;
     var v = v0;
-    var i = 0 as Int64;
+    var i: Write<Int64> = 0 as Int64;
     while (i < n) {
-        val k1x = v;
-        val k1v = 0.0 - omega * omega * x;
-        val k2x = v + 0.5 * h * k1v;
-        val k2v = 0.0 - omega * omega * (x + 0.5 * h * k1x);
-        val k3x = v + 0.5 * h * k2v;
-        val k3v = 0.0 - omega * omega * (x + 0.5 * h * k2x);
-        val k4x = v + h * k3v;
-        val k4v = 0.0 - omega * omega * (x + h * k3x);
+        var k1x = v;
+        var k1v = 0.0 - omega * omega * x;
+        var k2x = v + 0.5 * h * k1v;
+        var k2v = 0.0 - omega * omega * (x + 0.5 * h * k1x);
+        var k3x = v + 0.5 * h * k2v;
+        var k3v = 0.0 - omega * omega * (x + 0.5 * h * k2x);
+        var k4x = v + h * k3v;
+        var k4v = 0.0 - omega * omega * (x + h * k3x);
         x = x + h * (k1x + 2.0 * k2x + 2.0 * k3x + k4x) / 6.0;
         v = v + h * (k1v + 2.0 * k2v + 2.0 * k3v + k4v) / 6.0;
         i = i + 1;

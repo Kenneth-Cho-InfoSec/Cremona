@@ -1,2 +1,2 @@
-val x = 1u8
+var x = 1u8
 println(x)

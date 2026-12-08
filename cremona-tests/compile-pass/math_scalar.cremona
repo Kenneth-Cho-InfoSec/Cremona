@@ -16,12 +16,12 @@ import std::math::atanh;
 import std::math::pow_int;
 
 fun main() {
-    val nz = 0.0 * (0.0 - 1.0);
+    var nz = 0.0 * (0.0 - 1.0);
     println(abs(0.0 - 3.0));
     println(1.0 / abs(nz));
     println(1.0 / min(nz, 0.0));
     println(1.0 / max(nz, 0.0));
-    val nan = 0.0 / 0.0;
+    var nan = 0.0 / 0.0;
     println(min(nan, 1.0) != min(nan, 1.0));
     println(clamp(5.0, 0.0, 3.0));
     println(clamp(0.0 - 1.0, 0.0, 3.0));
@@ -43,8 +43,8 @@ fun main() {
     println(atanh(0.0));
     println(pow_int(2.0, 10));
     println(pow_int(2.0, 0 - 2));
-    val inf = 1.0 / 0.0;
-    val big = 4503599627370496.0;
+    var inf = 1.0 / 0.0;
+    var big = 4503599627370496.0;
     println(floor(inf) == inf);
     println(ceil(0.0 - inf) == 0.0 - inf);
     println(floor(nan) != floor(nan));

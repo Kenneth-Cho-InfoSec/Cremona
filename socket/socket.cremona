@@ -1,0 +1,55 @@
+module socket;
+
+import std::net::TcpStream;
+import std::net::TcpListener;
+import std::net::tcp_connect;
+import std::net::tcp_listen;
+import std::net::tcp_accept;
+import std::net::tcp_local_port;
+import std::net::tcp_read;
+import std::net::tcp_write;
+import std::net::tcp_write_str;
+import std::net::tcp_close;
+import std::net::listener_close;
+
+// LuaSocket-inspired networking package built on std::net.
+
+pub fun connect(host: String, port: Int64): Result<TcpStream, String> {
+    return tcp_connect(host, port);
+}
+
+pub fun bind(host: String, port: Int64): Result<TcpListener, String> {
+    return tcp_listen(host, port);
+}
+
+pub fun accept(listener: &TcpListener): Result<TcpStream, String> {
+    return tcp_accept(listener);
+}
+
+pub fun local_port(listener: &TcpListener): Result<Int64, String> {
+    return tcp_local_port(listener);
+}
+
+pub fun recv(stream: &TcpStream, max_bytes: Int64): Result<String, String> {
+    return tcp_read(stream, max_bytes);
+}
+
+pub fun recv_str(stream: &TcpStream, max_bytes: Int64): Result<String, String> {
+    return tcp_read(stream, max_bytes);
+}
+
+pub fun send(stream: &TcpStream, data: String): Result<Int64, String> {
+    return tcp_write(stream, data);
+}
+
+pub fun send_str(stream: &TcpStream, text: String): Result<Int64, String> {
+    return tcp_write_str(stream, text);
+}
+
+pub fun close_stream(stream: TcpStream): Int64 {
+    return tcp_close(stream);
+}
+
+pub fun close_listener(listener: TcpListener): Int64 {
+    return listener_close(listener);
+}

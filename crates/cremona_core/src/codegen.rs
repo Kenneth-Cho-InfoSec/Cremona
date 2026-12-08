@@ -10,6 +10,9 @@ use crate::units::Dim;
 
 /// C11 runtime prelude: owned strings without GC, deterministic free on NULL-check.
 const PRELUDE: &str = r#"
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +25,14 @@ const PRELUDE: &str = r#"
 #include <sys/wait.h>
 #include <time.h>
 #include <errno.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <sys/socket.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <poll.h>
+#include <dlfcn.h>
 
 static int32_t v_f2i32(double v) {
     if (isnan(v)) return 0;
@@ -155,6 +166,64 @@ static VStr vsys_cwd(void) {
     char buf[4096];
     if (!getcwd(buf, sizeof buf)) return (VStr){NULL, 0};
     return vstr_from_c(buf);
+}
+
+static int v_fs_exists(VStr path) {
+    if (!path.s || path.len == 0) return 0;
+    struct stat st;
+    return stat(path.s, &st) == 0;
+}
+static int v_fs_is_dir(VStr path) {
+    if (!path.s || path.len == 0) return 0;
+    struct stat st;
+    if (stat(path.s, &st) != 0) return 0;
+    return S_ISDIR(st.st_mode) ? 1 : 0;
+}
+static int v_fs_is_file(VStr path) {
+    if (!path.s || path.len == 0) return 0;
+    struct stat st;
+    if (stat(path.s, &st) != 0) return 0;
+    return S_ISREG(st.st_mode) ? 1 : 0;
+}
+static int64_t v_net_close(int64_t fd) {
+    if (fd < 0) return -1;
+    return (int64_t)close((int)fd);
+}
+static int v_sys_isatty(int64_t fd) {
+    return isatty((int)fd) ? 1 : 0;
+}
+static int64_t v_bit_and(int64_t a, int64_t b) { return (int64_t)((uint64_t)a & (uint64_t)b); }
+static int64_t v_bit_or(int64_t a, int64_t b) { return (int64_t)((uint64_t)a | (uint64_t)b); }
+static int64_t v_bit_xor(int64_t a, int64_t b) { return (int64_t)((uint64_t)a ^ (uint64_t)b); }
+static int64_t v_bit_not(int64_t a) { return (int64_t)(~(uint64_t)a); }
+static int64_t v_bit_lshift(int64_t a, int64_t n) { return (int64_t)((uint64_t)a << ((uint64_t)n & 63ULL)); }
+static int64_t v_bit_rshift(int64_t a, int64_t n) { return (int64_t)((uint64_t)a >> ((uint64_t)n & 63ULL)); }
+static int64_t v_bit_arshift(int64_t a, int64_t n) { return a >> (n & 63LL); }
+static int64_t v_bit_rotl32(int64_t a, int64_t n) {
+    uint32_t x = (uint32_t)a; uint32_t s = (uint32_t)n & 31U;
+    return (int64_t)(s ? ((x << s) | (x >> (32U - s))) : x);
+}
+static int64_t v_bit_rotr32(int64_t a, int64_t n) {
+    uint32_t x = (uint32_t)a; uint32_t s = (uint32_t)n & 31U;
+    return (int64_t)(s ? ((x >> s) | (x << (32U - s))) : x);
+}
+static int64_t v_bit_rotr64(int64_t a, int64_t n) {
+    uint64_t x = (uint64_t)a; uint64_t s = (uint64_t)n & 63ULL;
+    return (int64_t)(s ? ((x >> s) | (x << (64ULL - s))) : x);
+}
+static int64_t v_sqlite_close_db(int64_t db) {
+    if (!db) return 0;
+    void *lib = dlopen("libsqlite3.so.0", RTLD_LAZY);
+    if (!lib) return -1;
+    int (*fn)(void *) = (int (*)(void *))dlsym(lib, "sqlite3_close");
+    return fn ? (int64_t)fn((void *)db) : -1;
+}
+static int64_t v_sqlite_last_rowid(int64_t db) {
+    if (!db) return 0;
+    void *lib = dlopen("libsqlite3.so.0", RTLD_LAZY);
+    if (!lib) return 0;
+    int64_t (*fn)(void *) = (int64_t (*)(void *))dlsym(lib, "sqlite3_last_insert_rowid");
+    return fn ? fn((void *)db) : 0;
 }
 
 static int64_t vsys_time_unix(void) {
@@ -1064,6 +1133,13 @@ impl<'a> Gen<'a> {
             Place::Var(n, _) => self.vartypes.get(&mangle(n)).cloned(),
             Place::Field { base, field, .. } => {
                 let bt = self.place_ty(base)?;
+                if self.is_value_deref(&bt, field) {
+                    return match bt {
+                        Ty::Pointer { inner } => Some(*inner),
+                        Ty::Reference { inner, .. } => Some(*inner),
+                        _ => None,
+                    };
+                }
                 let bt = match bt {
                     Ty::Reference { inner, .. } => *inner,
                     t => t,
@@ -1078,7 +1154,7 @@ impl<'a> Gen<'a> {
                 }
             }
             Place::Deref { inner, .. } => match self.place_ty(inner)? {
-                Ty::Reference { inner, .. } => Some(*inner),
+                Ty::Reference { inner, .. } | Ty::Pointer { inner } => Some(*inner),
                 _ => None,
             },
             Place::Index { .. } => None,
@@ -1431,9 +1507,30 @@ impl<'a> Gen<'a> {
     /// Whether a place denotes a reference-typed slot (for `->` emission).
     /// Consults all locals/params (shared refs are Copy and untracked in
     /// `owned`, so `owned` alone is insufficient).
+    fn is_value_deref(&self, base_ty: &Ty, field: &str) -> bool {
+        if field != "value" {
+            return false;
+        }
+        match base_ty {
+            Ty::Pointer { .. } => true,
+            Ty::Reference { inner, .. } => match inner.as_ref() {
+                Ty::Struct(sn) => !self
+                    .structs
+                    .get(sn)
+                    .map(|d| d.fields.iter().any(|(f, _)| f == "value"))
+                    .unwrap_or(false),
+                _ => true,
+            },
+            _ => false,
+        }
+    }
+
     fn base_is_ref(&self, place: &Place) -> bool {
         match place {
-            Place::Var(n, _) => matches!(self.vartypes.get(&mangle(n)), Some(Ty::Reference { .. })),
+            Place::Var(n, _) => matches!(
+                self.vartypes.get(&mangle(n)),
+                Some(Ty::Reference { .. } | Ty::Pointer { .. })
+            ),
             _ => false,
         }
     }
@@ -1447,7 +1544,7 @@ impl<'a> Gen<'a> {
             Ty::Str => "VStr".to_string(),
             Ty::Unit => "void".to_string(),
             Ty::Struct(n) | Ty::Enum(n) => ctype_name(n),
-            Ty::Reference { inner, .. } => format!("{} *", self.cty(inner)),
+            Ty::Reference { inner, .. } | Ty::Pointer { inner } => format!("{} *", self.cty(inner)),
             // Sema resolves every nominal type in place; reaching this means a
             // compiler bug, never user input.
             Ty::Named(n) => unreachable!("unresolved type {}", n),
@@ -3106,6 +3203,43 @@ impl<'a> Gen<'a> {
                 err = none("emsg"),
                 ok = some("rows")
             ));
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_sqlite_query_sql_wrap(int64_t db, VStr sql) {{",
+                    "if (!db || !sql.s) return {e_empty};",
+                    "void *lib = dlopen(\"libsqlite3.so.0\", RTLD_LAZY);",
+                    "if (!lib) return {e_dl};",
+                    "int (*fn_prep)(void *, const char *, int, void **, const char **) = (int (*)(void *, const char *, int, void **, const char **))dlsym(lib, \"sqlite3_prepare_v2\");",
+                    "int (*fn_step)(void *) = (int (*)(void *))dlsym(lib, \"sqlite3_step\");",
+                    "int (*fn_fin)(void *) = (int (*)(void *))dlsym(lib, \"sqlite3_finalize\");",
+                    "int (*fn_cc)(void *) = (int (*)(void *))dlsym(lib, \"sqlite3_column_count\");",
+                    "const char *(*fn_cn)(void *, int) = (const char *(*)(void *, int))dlsym(lib, \"sqlite3_column_name\");",
+                    "const unsigned char *(*fn_ct)(void *, int) = (const unsigned char *(*)(void *, int))dlsym(lib, \"sqlite3_column_text\");",
+                    "const char *(*fn_err)(void *) = (const char *(*)(void *))dlsym(lib, \"sqlite3_errmsg\");",
+                    "void *stmt = NULL; int rc = fn_prep((void *)db, sql.s, (int)sql.len, &stmt, NULL);",
+                    "if (rc != 0) {{ VStr msg = vstr_from_c(fn_err ? fn_err((void *)db) : \"sqlite3_prepare_v2 failed\"); return {e_sql}; }}",
+                    "{vct} rows = vvec_Vec_Vec_String_new();",
+                    "int ncols = fn_cc(stmt);",
+                    "{vinner} hdr = vvec_Vec_String_new();",
+                    "for (int c = 0; c < ncols; ++c) {{ const char *nm = fn_cn(stmt, c); vvec_Vec_String_push(&hdr, vstr_from_c(nm ? nm : \"\")); }}",
+                    "vvec_Vec_Vec_String_push(&rows, hdr);",
+                    "while ((rc = fn_step(stmt)) == 100) {{",
+                    "{vinner} r = vvec_Vec_String_new();",
+                    "for (int c = 0; c < ncols; ++c) {{ const unsigned char *txt = fn_ct(stmt, c); vvec_Vec_String_push(&r, vstr_from_c(txt ? (const char *)txt : \"\")); }}",
+                    "vvec_Vec_Vec_String_push(&rows, r);",
+                    "}}",
+                    "fn_fin(stmt);",
+                    "if (rc != 101) {{ VStr msg = vstr_from_c(fn_err ? fn_err((void *)db) : \"sqlite3_step failed\"); return {e_sql}; }}",
+                    "return {ok_rows};}}\n"
+                ),
+                rct = rct,
+                vct = vct,
+                vinner = ctype_inst("Vec", std::slice::from_ref(&Ty::Str)),
+                e_empty = none("vstr_from_c(\"empty db or sql\")"),
+                e_dl = none("vstr_from_c(\"dlopen libsqlite3 failed\")"),
+                e_sql = none("msg"),
+                ok_rows = some("rows")
+            ));
         }
         // `csv_bad_rows(content): Vec<Int64>` (rows strict mode rejects).
         if self.has_inst("Vec", &[Ty::Int64]) {
@@ -3192,6 +3326,280 @@ impl<'a> Gen<'a> {
                 e3 = none("m2"),
                 ok = some("(int64_t)wrote")
             ));
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_fs_size_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "struct stat st; if (stat(path.s, &st) != 0) return {e_err};",
+                    "return {ok_sz};}}\n",
+                    "static {rct} v_fs_mtime_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "struct stat st; if (stat(path.s, &st) != 0) return {e_err};",
+                    "return {ok_mt};}}\n",
+                    "static {rct} v_fs_mkdir_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "if (mkdir(path.s, 0755) != 0) return {e_err};",
+                    "return {ok0};}}\n",
+                    "static {rct} v_fs_rmdir_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "if (rmdir(path.s) != 0) return {e_err};",
+                    "return {ok0};}}\n",
+                    "static {rct} v_fs_remove_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "if (remove(path.s) != 0) return {e_err};",
+                    "return {ok0};}}\n",
+                    "static {rct} v_fs_rename_wrap(VStr src, VStr dst) {{",
+                    "if (!src.s || src.len == 0 || !dst.s || dst.len == 0) return {e_empty};",
+                    "if (rename(src.s, dst.s) != 0) return {e_err};",
+                    "return {ok0};}}\n",
+                    "static {rct} v_fs_chdir_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "if (chdir(path.s) != 0) return {e_err};",
+                    "return {ok0};}}\n",
+                    "static {rct} v_net_tcp_connect_wrap(VStr host, int64_t port) {{",
+                    "if (!host.s || host.len == 0) return {e_empty};",
+                    "char pbuf[32]; snprintf(pbuf, sizeof pbuf, \"%lld\", (long long)port);",
+                    "struct addrinfo hints; memset(&hints, 0, sizeof hints);",
+                    "hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;",
+                    "struct addrinfo *res = NULL;",
+                    "int gai = getaddrinfo(host.s, pbuf, &hints, &res);",
+                    "if (gai != 0 || !res) return {e_gai};",
+                    "int fd = -1;",
+                    "for (struct addrinfo *p = res; p; p = p->ai_next) {{",
+                    "fd = socket(p->ai_family, p->ai_socktype, p->ai_protocol);",
+                    "if (fd < 0) continue;",
+                    "if (connect(fd, p->ai_addr, p->ai_addrlen) == 0) break;",
+                    "close(fd); fd = -1;",
+                    "}}",
+                    "freeaddrinfo(res);",
+                    "if (fd < 0) return {e_err};",
+                    "return {ok_fd};}}\n",
+                    "static {rct} v_net_tcp_listen_wrap(VStr host, int64_t port) {{",
+                    "if (!host.s || host.len == 0) return {e_empty};",
+                    "char pbuf[32]; snprintf(pbuf, sizeof pbuf, \"%lld\", (long long)port);",
+                    "struct addrinfo hints; memset(&hints, 0, sizeof hints);",
+                    "hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM; hints.ai_flags = AI_PASSIVE;",
+                    "struct addrinfo *res = NULL;",
+                    "int gai = getaddrinfo(host.s, pbuf, &hints, &res);",
+                    "if (gai != 0 || !res) return {e_gai};",
+                    "int fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);",
+                    "if (fd < 0) {{ freeaddrinfo(res); return {e_err}; }}",
+                    "int yes = 1; setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);",
+                    "if (bind(fd, res->ai_addr, res->ai_addrlen) != 0 || listen(fd, 64) != 0) {{",
+                    "close(fd); freeaddrinfo(res); return {e_err}; }}",
+                    "freeaddrinfo(res); return {ok_fd};}}\n",
+                    "static {rct} v_net_tcp_accept_wrap(int64_t lfd) {{",
+                    "int cfd = accept((int)lfd, NULL, NULL);",
+                    "if (cfd < 0) return {e_err};",
+                    "return {ok_cfd};}}\n",
+                    "static {rct} v_net_tcp_local_port_wrap(int64_t fd) {{",
+                    "struct sockaddr_storage ss; socklen_t slen = sizeof ss;",
+                    "if (getsockname((int)fd, (struct sockaddr *)&ss, &slen) != 0) return {e_err};",
+                    "int64_t port = 0;",
+                    "if (ss.ss_family == AF_INET) port = (int64_t)ntohs(((struct sockaddr_in *)&ss)->sin_port);",
+                    "else if (ss.ss_family == AF_INET6) port = (int64_t)ntohs(((struct sockaddr_in6 *)&ss)->sin6_port);",
+                    "return {ok_port};}}\n",
+                    "static {rct} v_net_tcp_write_wrap(int64_t fd, VStr data) {{",
+                    "size_t total = (data.s && data.len > 0) ? (size_t)data.len : 0;",
+                    "size_t sent = 0;",
+                    "while (sent < total) {{",
+                    "ssize_t n = send((int)fd, data.s + sent, total - sent, 0);",
+                    "if (n <= 0) return {e_err};",
+                    "sent += (size_t)n;",
+                    "}}",
+                    "return {ok_sent};}}\n",
+                    "static {rct} v_sqlite_open_db_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "void *lib = dlopen(\"libsqlite3.so.0\", RTLD_LAZY);",
+                    "if (!lib) return {e_dl};",
+                    "int (*fn_open)(const char *, void **) = (int (*)(const char *, void **))dlsym(lib, \"sqlite3_open\");",
+                    "const char *(*fn_err)(void *) = (const char *(*)(void *))dlsym(lib, \"sqlite3_errmsg\");",
+                    "void *db = NULL; int rc = fn_open(path.s, &db);",
+                    "if (rc != 0) {{ VStr msg = vstr_from_c((db && fn_err) ? fn_err(db) : \"sqlite3_open failed\"); return {e_sql}; }}",
+                    "return {ok_db};}}\n",
+                    "static {rct} v_sqlite_exec_sql_wrap(int64_t db, VStr sql) {{",
+                    "if (!db || !sql.s) return {e_empty};",
+                    "void *lib = dlopen(\"libsqlite3.so.0\", RTLD_LAZY);",
+                    "if (!lib) return {e_dl};",
+                    "int (*fn_exec)(void *, const char *, void *, void *, char **) = (int (*)(void *, const char *, void *, void *, char **))dlsym(lib, \"sqlite3_exec\");",
+                    "void (*fn_free)(void *) = (void (*)(void *))dlsym(lib, \"sqlite3_free\");",
+                    "int (*fn_chg)(void *) = (int (*)(void *))dlsym(lib, \"sqlite3_changes\");",
+                    "char *errmsg = NULL; int rc = fn_exec((void *)db, sql.s, NULL, NULL, &errmsg);",
+                    "if (rc != 0) {{ VStr msg = vstr_from_c(errmsg ? errmsg : \"sqlite3_exec failed\"); if (errmsg && fn_free) fn_free(errmsg); return {e_sql}; }}",
+                    "return {ok_chg};}}\n",
+                    "static {rct} v_tls_ssl_write_wrap(int64_t ssl, VStr data) {{",
+                    "if (!ssl) return {e_empty};",
+                    "void *lib = dlopen(\"libssl.so.3\", RTLD_LAZY);",
+                    "if (!lib) return {e_dl};",
+                    "int (*fn_w)(void *, const void *, int) = (int (*)(void *, const void *, int))dlsym(lib, \"SSL_write\");",
+                    "int len = (data.s && data.len > 0) ? (int)data.len : 0;",
+                    "int rc = fn_w((void *)ssl, data.s ? data.s : \"\", len);",
+                    "if (rc <= 0) return {e_tls};",
+                    "return {ok_tls};}}\n"
+                ),
+                rct = rct,
+                e_empty = none("vstr_from_c(\"empty argument\")"),
+                e_err = none("vstr_from_c(strerror(errno))"),
+                e_gai = none("vstr_from_c(gai_strerror(gai))"),
+                e_dl = none("vstr_from_c(\"dlopen failed\")"),
+                e_sql = none("msg"),
+                e_tls = none("vstr_from_c(\"SSL_write failed\")"),
+                ok_sz = some("(int64_t)st.st_size"),
+                ok_mt = some("(int64_t)st.st_mtime"),
+                ok0 = some("(int64_t)0"),
+                ok_fd = some("(int64_t)fd"),
+                ok_cfd = some("(int64_t)cfd"),
+                ok_port = some("port"),
+                ok_sent = some("(int64_t)sent"),
+                ok_db = some("(int64_t)db"),
+                ok_chg = some("fn_chg ? (int64_t)fn_chg((void *)db) : 0"),
+                ok_tls = some("(int64_t)rc"),
+            ));
+        }
+        let vec_str_ty = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Str] };
+        if self.has_inst("Result", &[vec_str_ty.clone(), Ty::Str]) {
+            let rct = ctype_inst("Result", &[vec_str_ty.clone(), Ty::Str]);
+            let vct = ctype_inst("Vec", std::slice::from_ref(&Ty::Str));
+            let viname = "Vec_String";
+            let some = |x: &str| format!("({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {x} }} }} }}", rct = rct, x = x);
+            let none = |x: &str| format!("({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = {x} }} }} }}", rct = rct, x = x);
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_fs_list_dir_wrap(VStr path) {{",
+                    "if (!path.s || path.len == 0) return {e_empty};",
+                    "DIR *d = opendir(path.s);",
+                    "if (!d) return {e_err};",
+                    "{vct} out = vvec_{viname}_new();",
+                    "struct dirent *ent;",
+                    "while ((ent = readdir(d)) != NULL) {{",
+                    "if (strcmp(ent->d_name, \".\") == 0 || strcmp(ent->d_name, \"..\") == 0) continue;",
+                    "vvec_{viname}_push(&out, vstr_from_c(ent->d_name));",
+                    "}}",
+                    "closedir(d);",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                vct = vct,
+                viname = viname,
+                e_empty = none("vstr_from_c(\"empty path\")"),
+                e_err = none("vstr_from_c(strerror(errno))"),
+                ok = some("out")
+            ));
+        }
+        let vec_i64_ty = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Int64] };
+        if self.has_inst("Result", &[vec_i64_ty.clone(), Ty::Str]) {
+            let rct = ctype_inst("Result", &[vec_i64_ty.clone(), Ty::Str]);
+            let vct = ctype_inst("Vec", std::slice::from_ref(&Ty::Int64));
+            let some = |x: &str| format!("({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {x} }} }} }}", rct = rct, x = x);
+            let none = |x: &str| format!("({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = {x} }} }} }}", rct = rct, x = x);
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_sys_urandom_bytes_wrap(int64_t n) {{",
+                    "if (n < 0) return {e_neg};",
+                    "{vct} out = vvec_Vec_Int64_new();",
+                    "if (n == 0) return {ok};",
+                    "FILE *f = fopen(\"/dev/urandom\", \"rb\");",
+                    "if (!f) return {e_err};",
+                    "for (int64_t i = 0; i < n; ++i) {{",
+                    "int ch = fgetc(f);",
+                    "if (ch == EOF) {{ fclose(f); return {e_eof}; }}",
+                    "vvec_Vec_Int64_push(&out, (int64_t)(unsigned char)ch);",
+                    "}}",
+                    "fclose(f); return {ok};}}\n",
+                    "static {rct} v_net_poll_read_wrap({vct} fds, int64_t timeout_ms) {{",
+                    "{vct} ready = vvec_Vec_Int64_new();",
+                    "if (fds.len <= 0) return {ok_ready};",
+                    "struct pollfd *pfds = (struct pollfd *)valloc_or_abort((size_t)fds.len * sizeof(struct pollfd));",
+                    "for (int64_t i = 0; i < fds.len; ++i) {{",
+                    "pfds[i].fd = (int)fds.data[i]; pfds[i].events = POLLIN; pfds[i].revents = 0;",
+                    "}}",
+                    "int rc = poll(pfds, (nfds_t)fds.len, (int)timeout_ms);",
+                    "if (rc < 0) {{ free(pfds); return {e_err}; }}",
+                    "for (int64_t i = 0; i < fds.len; ++i) {{",
+                    "if (pfds[i].revents & (POLLIN | POLLHUP)) vvec_Vec_Int64_push(&ready, fds.data[i]);",
+                    "}}",
+                    "free(pfds); return {ok_ready};}}\n",
+                    "static {rct} v_zlib_compress_bytes_wrap(VStr data) {{",
+                    "void *lib = dlopen(\"libz.so.1\", RTLD_LAZY);",
+                    "if (!lib) return {e_dl};",
+                    "unsigned long (*fn_bnd)(unsigned long) = (unsigned long (*)(unsigned long))dlsym(lib, \"compressBound\");",
+                    "int (*fn_cmp)(unsigned char *, unsigned long *, const unsigned char *, unsigned long, int) = (int (*)(unsigned char *, unsigned long *, const unsigned char *, unsigned long, int))dlsym(lib, \"compress2\");",
+                    "unsigned long slen = (data.s && data.len > 0) ? (unsigned long)data.len : 0;",
+                    "unsigned long dlen = fn_bnd(slen);",
+                    "unsigned char *dst = (unsigned char *)valloc_or_abort((size_t)dlen + 1);",
+                    "int rc = fn_cmp(dst, &dlen, (const unsigned char *)(data.s ? data.s : \"\"), slen, 6);",
+                    "if (rc != 0) {{ free(dst); return {e_z}; }}",
+                    "{vct} out = vvec_Vec_Int64_new();",
+                    "for (unsigned long i = 0; i < dlen; ++i) vvec_Vec_Int64_push(&out, (int64_t)dst[i]);",
+                    "free(dst); return {ok};}}\n"
+                ),
+                rct = rct,
+                vct = vct,
+                e_neg = none("vstr_from_c(\"negative byte count\")"),
+                e_err = none("vstr_from_c(strerror(errno))"),
+                e_eof = none("vstr_from_c(\"unexpected EOF on /dev/urandom\")"),
+                e_dl = none("vstr_from_c(\"dlopen libz failed\")"),
+                e_z = none("vstr_from_c(\"zlib compress2 failed\")"),
+                ok = some("out"),
+                ok_ready = some("ready")
+            ));
+        }
+        if self.has_inst("Result", &[Ty::Str, Ty::Str]) {
+            let rct = ctype_inst("Result", &[Ty::Str, Ty::Str]);
+            let some = |x: &str| format!("({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {x} }} }} }}", rct = rct, x = x);
+            let none = |x: &str| format!("({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = {x} }} }} }}", rct = rct, x = x);
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_net_tcp_read_wrap(int64_t fd, int64_t max_bytes) {{",
+                    "if (max_bytes <= 0) return {ok_empty};",
+                    "char *buf = (char *)valloc_or_abort((size_t)max_bytes + 1);",
+                    "ssize_t n = recv((int)fd, buf, (size_t)max_bytes, 0);",
+                    "if (n < 0) {{ free(buf); return {e_err}; }}",
+                    "buf[n] = '\\0';",
+                    "return {ok};}}\n",
+                    "static {rct} v_tls_ssl_read_wrap(int64_t ssl, int64_t max_bytes) {{",
+                    "if (!ssl || max_bytes <= 0) return {ok_empty};",
+                    "void *lib = dlopen(\"libssl.so.3\", RTLD_LAZY);",
+                    "if (!lib) return {e_dl};",
+                    "int (*fn_r)(void *, void *, int) = (int (*)(void *, void *, int))dlsym(lib, \"SSL_read\");",
+                    "char *buf = (char *)valloc_or_abort((size_t)max_bytes + 1);",
+                    "int n = fn_r((void *)ssl, buf, (int)max_bytes);",
+                    "if (n < 0) {{ free(buf); return {e_tls}; }}",
+                    "buf[n] = '\\0';",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                ok_empty = some("(VStr){NULL, 0}"),
+                e_err = none("vstr_from_c(strerror(errno))"),
+                e_dl = none("vstr_from_c(\"dlopen failed\")"),
+                e_tls = none("vstr_from_c(\"SSL_read failed\")"),
+                ok = some("(VStr){buf, (int64_t)n}")
+            ));
+            if self.has_inst("Vec", &[Ty::Int64]) {
+                self.out.push_str(&format!(
+                    concat!(
+                        "static {rct} v_zlib_uncompress_bytes_wrap(VVec_Int64 data, int64_t max_out) {{",
+                        "if (max_out <= 0) return {ok_empty};",
+                        "void *lib = dlopen(\"libz.so.1\", RTLD_LAZY);",
+                        "if (!lib) return {e_dl};",
+                        "int (*fn_unc)(unsigned char *, unsigned long *, const unsigned char *, unsigned long) = (int (*)(unsigned char *, unsigned long *, const unsigned char *, unsigned long))dlsym(lib, \"uncompress\");",
+                        "unsigned char *src = (unsigned char *)valloc_or_abort((size_t)data.len + 1);",
+                        "for (int64_t i = 0; i < data.len; ++i) src[i] = (unsigned char)data.data[i];",
+                        "unsigned long dlen = (unsigned long)max_out;",
+                        "char *dst = (char *)valloc_or_abort((size_t)dlen + 1);",
+                        "int rc = fn_unc((unsigned char *)dst, &dlen, src, (unsigned long)data.len);",
+                        "free(src);",
+                        "if (rc != 0) {{ free(dst); return {e_z}; }}",
+                        "dst[dlen] = '\\0';",
+                        "return {ok_unc};}}\n"
+                    ),
+                    rct = rct,
+                    ok_empty = some("(VStr){NULL, 0}"),
+                    e_dl = none("vstr_from_c(\"dlopen failed\")"),
+                    e_z = none("vstr_from_c(\"zlib uncompress failed\")"),
+                    ok_unc = some("(VStr){dst, (int64_t)dlen}")
+                ));
+            }
         }
         // K4: deterministic parallel sum over `Vec<Float64>` (fixed
         // 4096-element blocks summed sequentially, block partials
@@ -6625,10 +7033,7 @@ return varrayd_{diname}_zeros(shape);\n\
 
     fn emit_stmt(&mut self, s: &Stmt, ret_ty: &Ty) -> Result<(), Ice> {
         match s {
-            Stmt::Val {
-                id, name, init, ty, ..
-            }
-            | Stmt::Var {
+            Stmt::Var {
                 id, name, init, ty, ..
             } => {
                 self.push_frame();
@@ -7175,7 +7580,7 @@ return varrayd_{diname}_zeros(shape);\n\
                 }
                 cname
             }
-            ExprKind::AddrOf { expr, .. } => {
+            ExprKind::AddrOf { expr, .. } | ExprKind::RawAddrOf { expr } => {
                 // Address of a place lvalue (sema: variable-rooted only).
                 match expr_place(expr) {
                     Some(place) => format!("&({})", place_lvalue(&place, self)),
@@ -7183,6 +7588,19 @@ return varrayd_{diname}_zeros(shape);\n\
                 }
             }
             ExprKind::Field { base, field, .. } => {
+                let bty = self.ty_of(base.id);
+                if self.is_value_deref(&bty, field) {
+                    let saved = self.cur_move;
+                    self.cur_move = false;
+                    let b = self.emit_expr(base)?;
+                    self.cur_move = saved;
+                    let rt = self.ty_of(e.id);
+                    return Ok(if saved && self.moves(&rt) {
+                        self.clone_call(&rt, &format!("(*{})", b))
+                    } else {
+                        format!("(*{})", b)
+                    });
+                }
                 // Lvalue path; the base must be a plain variable in 0.1.0
                 // (field-of-temporary has no stable slot to poison).
                 // Field access through a reference uses `->` (sema auto-derefs).
@@ -7534,6 +7952,46 @@ return varrayd_{diname}_zeros(shape);\n\
                     || name == "json_rows"
                     || name == "write_file"
                     || name == "hash_str"
+                    || name == "fs_exists"
+                    || name == "fs_is_dir"
+                    || name == "fs_is_file"
+                    || name == "fs_size"
+                    || name == "fs_mtime"
+                    || name == "fs_mkdir"
+                    || name == "fs_rmdir"
+                    || name == "fs_remove"
+                    || name == "fs_rename"
+                    || name == "fs_chdir"
+                    || name == "fs_list_dir"
+                    || name == "net_tcp_connect"
+                    || name == "net_tcp_listen"
+                    || name == "net_tcp_accept"
+                    || name == "net_tcp_local_port"
+                    || name == "net_tcp_read"
+                    || name == "net_tcp_write"
+                    || name == "net_close"
+                    || name == "sys_isatty"
+                    || name == "sys_urandom_bytes"
+                    || name == "net_poll_read"
+                    || name == "bit_and"
+                    || name == "bit_or"
+                    || name == "bit_xor"
+                    || name == "bit_not"
+                    || name == "bit_lshift"
+                    || name == "bit_rshift"
+                    || name == "bit_arshift"
+                    || name == "bit_rotl32"
+                    || name == "bit_rotr32"
+                    || name == "bit_rotr64"
+                    || name == "sqlite_open_db"
+                    || name == "sqlite_close_db"
+                    || name == "sqlite_last_rowid"
+                    || name == "sqlite_exec_sql"
+                    || name == "sqlite_query_sql"
+                    || name == "tls_ssl_read"
+                    || name == "tls_ssl_write"
+                    || name == "zlib_compress_bytes"
+                    || name == "zlib_uncompress_bytes"
                 {
                     // J2/J6 file/CSV/JSON kernels (sema checked arity/types).
                     // Arguments borrow; owned rvalues materialize into
@@ -7562,6 +8020,46 @@ return varrayd_{diname}_zeros(shape);\n\
                         "csv_bad_rows" => format!("v_csv_bad_rows_wrap({})", parts.join(", ")),
                         "write_file" => format!("v_write_file_wrap({})", parts.join(", ")),
                         "hash_str" => format!("v_hash_str({})", parts.join(", ")),
+                        "fs_exists" => format!("v_fs_exists({})", parts.join(", ")),
+                        "fs_is_dir" => format!("v_fs_is_dir({})", parts.join(", ")),
+                        "fs_is_file" => format!("v_fs_is_file({})", parts.join(", ")),
+                        "fs_size" => format!("v_fs_size_wrap({})", parts.join(", ")),
+                        "fs_mtime" => format!("v_fs_mtime_wrap({})", parts.join(", ")),
+                        "fs_mkdir" => format!("v_fs_mkdir_wrap({})", parts.join(", ")),
+                        "fs_rmdir" => format!("v_fs_rmdir_wrap({})", parts.join(", ")),
+                        "fs_remove" => format!("v_fs_remove_wrap({})", parts.join(", ")),
+                        "fs_rename" => format!("v_fs_rename_wrap({})", parts.join(", ")),
+                        "fs_chdir" => format!("v_fs_chdir_wrap({})", parts.join(", ")),
+                        "fs_list_dir" => format!("v_fs_list_dir_wrap({})", parts.join(", ")),
+                        "net_tcp_connect" => format!("v_net_tcp_connect_wrap({})", parts.join(", ")),
+                        "net_tcp_listen" => format!("v_net_tcp_listen_wrap({})", parts.join(", ")),
+                        "net_tcp_accept" => format!("v_net_tcp_accept_wrap({})", parts.join(", ")),
+                        "net_tcp_local_port" => format!("v_net_tcp_local_port_wrap({})", parts.join(", ")),
+                        "net_tcp_read" => format!("v_net_tcp_read_wrap({})", parts.join(", ")),
+                        "net_tcp_write" => format!("v_net_tcp_write_wrap({})", parts.join(", ")),
+                        "net_close" => format!("v_net_close({})", parts.join(", ")),
+                        "sys_isatty" => format!("v_sys_isatty({})", parts.join(", ")),
+                        "sys_urandom_bytes" => format!("v_sys_urandom_bytes_wrap({})", parts.join(", ")),
+                        "net_poll_read" => format!("v_net_poll_read_wrap({})", parts.join(", ")),
+                        "bit_and" => format!("v_bit_and({})", parts.join(", ")),
+                        "bit_or" => format!("v_bit_or({})", parts.join(", ")),
+                        "bit_xor" => format!("v_bit_xor({})", parts.join(", ")),
+                        "bit_not" => format!("v_bit_not({})", parts.join(", ")),
+                        "bit_lshift" => format!("v_bit_lshift({})", parts.join(", ")),
+                        "bit_rshift" => format!("v_bit_rshift({})", parts.join(", ")),
+                        "bit_arshift" => format!("v_bit_arshift({})", parts.join(", ")),
+                        "bit_rotl32" => format!("v_bit_rotl32({})", parts.join(", ")),
+                        "bit_rotr32" => format!("v_bit_rotr32({})", parts.join(", ")),
+                        "bit_rotr64" => format!("v_bit_rotr64({})", parts.join(", ")),
+                        "sqlite_open_db" => format!("v_sqlite_open_db_wrap({})", parts.join(", ")),
+                        "sqlite_close_db" => format!("v_sqlite_close_db({})", parts.join(", ")),
+                        "sqlite_last_rowid" => format!("v_sqlite_last_rowid({})", parts.join(", ")),
+                        "sqlite_exec_sql" => format!("v_sqlite_exec_sql_wrap({})", parts.join(", ")),
+                        "sqlite_query_sql" => format!("v_sqlite_query_sql_wrap({})", parts.join(", ")),
+                        "tls_ssl_read" => format!("v_tls_ssl_read_wrap({})", parts.join(", ")),
+                        "tls_ssl_write" => format!("v_tls_ssl_write_wrap({})", parts.join(", ")),
+                        "zlib_compress_bytes" => format!("v_zlib_compress_bytes_wrap({})", parts.join(", ")),
+                        "zlib_uncompress_bytes" => format!("v_zlib_uncompress_bytes_wrap({})", parts.join(", ")),
                         _ => format!("v_json_rows_wrap({})", parts.join(", ")),
                     }
                 } else if name == "Some" || name == "Ok" || name == "Err" {
@@ -9568,6 +10066,7 @@ fn tycode(t: &Ty) -> String {
         Ty::Reference { mutable, inner, .. } => {
             format!("r{}{}", if *mutable { "m" } else { "" }, tycode(inner))
         }
+        Ty::Pointer { inner } => format!("p{}", tycode(inner)),
         Ty::Error => "e".to_string(),
     }
 }
@@ -9642,6 +10141,13 @@ fn place_lvalue(place: &Place, gen: &Gen) -> String {
         }
         Place::Field { base, field, .. } => {
             let b = place_lvalue(base, gen);
+            if gen
+                .place_ty(base)
+                .map(|bt| gen.is_value_deref(&bt, field))
+                .unwrap_or(false)
+            {
+                return format!("(*{})", b);
+            }
             // Arrow when the immediate base slot holds a reference.
             if gen.base_is_ref(base) {
                 format!("{}->{}", b, cfield(field))
@@ -9782,6 +10288,7 @@ fn expr_can_mutate(e: &Expr, root: &str) -> bool {
         ExprKind::Cast { expr, .. }
         | ExprKind::AsUnit { expr, .. }
         | ExprKind::AddrOf { expr, .. }
+        | ExprKind::RawAddrOf { expr }
         | ExprKind::OptField { base: expr, .. } => expr_can_mutate(expr, root),
         ExprKind::Field { base, .. } => expr_can_mutate(base, root),
         ExprKind::StructLit { fields, .. } => fields
@@ -9820,7 +10327,7 @@ fn block_can_mutate(b: &Block, root: &str) -> bool {
 
 fn stmt_can_mutate(s: &Stmt, root: &str) -> bool {
     match s {
-        Stmt::Val { init, .. } | Stmt::Var { init, .. } => expr_can_mutate(init, root),
+        Stmt::Var { init, .. } => expr_can_mutate(init, root),
         Stmt::Expr { expr, .. } => expr_can_mutate(expr, root),
         Stmt::If {
             cond,
@@ -9910,7 +10417,7 @@ fn block_shadows_or_assigns(b: &Block, name: &str) -> bool {
 
 fn stmt_shadows_or_assigns(s: &Stmt, name: &str) -> bool {
     match s {
-        Stmt::Val { name: n, .. } | Stmt::Var { name: n, .. } => n == name,
+        Stmt::Var { name: n, .. } => n == name,
         Stmt::If {
             then_b, else_b, ..
         } => {
@@ -9983,6 +10490,7 @@ fn ctype_arg(ty: &Ty) -> String {
             .to_string(),
         // No nested references in 0.1.0; total fallback.
         Ty::Reference { .. } => "ref".to_string(),
+        Ty::Pointer { .. } => "ptr".to_string(),
         // Unreachable (see `cty`); kept total for exhaustiveness.
         Ty::Error => "Error".to_string(),
     }
@@ -10150,6 +10658,12 @@ pub fn cc_build_with_extras(
     // Jacobi kernels (eigen/SVD) and Cholesky call sqrt: link libm
     // explicitly (some drivers resolve it implicitly, others do not).
     cmd.arg("-lm");
+    cmd.arg("-ldl");
+    if let Ok(ldflags) = std::env::var("CREMONA_LDFLAGS") {
+        for flag in ldflags.split_whitespace() {
+            cmd.arg(flag);
+        }
+    }
     // libisl lives in vgcc/usr/lib; the driver needs it for cc1.
     let mut ld_path = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
     if let Ok(home) = std::env::var("HOME") {

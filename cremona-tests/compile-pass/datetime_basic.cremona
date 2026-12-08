@@ -10,7 +10,7 @@ import std::date::datetime_to_date;
 import std::date::date_to_string;
 
 fun show(t: Option<Datetime>) {
-    val s = match (t) {
+    var s = match (t) {
         Some(v) -> datetime_to_string(v),
         None -> "none",
     };
@@ -24,11 +24,11 @@ fun main() {
     show(datetime_parse("1969-12-31T23:59:59Z"));
     show(datetime_parse("2024-03-01 12:00:00"));
     show(datetime_parse("2024-03-01T12:00:00"));
-    val t = match (datetime_parse("2024-03-01T12:30:45Z")) {
+    var t = match (datetime_parse("2024-03-01T12:30:45Z")) {
         Some(v) -> v,
         None -> Datetime { nanos: 0 as Int64 },
     };
-    val u = match (datetime_parse("1969-12-31T23:59:59Z")) {
+    var u = match (datetime_parse("1969-12-31T23:59:59Z")) {
         Some(v) -> v,
         None -> Datetime { nanos: 0 as Int64 },
     };

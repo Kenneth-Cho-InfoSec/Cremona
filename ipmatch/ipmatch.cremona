@@ -1,0 +1,55 @@
+module ipmatch;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::lshift;
+
+// api7/lua-resty-ipmatcher-inspired IPv4 & CIDR subnet matcher.
+
+pub fun parse_ipv4(ip: String): Result<Int64, String> {
+    var n: Write<Int64> = bytes_len(&ip);    var parts: Write<Vec<Int64>> = vec![];    var start: Write<Int64> = 0;
+    var i: Write<Int64> = 0;    while (i <= n) {
+        var is_dot = if (i == n) { true } else {
+            match (bytes_slice(&ip, i, i + 1)) { Some(v) -> v == ".", None -> false, }
+        };
+        if (is_dot) {
+            var seg = match (bytes_slice(&ip, start, i)) { Some(v) -> v, None -> "", };
+            let Some(num) = seg.parse_int() else { return Err("bad IPv4 octet: " + seg); };
+            if (num < 0 || num > 255) { return Err("octet out of range"); }
+            parts.push(num);
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    if (parts.len() != 4) { return Err("IPv4 needs 4 octets"); }
+    return Ok(bor(bor(lshift(parts[0], 24), lshift(parts[1], 16)), bor(lshift(parts[2], 8), parts[3])));
+}
+
+pub fun cidr_match(ip_str: String, cidr: String): Result<Bool, String> {
+    var n: Write<Int64> = bytes_len(&cidr);    var slash: Write<Int64> = -1;
+    var i: Write<Int64> = 0;    while (i < n) {
+        if (match (bytes_slice(&cidr, i, i + 1)) { Some(v) -> v == "/", None -> false, }) {
+            slash = i;
+            break;
+        }
+        i = i + 1;
+    }
+    var net_str = if (slash >= 0) {
+        match (bytes_slice(&cidr, 0, slash)) { Some(v) -> v, None -> "", }
+    } else { cidr.clone() };
+    var prefix: Write<Int64> = 32;
+    if (slash >= 0) {
+        var ps = match (bytes_slice(&cidr, slash + 1, n)) { Some(v) -> v, None -> "32", };
+        let Some(pv) = ps.parse_int() else { return Err("bad CIDR prefix: " + ps); };
+        prefix = pv;
+    }
+    if (prefix < 0 || prefix > 32) { return Err("prefix out of range"); }
+
+    var ip_v = parse_ipv4(ip_str)?;
+    var net_v = parse_ipv4(net_str)?;
+    if (prefix == 0) { return Ok(true); }
+    var mask = lshift(4294967295, 32 - prefix);
+    return Ok(band(ip_v, mask) == band(net_v, mask));
+}

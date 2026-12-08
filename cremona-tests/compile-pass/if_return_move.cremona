@@ -15,9 +15,9 @@ fun pick(n: Int32, b: Box): Box {
 }
 
 fun main() {
-    val a = Box { items: vec![1.0, 2.0] }
-    val b = pick(2, a)
+    var a = Box { items: vec![1.0, 2.0] }
+    var b = pick(2, a)
     println(b.items.len())
-    val c = pick(3, b)
+    var c = pick(3, b)
     println(c.items.len())
 }

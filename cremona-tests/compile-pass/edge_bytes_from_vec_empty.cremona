@@ -1,6 +1,6 @@
 fun main() {
-    val xs: Vec<Int64> = vec![];
-    val b = Bytes::from_vec(&xs);
+    var xs: Vec<Int64> = vec![];
+    var b = Bytes::from_vec(&xs);
     println(b.len());
     match (b.to_string()) { Ok(s) -> println(s.len()), Err(_) -> println(-1), }
 }

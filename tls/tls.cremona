@@ -1,0 +1,103 @@
+module tls;
+
+import std::net::TcpStream;
+import std::net::tcp_connect;
+import std::net::tcp_close;
+
+// LuaSec-inspired TLS/SSL wrapper using OpenSSL via `foreign "C"`.
+// Link with CREMONA_LDFLAGS="/usr/lib/x86_64-linux-gnu/libssl.so.3" (or -lssl -lcrypto).
+
+foreign "C" {
+    fun TLS_client_method(): Int64;
+    fun SSL_CTX_new(method: Int64): Int64;
+    fun SSL_CTX_set_default_verify_paths(ctx: Int64): Int32;
+    fun SSL_CTX_free(ctx: Int64): Int32;
+    fun SSL_new(ctx: Int64): Int64;
+    fun SSL_set_fd(ssl: Int64, fd: Int32): Int32;
+    fun SSL_connect(ssl: Int64): Int32;
+    fun SSL_shutdown(ssl: Int64): Int32;
+    fun SSL_free(ssl: Int64): Int32;
+    fun RAND_status(): Int32;
+}
+
+pub fun tls_rand_ok(): Bool {
+    return RAND_status() == 1;
+}
+
+pub fun tls_read(s: &TlsStream, max_bytes: Int64): Result<String, String> {
+    return tls_ssl_read(s.ssl, max_bytes);
+}
+
+pub fun tls_write(s: &TlsStream, data: String): Result<Int64, String> {
+    return tls_ssl_write(s.ssl, data);
+}
+
+pub struct TlsContext {
+    handle: Int64,
+}
+
+pub struct TlsStream {
+    ctx: Int64,
+    ssl: Int64,
+    tcp_fd: Int64,
+}
+
+pub fun tls_ctx_new(): Result<TlsContext, String> {
+    var method = TLS_client_method();
+    if (method == 0) {
+        return Err("TLS_client_method failed");
+    }
+    var ctx = SSL_CTX_new(method);
+    if (ctx == 0) {
+        return Err("SSL_CTX_new failed");
+    }
+    var _ok = SSL_CTX_set_default_verify_paths(ctx);
+    return Ok(TlsContext { handle: ctx });
+}
+
+pub fun tls_ctx_free(ctx: TlsContext): Int32 {
+    if (ctx.handle != 0) {
+        return SSL_CTX_free(ctx.handle);
+    }
+    return 0;
+}
+
+pub fun tls_connect(host: String, port: Int64): Result<TlsStream, String> {
+    var ctx = tls_ctx_new()?;
+    var tcp = tcp_connect(host, port)?;
+    var ssl = SSL_new(ctx.handle);
+    if (ssl == 0) {
+        var _c = tcp_close(tcp);
+        var _f = tls_ctx_free(ctx);
+        return Err("SSL_new failed");
+    }
+    var set_ok = SSL_set_fd(ssl, tcp.fd as Int32);
+    if (set_ok != 1) {
+        var _sf = SSL_free(ssl);
+        var _c = tcp_close(tcp);
+        var _f = tls_ctx_free(ctx);
+        return Err("SSL_set_fd failed");
+    }
+    var conn_ok = SSL_connect(ssl);
+    if (conn_ok != 1) {
+        var _sf = SSL_free(ssl);
+        var _c = tcp_close(tcp);
+        var _f = tls_ctx_free(ctx);
+        return Err("SSL_connect failed");
+    }
+    return Ok(TlsStream { ctx: ctx.handle, ssl: ssl, tcp_fd: tcp.fd });
+}
+
+pub fun tls_close(s: TlsStream): Int32 {
+    if (s.ssl != 0) {
+        var _sd = SSL_shutdown(s.ssl);
+        var _sf = SSL_free(s.ssl);
+    }
+    if (s.tcp_fd >= 0) {
+        var _tc = net_close(s.tcp_fd);
+    }
+    if (s.ctx != 0) {
+        var _cf = SSL_CTX_free(s.ctx);
+    }
+    return 0;
+}

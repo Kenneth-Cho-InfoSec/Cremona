@@ -15,6 +15,6 @@ fun main() {
     println(max_v(col(), MissingPolicy::Skip));
     println(quantile(col(), MissingPolicy::Skip, 0.25));
     println(quantile(col(), MissingPolicy::Skip, 2.0));
-    val e: Vec<Missing<Float64>> = vec![];
+    var e: Vec<Missing<Float64>> = vec![];
     println(median(e, MissingPolicy::Skip));
 }

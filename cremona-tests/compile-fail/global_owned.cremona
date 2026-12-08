@@ -1,4 +1,4 @@
-global val label: String = "hi";
+global var label: String = "hi";
 
 fun main() {
     println(label);

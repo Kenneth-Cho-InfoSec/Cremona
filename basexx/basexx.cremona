@@ -1,0 +1,219 @@
+module basexx;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_u8;
+import std::bytes::bytes_slice;
+import std::bit::band;
+import std::bit::bor;
+import std::bit::lshift;
+import std::bit::rshift;
+
+// aiq/basexx-inspired encoding/decoding: hex (base16), base32, base64, base64url.
+
+fun byte_str(v: Int64): String {
+    var b = Bytes::from_string(" ");
+    var _w = b.write_u8(v, 0);
+    match (b.to_string()) {
+        Ok(s) -> s,
+        Err(_) -> "",
+    }
+}
+
+fun hex_digit(n: Int64): String {
+    var h: Write<String> = "0123456789abcdef";
+    match (bytes_slice(&h, n, n + 1)) { Some(v) -> v, None -> "0", }
+}
+
+fun hex_val(b: Int64): Int64 {
+    if (b >= 48 && b <= 57) { return b - 48; }
+    if (b >= 97 && b <= 102) { return b - 87; }
+    if (b >= 65 && b <= 70) { return b - 55; }
+    return -1;
+}
+
+pub fun to_hex(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0, };        out = out + hex_digit(rshift(b, 4)) + hex_digit(band(b, 15));
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun from_hex_bytes(hex: String): Result<Vec<Int64>, String> {
+    var n: Write<Int64> = bytes_len(&hex);    if (n % 2 != 0) {
+        return Err("odd hex length");
+    }
+    var out: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < n) {
+        var hi = hex_val(match (bytes_u8(&hex, i)) { Some(v) -> v, None -> -1, });
+        var lo = hex_val(match (bytes_u8(&hex, i + 1)) { Some(v) -> v, None -> -1, });
+        if (hi < 0 || lo < 0) {
+            return Err("invalid hex digit at " + to_string(i));
+        }
+        out.push(bor(lshift(hi, 4), lo));
+        i = i + 2;
+    }
+    return Ok(out);
+}
+
+pub fun from_hex(hex: String): Result<String, String> {
+    var bytes = from_hex_bytes(hex)?;
+    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < bytes.len()) {
+        out = out + byte_str(bytes[i]);
+        i = i + 1;
+    }
+    return Ok(out);
+}
+
+fun b64_encode_bytes_alpha(bytes: &Vec<Int64>, alpha: String, pad: Bool): String {
+    var n: Write<Int64> = (*bytes).len();    var out: Write<String> = "";
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b0: Write<Int64> = (*bytes)[i];        var has1 = i + 1 < n;
+        var has2 = i + 2 < n;
+        var b1: Write<Int64> = if (has1) { (*bytes)[i + 1] } else { 0 };        var b2: Write<Int64> = if (has2) { (*bytes)[i + 2] } else { 0 };        var triple = bor(lshift(b0, 16), bor(lshift(b1, 8), b2));
+
+        var c0 = band(rshift(triple, 18), 63);
+        var c1 = band(rshift(triple, 12), 63);
+        var c2 = band(rshift(triple, 6), 63);
+        var c3 = band(triple, 63);
+
+        out = out + match (bytes_slice(&alpha, c0, c0 + 1)) { Some(v) -> v, None -> "", };
+        out = out + match (bytes_slice(&alpha, c1, c1 + 1)) { Some(v) -> v, None -> "", };
+        if (has1) {
+            out = out + match (bytes_slice(&alpha, c2, c2 + 1)) { Some(v) -> v, None -> "", };
+        } else {
+            if (pad) { out = out + "="; }
+        }
+        if (has2) {
+            out = out + match (bytes_slice(&alpha, c3, c3 + 1)) { Some(v) -> v, None -> "", };
+        } else {
+            if (pad) { out = out + "="; }
+        }
+        i = i + 3;
+    }
+    return out;
+}
+
+fun b64_encode_alpha(text: String, alpha: String, pad: Bool): String {
+    var n: Write<Int64> = bytes_len(&text);    var bytes: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < n) {
+        bytes.push(match (bytes_u8(&text, i)) { Some(v) -> v, None -> 0, });
+        i = i + 1;
+    }
+    return b64_encode_bytes_alpha(&bytes, alpha, pad);
+}
+
+pub fun to_url64_bytes(bytes: &Vec<Int64>): String {
+    return b64_encode_bytes_alpha(bytes, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", false);
+}
+
+pub fun to_base64(text: String): String {
+    return b64_encode_alpha(text, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", true);
+}
+
+pub fun to_url64(text: String): String {
+    return b64_encode_alpha(text, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", false);
+}
+
+fun b64_char_val(c: Int64, url: Bool): Int64 {
+    if (c >= 65 && c <= 90) { return c - 65; }
+    if (c >= 97 && c <= 122) { return c - 71; }
+    if (c >= 48 && c <= 57) { return c + 4; }
+    if (!url && c == 43) { return 62; }
+    if (!url && c == 47) { return 63; }
+    if (url && c == 45) { return 62; }
+    if (url && c == 95) { return 63; }
+    return -1;
+}
+
+fun b64_decode_mode(s: String, url: Bool): Result<String, String> {
+    var clean: Write<String> = "";
+    var n: Write<Int64> = bytes_len(&s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        var c: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0 as Int64, };        if (c != 61 && c != 10 && c != 13 && c != 32) {
+            clean = clean + byte_str(c);
+        }
+        i = i + 1;
+    }
+    var cn: Write<Int64> = bytes_len(&clean);    var out: Write<String> = "";
+    var j: Write<Int64> = 0;
+    while (j < cn) {
+        var rem = cn - j;
+        if (rem == 1) { return Err("invalid base64 length"); }
+        var v0 = b64_char_val(match (bytes_u8(&clean, j)) { Some(v) -> v, None -> -1, }, url);
+        var v1 = b64_char_val(match (bytes_u8(&clean, j + 1)) { Some(v) -> v, None -> -1, }, url);
+        if (v0 < 0 || v1 < 0) { return Err("invalid base64 char"); }
+        var v2: Write<Int64> = if (rem > 2) { b64_char_val(match (bytes_u8(&clean, j + 2)) { Some(v) -> v, None -> -1 as Int64, }, url) } else { 0 as Int64 };        var v3: Write<Int64> = if (rem > 3) { b64_char_val(match (bytes_u8(&clean, j + 3)) { Some(v) -> v, None -> -1 as Int64, }, url) } else { 0 as Int64 };        if (v2 < 0 || v3 < 0) { return Err("invalid base64 char"); }
+        var triple = bor(lshift(v0, 18), bor(lshift(v1, 12), bor(lshift(v2, 6), v3)));
+        out = out + byte_str(band(rshift(triple, 16), 255));
+        if (rem > 2) { out = out + byte_str(band(rshift(triple, 8), 255)); }
+        if (rem > 3) { out = out + byte_str(band(triple, 255)); }
+        j = j + 4;
+    }
+    return Ok(out);
+}
+
+pub fun from_base64(s: String): Result<String, String> {
+    return b64_decode_mode(s, false);
+}
+
+pub fun from_url64(s: String): Result<String, String> {
+    return b64_decode_mode(s, true);
+}
+
+fun b32_char_val(c: Int64): Int64 {
+    if (c >= 65 && c <= 90) { return c - 65; }
+    if (c >= 97 && c <= 122) { return c - 97; }
+    if (c >= 50 && c <= 55) { return c - 24; }
+    return -1;
+}
+
+pub fun to_base32(text: String): String {
+    var alpha: Write<String> = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    var n: Write<Int64> = bytes_len(&text);    var out: Write<String> = "";
+    var buf: Write<Int64> = 0;
+    var bits: Write<Int64> = 0;    var i: Write<Int64> = 0;
+    while (i < n) {
+        var b: Write<Int64> = match (bytes_u8(&text, i)) { Some(v) -> v, None -> 0 as Int64, };        buf = bor(lshift(buf, 8), b);
+        bits = bits + 8;
+        while (bits >= 5) {
+            var idx = band(rshift(buf, bits - 5), 31);
+            out = out + match (bytes_slice(&alpha, idx, idx + 1)) { Some(v) -> v, None -> "", };
+            bits = bits - 5;
+        }
+        i = i + 1;
+    }
+    if (bits > 0) {
+        var idx = band(lshift(buf, 5 - bits), 31);
+        out = out + match (bytes_slice(&alpha, idx, idx + 1)) { Some(v) -> v, None -> "", };
+    }
+    while (bytes_len(&out) % 8 != 0) {
+        out = out + "=";
+    }
+    return out;
+}
+
+pub fun from_base32(s: String): Result<String, String> {
+    var n: Write<Int64> = bytes_len(&s);    var out: Write<String> = "";
+    var buf: Write<Int64> = 0;
+    var bits: Write<Int64> = 0;    var i: Write<Int64> = 0;
+    while (i < n) {
+        var c: Write<Int64> = match (bytes_u8(&s, i)) { Some(v) -> v, None -> 0 as Int64, };        if (c != 61 && c != 10 && c != 13 && c != 32) {
+            var v = b32_char_val(c);
+            if (v < 0) { return Err("invalid base32 char"); }
+            buf = bor(lshift(buf, 5), v);
+            bits = bits + 5;
+            if (bits >= 8) {
+                out = out + byte_str(band(rshift(buf, bits - 8), 255));
+                bits = bits - 8;
+            }
+        }
+        i = i + 1;
+    }
+    return Ok(out);
+}

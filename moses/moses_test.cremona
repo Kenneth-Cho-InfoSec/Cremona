@@ -1,0 +1,15 @@
+import moses::take_i64;
+import moses::drop_i64;
+import moses::reverse_i64;
+import moses::uniq_str;
+import moses::join_str;
+import moses::chunk_i64;
+
+var v: Write<Vec<Int64>> = vec![1, 2, 3, 4, 5];if (take_i64(&v, 2).len() != 2) { return 1; }
+if (drop_i64(&v, 3).len() != 2) { return 1; }
+if (reverse_i64(&v)[0] != 5) { return 1; }
+if (chunk_i64(&v, 2).len() != 3) { return 1; }
+var ss: Write<Vec<String>> = vec!["a", "b", "a", "c"];var u = uniq_str(&ss);
+if (join_str(&u, ",") != "a,b,c") { return 1; }
+println("moses ok");
+return 0;

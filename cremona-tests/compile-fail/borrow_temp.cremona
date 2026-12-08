@@ -1,4 +1,4 @@
 fun main() {
-    val r = &(1 + 2)
+    var r = &(1 + 2)
     println(*r)
 }

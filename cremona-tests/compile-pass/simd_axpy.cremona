@@ -1,20 +1,20 @@
 fun main() {
     // axpy: y = a*x + y, compared to scalar loop (same op order).
-    var x: Vec<Float64> = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
-    var y: Vec<Float64> = vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0];
-    var ys: Vec<Float64> = vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0];
-    val a = F64x4::splat(2.0);
+    var x: Write<Vec<Float64>> = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+    var y: Write<Vec<Float64>> = vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0];
+    var ys: Write<Vec<Float64>> = vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0];
+    var a = F64x4::splat(2.0);
 
-    var i: Int64 = 0;
+    var i: Write<Int64> = 0;
     while (i + 4 <= x.len()) {
-        val xv = a.load(&x, i);
-        val yv = a.load(&y, i);
+        var xv = a.load(&x, i);
+        var yv = a.load(&y, i);
         match (xv) {
             Some(x4) -> {
                 match (yv) {
                     Some(y4) -> {
-                        val r = a * x4 + y4;
-                        val _ok = r.store(&mut y, i);
+                        var r = a * x4 + y4;
+                        var _ok = r.store(&mut y, i);
                     }
                     None -> println("bad"),
                 }
@@ -25,14 +25,14 @@ fun main() {
     }
 
     // scalar reference
-    var j: Int64 = 0;
+    var j: Write<Int64> = 0;
     while (j < x.len()) {
         ys[j] = 2.0 * x[j] + ys[j];
         j = j + 1;
     }
 
-    var k: Int64 = 0;
-    var ok = true;
+    var k: Write<Int64> = 0;
+    var ok: Write<Bool> = true;
     while (k < y.len()) {
         if (y[k] != ys[k]) { ok = false; }
         k = k + 1;

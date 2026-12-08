@@ -1,0 +1,11 @@
+import say::SayRegistry;
+import say::say_new;
+import say::say_set;
+import say::say_fmt;
+
+var r: Write<SayRegistry> = say_new();
+r = say_set(r, "eq_fail", "Expected {1}, got {2}");
+var msg = say_fmt(&r, "eq_fail", vec!["42", "99"]);
+println(msg);
+if (msg != "Expected 42, got 99") { return 1; }
+return 0;

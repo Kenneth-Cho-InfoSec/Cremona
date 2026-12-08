@@ -1,10 +1,11 @@
+import std::bytes::ByteWriter;
 import std::bytes::bw_new;
 import std::bytes::bw_push_u32_le;
 import std::bytes::bw_to_bytes;
 fun show(o: Option<Int64>): Int64 { match (o) { Some(v) -> v, None -> (0-1) as Int64, } }
 fun main() {
-    var w = bw_new();
+    var w: Write<ByteWriter> = bw_new();
     bw_push_u32_le(&mut w, 16909060); // 0x01020304
-    val b = bw_to_bytes(&w);
+    var b = bw_to_bytes(&w);
     println(show(b.u32_le(0)));
 }

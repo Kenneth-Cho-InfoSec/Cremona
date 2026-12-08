@@ -27,15 +27,15 @@ pub fun rational_new(num: BigInt, den: BigInt): Option<Rational> {
     if (bigint_is_zero(&num)) {
         return Some(Rational { num: bigint_from_i64(0), den: bigint_from_i64(1) });
     }
-    var n = num;
-    var d = den;
+    var n: Write<BigInt> = num;
+    var d: Write<BigInt> = den;
     if (bigint_sign(&d) < (0)) {
-        val neg_n = bigint_neg(&n);
-        val neg_d = bigint_neg(&d);
+        var neg_n = bigint_neg(&n);
+        var neg_d = bigint_neg(&d);
         n = neg_n;
         d = neg_d;
     }
-    val common = bigint_gcd(&n, &d);
+    var common = bigint_gcd(&n, &d);
     let Some(nr) = bigint_div_exact(&n, &common) else {
         return None;
     };
@@ -61,8 +61,8 @@ pub fun rational_sqrt_exact(x: &Rational): Option<Rational> {
     let Some(droot) = bigint_isqrt_floor(&x.den) else {
         return None;
     };
-    val nroot_squared = bigint_mul(&nroot, &nroot);
-    val droot_squared = bigint_mul(&droot, &droot);
+    var nroot_squared = bigint_mul(&nroot, &nroot);
+    var droot_squared = bigint_mul(&droot, &droot);
     if (bigint_cmp(&nroot_squared, &x.num) != 0 || bigint_cmp(&droot_squared, &x.den) != 0) {
         return None;
     }
@@ -94,8 +94,8 @@ pub fun rational_neg(x: &Rational): Rational {
 }
 
 pub fun rational_cmp(a: &Rational, b: &Rational): Int64 {
-    val left = bigint_mul(&a.num, &b.den);
-    val right = bigint_mul(&b.num, &a.den);
+    var left = bigint_mul(&a.num, &b.den);
+    var right = bigint_mul(&b.num, &a.den);
     return bigint_cmp(&left, &right);
 }
 
@@ -104,10 +104,10 @@ pub fun rational_eq(a: &Rational, b: &Rational): Bool {
 }
 
 pub fun rational_add(a: &Rational, b: &Rational): Rational {
-    val left = bigint_mul(&a.num, &b.den);
-    val right = bigint_mul(&b.num, &a.den);
-    val n = bigint_add(&left, &right);
-    val d = bigint_mul(&a.den, &b.den);
+    var left = bigint_mul(&a.num, &b.den);
+    var right = bigint_mul(&b.num, &a.den);
+    var n = bigint_add(&left, &right);
+    var d = bigint_mul(&a.den, &b.den);
     let Some(out) = rational_new(n, d) else {
         return rational_zero();
     };
@@ -115,13 +115,13 @@ pub fun rational_add(a: &Rational, b: &Rational): Rational {
 }
 
 pub fun rational_sub(a: &Rational, b: &Rational): Rational {
-    val neg_b = rational_neg(b);
+    var neg_b = rational_neg(b);
     return rational_add(a, &neg_b);
 }
 
 pub fun rational_mul(a: &Rational, b: &Rational): Rational {
-    val n = bigint_mul(&a.num, &b.num);
-    val d = bigint_mul(&a.den, &b.den);
+    var n = bigint_mul(&a.num, &b.num);
+    var d = bigint_mul(&a.den, &b.den);
     let Some(out) = rational_new(n, d) else {
         return rational_zero();
     };
@@ -132,13 +132,13 @@ pub fun rational_div(a: &Rational, b: &Rational): Option<Rational> {
     if (bigint_is_zero(&b.num)) {
         return None;
     }
-    val n = bigint_mul(&a.num, &b.den);
-    val d = bigint_mul(&a.den, &b.num);
+    var n = bigint_mul(&a.num, &b.den);
+    var d = bigint_mul(&a.den, &b.num);
     return rational_new(n, d);
 }
 
 pub fun rational_to_i64(x: &Rational): Option<Int64> {
-    val one = bigint_from_i64(1);
+    var one = bigint_from_i64(1);
     if (bigint_cmp(&x.den, &one) != (0)) {
         return None;
     }
@@ -146,7 +146,7 @@ pub fun rational_to_i64(x: &Rational): Option<Int64> {
 }
 
 pub fun rational_to_string(x: &Rational): String {
-    val one = bigint_from_i64(1);
+    var one = bigint_from_i64(1);
     if (bigint_cmp(&x.den, &one) == (0)) {
         return bigint_to_string(&x.num);
     }

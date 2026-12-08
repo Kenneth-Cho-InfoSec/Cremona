@@ -11,9 +11,9 @@ fun s8(o: Option<Int64>): String {
 return match (o) { Some(n) -> "some", None -> "none", };
 }
 fun go(): Int32 {
-val lo32 = (0 as Int32) - 2147483647 as Int32 - (1 as Int32);
-val hi64 = 9223372036854775807 as Int64;
-val lo64 = (0 as Int64) - 9223372036854775807 as Int64 - (1 as Int64);
+var lo32 = (0 as Int32) - 2147483647 as Int32 - (1 as Int32);
+var hi64 = 9223372036854775807 as Int64;
+var lo64 = (0 as Int64) - 9223372036854775807 as Int64 - (1 as Int64);
 println(s3(add_i32(40 as Int32, 2 as Int32)));
 println(s3(add_i32(2147483647 as Int32, 1 as Int32)));
 println(s3(mul_i32(100000 as Int32, 100000 as Int32)));

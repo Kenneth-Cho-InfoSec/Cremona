@@ -1,0 +1,346 @@
+module argparse;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+import std::str::str_starts_with;
+
+// Pure-Cremona CLI argument parser inspired by mpeterv/argparse.
+
+pub struct FlagSpec {
+    short_name: String,
+    long_name: String,
+    help: String,
+}
+
+pub struct OptSpec {
+    short_name: String,
+    long_name: String,
+    default_val: String,
+    help: String,
+}
+
+pub struct PosSpec {
+    name: String,
+    required: Bool,
+    help: String,
+}
+
+pub struct Parser {
+    prog: String,
+    desc: String,
+    flags: Vec<FlagSpec>,
+    opts: Vec<OptSpec>,
+    positionals: Vec<PosSpec>,
+    subcommands: Vec<String>,
+}
+
+pub struct ParsedArgs {
+    flag_names: Vec<String>,
+    opt_names: Vec<String>,
+    opt_vals: Vec<String>,
+    positionals: Vec<String>,
+    subcommand: String,
+    help_asked: Bool,
+}
+
+pub fun parser_new(prog: String, desc: String): Parser {
+    Parser {
+        prog: prog,
+        desc: desc,
+        flags: vec![],
+        opts: vec![],
+        positionals: vec![],
+        subcommands: vec![],
+    }
+}
+
+pub fun add_subcommand(p_in: Parser, name: String): Parser {
+    var p = p_in;
+    p.subcommands.push(name);
+    return p;
+}
+
+pub fun add_flag(p_in: Parser, short_name: String, long_name: String, help: String): Parser {
+    var p = p_in;
+    p.flags.push(FlagSpec { short_name: short_name, long_name: long_name, help: help });
+    return p;
+}
+
+pub fun add_option(p_in: Parser, short_name: String, long_name: String, default_val: String, help: String): Parser {
+    var p = p_in;
+    p.opts.push(OptSpec { short_name: short_name, long_name: long_name, default_val: default_val, help: help });
+    return p;
+}
+
+pub fun add_positional(p_in: Parser, name: String, required: Bool, help: String): Parser {
+    var p = p_in;
+    p.positionals.push(PosSpec { name: name, required: required, help: help });
+    return p;
+}
+
+pub fun format_help(p: &Parser): String {
+    var out: Write<String> = "Usage: " + p.prog;
+    if (p.flags.len() > 0 || p.opts.len() > 0) {
+        out = out + " [OPTIONS]";
+    }
+    var i: Write<Int64> = 0;
+    while (i < p.positionals.len()) {
+        var pos = p.positionals[i];
+        if (pos.required) {
+            out = out + " <" + pos.name + ">";
+        } else {
+            out = out + " [" + pos.name + "]";
+        }
+        i = i + 1;
+    }
+    out = out + "\n";
+    if (p.desc != "") {
+        out = out + "\n" + p.desc + "\n";
+    }
+    if (p.positionals.len() > 0) {
+        out = out + "\nArguments:\n";
+        var j: Write<Int64> = 0;
+        while (j < p.positionals.len()) {
+            var pos = p.positionals[j];
+            out = out + "  " + pos.name + "  " + pos.help + "\n";
+            j = j + 1;
+        }
+    }
+    out = out + "\nOptions:\n";
+    out = out + "  -h, --help  Show this help message\n";
+    var f: Write<Int64> = 0;
+    while (f < p.flags.len()) {
+        var fl = p.flags[f];
+        var f_short = fl.short_name.clone();
+        var f_long = fl.long_name.clone();
+        var f_help = fl.help.clone();
+        var lbl = if (f_short != "" && f_long != "") {
+            f_short + ", " + f_long
+        } else {
+            if (f_long != "") { f_long } else { f_short }
+        };
+        out = out + "  " + lbl + "  " + f_help + "\n";
+        f = f + 1;
+    }
+    var o: Write<Int64> = 0;
+    while (o < p.opts.len()) {
+        var op = p.opts[o];
+        var o_short = op.short_name.clone();
+        var o_long = op.long_name.clone();
+        var o_def = op.default_val.clone();
+        var o_help = op.help.clone();
+        var lbl = if (o_short != "" && o_long != "") {
+            o_short + ", " + o_long
+        } else {
+            if (o_long != "") { o_long } else { o_short }
+        };
+        var def = if (o_def != "") { " (default: " + o_def + ")" } else { "" };
+        out = out + "  " + lbl + " <val>  " + o_help + def + "\n";
+        o = o + 1;
+    }
+    return out;
+}
+
+fun canonical_flag(fl: &FlagSpec): String {
+    if (fl.long_name != "") { fl.long_name.clone() } else { fl.short_name.clone() }
+}
+
+fun canonical_opt(op: &OptSpec): String {
+    if (op.long_name != "") { op.long_name.clone() } else { op.short_name.clone() }
+}
+
+fun find_eq_pos(s: &String): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = 0;
+    while (i < n) {
+        var sl = match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", };
+        if (sl == "=") {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun find_flag(p: &Parser, tok: &String): Int64 {
+    var i: Write<Int64> = 0;
+    while (i < p.flags.len()) {
+        var fl = p.flags[i];
+        if (fl.short_name == *tok || fl.long_name == *tok) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun find_opt(p: &Parser, tok: &String): Int64 {
+    var i: Write<Int64> = 0;
+    while (i < p.opts.len()) {
+        var op = p.opts[i];
+        if (op.short_name == *tok || op.long_name == *tok) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun set_opt_val(names: &mut Vec<String>, vals: &mut Vec<String>, key: String, v: String) {
+    var i: Write<Int64> = 0;
+    while (i < (*names).len()) {
+        if ((*names)[i] == key) {
+            (*vals)[i] = v;
+            return;
+        }
+        i = i + 1;
+    }
+    (*names).push(key);
+    (*vals).push(v);
+}
+
+pub fun parse_args(p: &Parser, argv: Vec<String>): Result<ParsedArgs, String> {
+    var flag_names: Write<Vec<String>> = vec![];    var opt_names: Write<Vec<String>> = vec![];    var opt_vals: Write<Vec<String>> = vec![];    var positionals: Write<Vec<String>> = vec![];    var subcommand: Write<String> = "";
+    var help_asked: Write<Bool> = false;
+    var parse_err: Write<String> = "";
+
+    var o: Write<Int64> = 0;
+    while (o < p.opts.len()) {
+        var op = p.opts[o];
+        if (op.default_val != "") {
+            opt_names.push(canonical_opt(&op));
+            opt_vals.push(op.default_val);
+        }
+        o = o + 1;
+    }
+
+    var after_dash: Write<Bool> = false;
+    var i: Write<Int64> = 0;
+    while (i < argv.len() && parse_err == "") {
+        var tok = argv[i];
+        if (!after_dash && tok == "--") {
+            after_dash = true;
+            i = i + 1;
+        } else {
+            if (!after_dash && (tok == "-h" || tok == "--help")) {
+                help_asked = true;
+                i = i + 1;
+            } else {
+                if (!after_dash && str_starts_with(tok.clone(), "-")) {
+                    var eq_i = find_eq_pos(&tok);
+                    if (eq_i >= 0) {
+                        var key_part = match (bytes_slice(&tok, 0, eq_i)) { Some(s) -> s, None -> "", };
+                        var val_part = match (bytes_slice(&tok, eq_i + 1, bytes_len(&tok))) { Some(s) -> s, None -> "", };
+                        var oi = find_opt(p, &key_part);
+                        if (oi < 0) {
+                            parse_err = "unknown option: " + key_part;
+                        } else {
+                            var op = p.opts[oi];
+                            set_opt_val(&mut opt_names, &mut opt_vals, canonical_opt(&op), val_part);
+                            i = i + 1;
+                        }
+                    } else {
+                        var fi = find_flag(p, &tok);
+                        if (fi >= 0) {
+                            var fl = p.flags[fi];
+                            flag_names.push(canonical_flag(&fl));
+                            i = i + 1;
+                        } else {
+                            var oi = find_opt(p, &tok);
+                            if (oi < 0) {
+                                parse_err = "unknown option: " + tok;
+                            } else {
+                                if (i + 1 >= argv.len()) {
+                                    parse_err = "option requires a value: " + tok;
+                                } else {
+                                    var op = p.opts[oi];
+                                    set_opt_val(&mut opt_names, &mut opt_vals, canonical_opt(&op), argv[i + 1]);
+                                    i = i + 2;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (subcommand == "" && p.subcommands.len() > 0 && positionals.len() == 0) {
+                        var is_sub: Write<Bool> = false;
+                        var si: Write<Int64> = 0;
+                        while (si < p.subcommands.len()) {
+                            if (p.subcommands[si] == tok) { is_sub = true; break; }
+                            si = si + 1;
+                        }
+                        if (is_sub) {
+                            subcommand = tok;
+                        } else {
+                            positionals.push(tok);
+                        }
+                    } else {
+                        positionals.push(tok);
+                    }
+                    i = i + 1;
+                }
+            }
+        }
+    }
+
+    if (parse_err != "") {
+        return Err(parse_err);
+    }
+
+    if (!help_asked) {
+        var req_count: Write<Int64> = 0;
+        var k: Write<Int64> = 0;        while (k < p.positionals.len()) {
+            if (p.positionals[k].required) {
+                req_count = req_count + 1;
+            }
+            k = k + 1;
+        }
+        if (positionals.len() < req_count) {
+            return Err("missing required positional argument");
+        }
+    }
+
+    return Ok(ParsedArgs {
+        flag_names: flag_names,
+        opt_names: opt_names,
+        opt_vals: opt_vals,
+        positionals: positionals,
+        subcommand: subcommand,
+        help_asked: help_asked,
+    });
+}
+
+pub fun get_subcommand(a: &ParsedArgs): String {
+    return a.subcommand.clone();
+}
+
+pub fun help_requested(a: &ParsedArgs): Bool {
+    return a.help_asked;
+}
+
+pub fun has_flag(a: &ParsedArgs, name: String): Bool {
+    var i: Write<Int64> = 0;
+    while (i < a.flag_names.len()) {
+        if (a.flag_names[i] == name) {
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+pub fun get_opt(a: &ParsedArgs, name: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < a.opt_names.len()) {
+        if (a.opt_names[i] == name) {
+            return Some(a.opt_vals[i]);
+        }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun get_pos(a: &ParsedArgs, index: Int64): Option<String> {
+    if (index < 0 || index >= a.positionals.len()) {
+        return None;
+    }
+    return Some(a.positionals[index]);
+}

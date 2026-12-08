@@ -15,8 +15,8 @@ fun shout(s: String): String {
 }
 
 fun gmean(g: Vec<Float64>): Float64 {
-    var s = 0.0;
-    var i = 0 as Int64;
+    var s: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0 as Int64;
     while (i < g.len()) {
         s = s + g[i];
         i = i + (1 as Int64);
@@ -27,7 +27,7 @@ fun gmean(g: Vec<Float64>): Float64 {
 fun main() {
     // map/filter/fold over named functions (vs Python comprehensions).
     // Data borrows: v is reused across all three verbs.
-    val v = vec![1.0, 0.0 - 2.0, 3.0];
+    var v = vec![1.0, 0.0 - 2.0, 3.0];
     println(map(v, double_it));
     println(filter(v, is_pos));
     println(fold(v, 0.0, add_up));
@@ -35,7 +35,7 @@ fun main() {
     // Owned elements clone through the kernel (originals intact).
     println(map(vec!["a", "b"], shout));
     // split_apply: per-level means in level order (tapply core).
-    val f = factor_from_strings(vec!["x", "y", "x", "y", "x"]);
+    var f = factor_from_strings(vec!["x", "y", "x", "y", "x"]);
     println(split_apply(f, vec![10.0, 20.0, 30.0, 40.0, 50.0], gmean));
     println(f.levels());
 }

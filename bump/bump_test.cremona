@@ -1,0 +1,16 @@
+import bump::BumpWorld;
+import bump::bump_new;
+import bump::bump_add;
+import bump::bump_move;
+import bump::bump_query_rect;
+
+var w: Write<BumpWorld> = bump_new();
+bump_add(&mut w, 1, 0.0, 0.0, 10.0, 10.0);
+bump_add(&mut w, 2, 20.0, 0.0, 10.0, 10.0);
+
+var res = bump_move(&mut w, 1, 25.0, 5.0);
+if (!res.collided || res.x != 10.0 || res.y != 5.0) { return 1; }
+var q = bump_query_rect(&w, 21.0, 0.0, 5.0, 5.0);
+if (q.len() != 1 || q[0] != 2) { return 1; }
+println("bump ok: x=" + to_string(res.x) + " y=" + to_string(res.y));
+return 0;

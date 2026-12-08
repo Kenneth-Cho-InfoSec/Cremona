@@ -1,0 +1,12 @@
+import tween::Tween;
+import tween::tween_new;
+import tween::tween_update;
+import tween::tween_value;
+
+var tw: Write<Tween> = tween_new(2.0, 0.0, 100.0, 1);
+var d1 = tween_update(&mut tw, 1.0);
+if (d1 || tween_value(&tw) != 25.0) { return 1; }
+var d2 = tween_update(&mut tw, 1.0);
+if (!d2 || tween_value(&tw) != 100.0) { return 1; }
+println("tween ok");
+return 0;

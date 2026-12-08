@@ -7,8 +7,8 @@ fun show_i64(o: Option<Int64>): Int64 {
 }
 
 fun main() {
-    val s = "ABCD1234";
-    val b = Bytes::from_string(s);
+    var s = "ABCD1234";
+    var b = Bytes::from_string(s);
 
     // compare u8
     println(show_i64(bytes_u8(&s, 0)));
@@ -25,10 +25,10 @@ fun main() {
     println(show_i64(b.u32_le(0)));
 
     // out of range agrees
-    val oob_s = bytes_u8(&s, 99);
-    val oob_b = b.u8(99);
-    val s_none = match (oob_s) { Some(_) -> false, None -> true, };
-    val b_none = match (oob_b) { Some(_) -> false, None -> true, };
+    var oob_s = bytes_u8(&s, 99);
+    var oob_b = b.u8(99);
+    var s_none = match (oob_s) { Some(_) -> false, None -> true, };
+    var b_none = match (oob_b) { Some(_) -> false, None -> true, };
     println(s_none);
     println(b_none);
 }

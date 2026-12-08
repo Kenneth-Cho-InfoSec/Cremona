@@ -1,0 +1,14 @@
+import toml::parse_toml;
+import toml::toml_get;
+import toml::toml_get_int;
+import toml::toml_get_bool;
+import toml::toml_get_arr;
+import toml::toml_encode;
+
+var src: Write<String> = "[package]\nname = \"cremona\"\nport = 8080\nenabled = true\ntags = [\"fast\", \"safe\"]\n";
+let Ok(doc) = parse_toml(src) else { return 1; };
+var n = match (toml_get(&doc, "package.name")) { Some(v) -> v, None -> "", };
+var p: Write<Int64> = match (toml_get_int(&doc, "package.port")) { Some(v) -> v, None -> 0, };var en: Write<Bool> = match (toml_get_bool(&doc, "package.enabled")) { Some(v) -> v, None -> false, };var tags = toml_get_arr(&doc, "package.tags");
+if (n != "cremona" || p != 8080 || !en || tags.len() != 2 || tags[0] != "fast") { return 1; }
+println(toml_encode(&doc));
+return 0;

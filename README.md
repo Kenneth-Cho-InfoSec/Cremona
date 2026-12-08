@@ -22,9 +22,9 @@ typed joins and windows, narrow Parquet/Arrow I/O, and flat lazy plans
 alongside the existing `DynamicFrame` paths.
 
 ```cremona
-fun mean(v: Vec<Float64>): Float64 {
-    var total = 0.0
-    for (x in v) {
+func mean(v: Vec<Float64>) -> Float64 {
+    var total: Write<Float64> = 0.0
+    for x in v {
         total += x
     }
     total / (v.len() as Float64)
@@ -56,15 +56,132 @@ cremona run examples/hello.cremona
 println("hello, cremona")
 ```
 
+## Tutorial: Swift-Inspired Cremona (`0.8.0`)
+
+Cremona `0.8.0` uses a readable, descriptive syntax that avoids symbolic pointer/reference noise (`cremona fmt` automatically formats legacy `*` / `&` syntax into descriptive form).
+
+### 1. Variables & Permissions (`var`, `Read<T>`, `Write<T>`)
+
+All bindings use `var`, governed by compile-time `Read<T>` (immutable, default) and `Write<T>` (mutable) permissions with zero runtime overhead:
+
+- **`mode imp` (default):** Infers types and defaults to `Read<T>`. Mutation requires `Write<T>`:
+
+  ```cremona
+  mode imp;
+  var name = "Kenneth"          // inferred Read<String>
+  var age: Write<Int32> = 20    // explicit Write<Int32>
+  age = age + 1
+  ```
+
+- **`mode exp`:** Requires explicit types and `Read<T>` / `Write<T>` permissions on `var` declarations, `global var` items, and non-reference function parameters:
+
+  ```cremona
+  mode exp;
+  func main() {
+      var name: Read<String> = "Kenneth"
+      var age: Write<Int32> = 20
+      age = age + 1
+      println(name, age)
+  }
+  ```
+
+### 2. Functions, Control Flow & Early Exit (`func`, `guard`, `switch`)
+
+```cremona
+func classify(score: Read<Int32>) -> String {
+    guard score >= 0 and score <= 100 else {
+        return "invalid"
+    }
+    switch score {
+        case 100:
+            "perfect"
+        case s where s >= 90 and not (s == 100):
+            "excellent"
+        default:
+            "passing"
+    }
+}
+
+func sum_range() -> Int32 {
+    var total: Write<Int32> = 0
+    for i in 0..<5 { total += i }   // 0, 1, 2, 3, 4
+    for j in 1...3 { total += j }   // 1, 2, 3
+    return total
+}
+```
+
+### 3. Safe References & Raw Pointers (No `*` or `&` Required)
+
+Safe references (`Reference<T>`, `MutableReference<T>`) are borrow-checked and distinct from raw pointers (`Pointer<T>`):
+
+```cremona
+func increment(target: MutableReference<Int32>) {
+    target.value = target.value + 1
+}
+
+func main() {
+    var x: Write<Int32> = 10
+
+    // Safe immutable borrow
+    var r: Reference<Int32> = borrow(x)
+    println(r.value)
+
+    // Safe mutable borrow
+    var m: MutableReference<Int32> = borrow_mut(x)
+    increment(m)
+
+    // Raw pointer (distinct from safe references)
+    var p: Pointer<Int32> = address(of: x)
+    var current = p.value
+    p.value = current + 9
+    println(x)  // 20
+}
+```
+
+*(C/Rust-style `*T`, `&T`, `&mut T`, `&x`, `&mut x`, and `*p` remain supported as optional shorthands.)*
+
+See [docs/MIGRATION-0.8.0.md](docs/MIGRATION-0.8.0.md) and [docs/SYNTAX-SWIFT.md](docs/SYNTAX-SWIFT.md).
+
 ## Language tour
 
 Script mode: the entry file runs top-level statements directly (imp is the
-default; `mode imp;` states it explicitly, `mode exp;` opts back into the
-strict classic rule). A shebang line works for direct execution:
+default; `mode imp;` states it explicitly, `mode exp;` opts into strict
+explicit mode). A shebang line works for direct execution:
+
+### Variables and Permissions (`var`, `Read<T>`, `Write<T>`)
+
+Cremona 0.8.0 unifies variable declarations under `var` with compile-time
+permission qualifiers (`Read<T>` and `Write<T>` — zero runtime wrapper overhead):
+
+- **`mode imp` (default):** Infers types and permissions at compile time,
+  defaulting to `Read<T>`. Mutation or `borrow_mut` borrowing requires an explicit
+  `Write<T>` annotation:
+
+  ```cremona
+  mode imp;
+  var name = "Kenneth";          // inferred Read<String>
+  var age: Write<Int32> = 20;    // explicit Write<Int32>
+  ```
+
+- **`mode exp`:** Requires both explicit types and explicit `Read<T>` /
+  `Write<T>` permissions on `var` bindings, `global var` items, and
+  non-reference function parameters:
+
+  ```cremona
+  mode exp;
+  func main() {
+      var name: Read<String> = "Kenneth";
+      var age: Write<Int32> = 20;
+      age = age + 1;
+      println(name, age);
+  }
+  ```
+
+See [docs/MIGRATION-0.8.0.md](docs/MIGRATION-0.8.0.md) and [docs/SYNTAX-SWIFT.md](docs/SYNTAX-SWIFT.md).
 
 ```cremona
 #!/usr/bin/env cremona
-val x = 40 + 2;
+var x = 40 + 2;
 println(x);
 ```
 
@@ -72,27 +189,27 @@ Top-level `return n;` sets the exit status; `?` propagates through a
 synthesized `Result<Int32, String>` main whose message prints to stderr on
 failure. Statements clash with `fun main` (E0604, entry-only like that).
 
-Functions, `if` expressions, loops, structs, vectors, `Option` matching:
+Functions, `if` expressions, loops, `guard`, `switch`, structs, vectors:
 
 ```cremona
-fun fib(n: Int32): Int32 {
-    if (n < 2) { n } else { fib(n - 1) + fib(n - 2) }
+func fib(n: Int32) -> Int32 {
+    if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
 }
 
 struct Point { x: Float64, y: Float64 }
 
 println(fib(10))              // 55
-var total = 0
-for (i in 1..=5) {
+var total: Write<Int32> = 0
+for i in 1...5 {
     total += i                // 15
 }
 println(total)
-val p = Point { x: 1.5, y: 2.5 }
+var p = Point { x: 1.5, y: 2.5 }
 println(p.x + p.y)            // 4
 println(vec![1.0, 2.0, 3.0].len())  // 3
-val o: Option<Int32> = Some(7)
-println(match (o) { Some(x) -> x * 2, None -> 0, })  // 14
-val idx = StringIndex::new()
+var o: Option<Int32> = Some(7)
+println(switch o { case Some(x): x * 2, case None: 0 })  // 14
+var idx = StringIndex.new()
 println(idx.get_or_insert("a"))     // 0
 println(idx.get("a"))               // Some(0)
 println(idx.keys())                 // [a]
@@ -100,12 +217,12 @@ println(idx.keys())                 // [a]
 
 Types: `Int32`, `Int64`, `Float64`, `Bool`, `String`, `()` (Unit),
 structs, enums, `Option<T>`, `Result<T, E>`, `Vec<T>`, `Mat`, `Factor`,
-`StringIndex`, and references (`&T`, `&mut T`) with borrow checking.
+`StringIndex`, and safe references (`Reference<T>`, `MutableReference<T>` via `borrow(x)` / `borrow_mut(x)`) and raw pointers (`Pointer<T>` via `address(of: x)`), dereferenced with `.value` (optional `&`/`*` shorthands are also supported).
 `println` handles primitives plus `Vec`/`Option`/`Result`/`Mat`/`Factor` of
 printable types (`[1, 2]`, `Some(7)`/`None`, `Ok(1)`/`Err(e)`); `print`
 remains as a deprecated alias (warns `W1002`).
 
-Numeric literals take their type from context (`val n: Int64 = 1`); write
+Numeric literals take their type from context (`var n: Int64 = 1`); write
 `1 as Int64` for an explicit conversion. The legacy suffixes `1i64`, `1i32`,
 and `2.5f64` still parse but warn `W1006` and are removed in the next minor
 release; `cremona fix` rewrites them automatically.
@@ -125,8 +242,8 @@ fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
 }
 
 println(speed(100.0, 9.58))   // 10.438413361169102
-val v: Float64 @km/h = 72.0
-val w: Float64 @m/s = v       // auto-scales: 20
+var v: Float64 @km/h = 72.0
+var w: Float64 @m/s = v       // auto-scales: 20
 println(w)
 println(w * 10.0)             // (m/s) * s = m: 200
 ```
@@ -140,7 +257,7 @@ return the frame plus its audit (matched / left-only / right-only counts),
 and a missing key column is `Err`, not an empty frame:
 
 ```cremona no-test
-val s = match (frame_join_inner(&l, "id", &r, "id")) { Ok(j) -> audit_summary(&j.audit), Err(e) -> e, };
+var s = match (frame_join_inner(&l, "id", &r, "id")) { Ok(j) -> audit_summary(&j.audit), Err(e) -> e, };
 println(s)  // matched=1 left_only=0 right_only=0 out=1
 ```
 
@@ -148,7 +265,7 @@ Frames can carry provenance: source hash plus transform log, printable
 with any result (`stdlib/provenance.cremona`):
 
 ```cremona no-test
-val p = provenance_of_text("demo", "a,b\n");
+var p = provenance_of_text("demo", "a,b\n");
 println(prov_report(&p))  // source=demo hash=6376667723524501508 ops=[]
 ```
 
@@ -190,10 +307,10 @@ fun no_mf(): ModelFrame {
 }
 
 fun main() {
-    val f = DynamicFrame { names: vec!["x", "y"], cols: vec![vec!["1", "2", "3"], vec!["2", "4", "5"]], nrows: 3 as Int64 };
-    val fo = match (formula_parse("y ~ x")) { Some(v) -> v, None -> formula_new("?", vec!["?"]), };
-    val mf = match (model_frame(&f, fo)) { Ok(v) -> v, Err(_) -> no_mf(), };
-    val fit = match (lm(mf)) { Ok(v) -> v, Err(_) -> LmFit { coef: vec![0.0], se: vec![0.0], fitted: vec![0.0], resid: vec![0.0], r2: 0.0, sigma: 0.0, names: vec![""] }, };
+    var f = DynamicFrame { names: vec!["x", "y"], cols: vec![vec!["1", "2", "3"], vec!["2", "4", "5"]], nrows: 3 as Int64 };
+    var fo = match (formula_parse("y ~ x")) { Some(v) -> v, None -> formula_new("?", vec!["?"]), };
+    var mf = match (model_frame(&f, fo)) { Ok(v) -> v, Err(_) -> no_mf(), };
+    var fit = match (lm(mf)) { Ok(v) -> v, Err(_) -> LmFit { coef: vec![0.0], se: vec![0.0], fitted: vec![0.0], resid: vec![0.0], r2: 0.0, sigma: 0.0, names: vec![""] }, };
     println(fit.coef)   // [0.66666666666666663, 1.5]
     println(fit.r2)     // 0.96428571428571419
 }
@@ -207,8 +324,8 @@ weighted least squares through the same pipeline:
 
 ```cremona no-test
 import std::infer::anova_oneway;
-val g1: Vec<Float64> = vec![1.0, 2.0, 3.0];
-val g2: Vec<Float64> = vec![4.0, 5.0, 6.0];
+var g1: Vec<Float64> = vec![1.0, 2.0, 3.0];
+var g2: Vec<Float64> = vec![4.0, 5.0, 6.0];
 let Some(a) = anova_oneway(vec![g1, g2]) else {
     println("need two groups");
     return 1;
@@ -283,7 +400,7 @@ let Ok(g) = tf_group_by(t, vec!["ok".clone()]) else {
     println("bad group");
     return 1;
 };
-val specs = vec![agg_spec("n".clone(), agg_count()), agg_spec("mean_score".clone(), agg_mean("score".clone()))];
+var specs = vec![agg_spec("n".clone(), agg_count()), agg_spec("mean_score".clone(), agg_mean("score".clone()))];
 let Ok(out) = tf_summarise(g, specs) else {
     println("bad summary");
     return 1;

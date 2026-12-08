@@ -3,7 +3,7 @@ fun take(idx: StringIndex) {
 }
 
 fun main() {
-    val idx = StringIndex::new();
+    var idx = StringIndex::new();
     take(idx);
     println(idx.len());
 }

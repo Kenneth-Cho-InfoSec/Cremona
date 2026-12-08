@@ -1,5 +1,5 @@
 mode exp;
 fun main() {
-val x = 5 as Int32
+var x: Read<Int32> = 5 as Int32
 println(x)
 }

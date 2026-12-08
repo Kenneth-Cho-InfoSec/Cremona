@@ -3,7 +3,7 @@ fun get(): Result<Int32, String> {
 }
 
 fun use_it(): Result<Int32, Int32> {
-    val x = get()?;
+    var x = get()?;
     return Ok(x);
 }
 

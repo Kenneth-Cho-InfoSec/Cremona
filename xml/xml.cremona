@@ -1,0 +1,194 @@
+module xml;
+
+import std::bytes::bytes_len;
+import std::bytes::bytes_slice;
+
+// manoelcampos/xml2lua-inspired XML parser & serializer with attributes and tree navigation.
+
+pub struct XmlDoc {
+    tags: Vec<String>,
+    texts: Vec<String>,
+    parents: Vec<Int64>,
+    attr_keys: Vec<Vec<String>>,
+    attr_vals: Vec<Vec<String>>,
+    root: Int64,
+}
+
+fun char_at(s: &String, i: Int64): String {
+    match (bytes_slice(s, i, i + 1)) { Some(v) -> v, None -> "", }
+}
+
+fun find_char(s: &String, ch: String, start: Int64): Int64 {
+    var n: Write<Int64> = bytes_len(s);    var i: Write<Int64> = start;
+    while (i < n) {
+        if (char_at(s, i) == ch) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun trim_ws(s: String): String {
+    var n: Write<Int64> = bytes_len(&s);    var lo: Write<Int64> = 0;
+    while (lo < n) {
+        var c = char_at(&s, lo);
+        if (c == " " || c == "\t" || c == "\r" || c == "\n") { lo = lo + 1; } else { break; }
+    }
+    var hi: Write<Int64> = n;
+    while (hi > lo) {
+        var c = char_at(&s, hi - 1);
+        if (c == " " || c == "\t" || c == "\r" || c == "\n") { hi = hi - 1; } else { break; }
+    }
+    match (bytes_slice(&s, lo, hi)) { Some(v) -> v, None -> "", }
+}
+
+fun parse_attrs(rest: &String, out_k: &mut Vec<String>, out_v: &mut Vec<String>) {
+    var n: Write<Int64> = bytes_len(rest);    var pos: Write<Int64> = 0;
+    while (pos < n) {
+        while (pos < n && (char_at(rest, pos) == " " || char_at(rest, pos) == "\t")) {
+            pos = pos + 1;
+        }
+        if (pos >= n) { break; }
+        var eq = find_char(rest, "=", pos);
+        if (eq < 0) { break; }
+        var k = trim_ws(match (bytes_slice(rest, pos, eq)) { Some(v) -> v, None -> "", });
+        var q1 = eq + 1;
+        if (q1 >= n) { break; }
+        var quote = char_at(rest, q1);
+        if (quote == "\"" || quote == "'") {
+            var q2 = find_char(rest, quote, q1 + 1);
+            if (q2 < 0) { break; }
+            var v = match (bytes_slice(rest, q1 + 1, q2)) { Some(v) -> v, None -> "", };
+            (*out_k).push(k);
+            (*out_v).push(v);
+            pos = q2 + 1;
+        } else {
+            pos = q1 + 1;
+        }
+    }
+}
+
+pub fun parse_xml(raw: String): Result<XmlDoc, String> {
+    var tags: Write<Vec<String>> = vec![];    var texts: Write<Vec<String>> = vec![];    var parents: Write<Vec<Int64>> = vec![];    var attr_keys: Write<Vec<Vec<String>>> = vec![];    var attr_vals: Write<Vec<Vec<String>>> = vec![];    var stack: Write<Vec<Int64>> = vec![];    var root: Write<Int64> = -1;
+    var xml_err: Write<String> = "";
+
+    var n: Write<Int64> = bytes_len(&raw);    var pos: Write<Int64> = 0;
+    while (pos < n && xml_err == "") {
+        var lt = find_char(&raw, "<", pos);
+        if (lt < 0) { break; }
+        if (lt > pos && stack.len() > 0) {
+            var txt = trim_ws(match (bytes_slice(&raw, pos, lt)) { Some(v) -> v, None -> "", });
+            if (txt != "") {
+                var cur = stack[stack.len() - 1];
+                var prev = texts[cur];
+                texts[cur] = prev + txt;
+            }
+        }
+        var gt = find_char(&raw, ">", lt + 1);
+        if (gt < 0) {
+            xml_err = "unclosed '<' at " + to_string(lt);
+        } else {
+            var inner = trim_ws(match (bytes_slice(&raw, lt + 1, gt)) { Some(v) -> v, None -> "", });
+            var ilen: Write<Int64> = bytes_len(&inner);            if (ilen > 0) {
+                var first = char_at(&inner, 0);
+                if (first == "/") {
+                    if (stack.len() == 0) {
+                        xml_err = "unexpected closing tag </" + inner + ">";
+                    } else {
+                        var _pop = stack.pop();
+                    }
+                } else {
+                    if (first != "?" && first != "!") {
+                        var self_close = char_at(&inner, ilen - 1) == "/";
+                        var clean = if (self_close) {
+                            trim_ws(match (bytes_slice(&inner, 0, ilen - 1)) { Some(v) -> v, None -> "", })
+                        } else { inner };
+                        var sp = find_char(&clean, " ", 0);
+                        var tag = if (sp >= 0) {
+                            match (bytes_slice(&clean, 0, sp)) { Some(v) -> v, None -> "", }
+                        } else { clean.clone() };
+                        var ak: Write<Vec<String>> = vec![];                        var av: Write<Vec<String>> = vec![];                        if (sp >= 0) {
+                            var rest = match (bytes_slice(&clean, sp + 1, bytes_len(&clean))) { Some(v) -> v, None -> "", };
+                            parse_attrs(&rest, &mut ak, &mut av);
+                        }
+                        var parent: Write<Int64> = if (stack.len() > 0) { stack[stack.len() - 1] } else { -1 };                        var id: Write<Int64> = tags.len();                        tags.push(tag);
+                        texts.push("");
+                        parents.push(parent);
+                        attr_keys.push(ak);
+                        attr_vals.push(av);
+                        if (root < 0) { root = id; }
+                        if (!self_close) { stack.push(id); }
+                    }
+                }
+            }
+            pos = gt + 1;
+        }
+    }
+    if (xml_err != "") { return Err(xml_err); }
+    if (root < 0) { return Err("empty XML document"); }
+    return Ok(XmlDoc { tags: tags, texts: texts, parents: parents, attr_keys: attr_keys, attr_vals: attr_vals, root: root });
+}
+
+pub fun xml_find_node(doc: &XmlDoc, tag: String): Option<Int64> {
+    var i: Write<Int64> = 0;
+    while (i < doc.tags.len()) {
+        if (doc.tags[i] == tag) { return Some(i); }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun xml_find_text(doc: &XmlDoc, tag: String): Option<String> {
+    var i: Write<Int64> = 0;
+    while (i < doc.tags.len()) {
+        if (doc.tags[i] == tag) {
+            var t = doc.texts[i];
+            return Some(t);
+        }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun xml_attr(doc: &XmlDoc, idx: Int64, key: String): Option<String> {
+    if (idx < 0 || idx >= doc.tags.len()) { return None; }
+    var ks = doc.attr_keys[idx];
+    var vs = doc.attr_vals[idx];
+    var i: Write<Int64> = 0;
+    while (i < ks.len()) {
+        if (ks[i] == key) { return Some(vs[i]); }
+        i = i + 1;
+    }
+    return None;
+}
+
+pub fun xml_children(doc: &XmlDoc, parent_idx: Int64): Vec<Int64> {
+    var out: Write<Vec<Int64>> = vec![];    var i: Write<Int64> = 0;
+    while (i < doc.parents.len()) {
+        if (doc.parents[i] == parent_idx) { out.push(i); }
+        i = i + 1;
+    }
+    return out;
+}
+
+fun encode_node(doc: &XmlDoc, idx: Int64): String {
+    var out: Write<String> = "<" + doc.tags[idx];
+    var ks = doc.attr_keys[idx];
+    var vs = doc.attr_vals[idx];
+    var a: Write<Int64> = 0;
+    while (a < ks.len()) {
+        out = out + " " + ks[a] + "=\"" + vs[a] + "\"";
+        a = a + 1;
+    }
+    out = out + ">" + doc.texts[idx];
+    var ch = xml_children(doc, idx);
+    var c: Write<Int64> = 0;
+    while (c < ch.len()) {
+        out = out + encode_node(doc, ch[c]);
+        c = c + 1;
+    }
+    return out + "</" + doc.tags[idx] + ">";
+}
+
+pub fun xml_encode(doc: &XmlDoc): String {
+    return encode_node(doc, doc.root);
+}
