@@ -836,7 +836,19 @@ Cremona includes fixed-width SIMD value types `F64x4` (4x `Float64`) and `I32x8`
 
 - **`cremona.toml` and `cremona.lock`:** Declare package metadata, semver dependency bounds, and reproducible lockfiles.
 - **Conditional compilation:** `[cfg(feature = "name")]` gates functions, structs, enums, globals, and foreign items.
-- **Developer tooling:** `cremona fmt` formats source files into canonical descriptive syntax, `cremona lint` flags unused imports/variables, shadowing, and unreachable code, and `cremona tree` displays module dependency edges.
+- **Developer tooling:** `cremona fmt` formats source files into canonical descriptive syntax, `cremona lint` runs static lint checks (supporting `--json`), `cremona doc` extracts documentation, `cremona unsafe-audit` inspects `unsafe` sites, `cremona explain <code>` explains diagnostic codes, and `cremona tree` displays module dependency edges.
+
+### Static Linter (`cremona lint`)
+
+`cremona lint <file>` runs static checks over the parsed AST and reports warnings with file, line, and column (or machine-readable JSON with `--json`):
+
+| Code | Rule | Suppression |
+| --- | --- | --- |
+| `L001` | Unused `import` | Prefix the local name with `_` |
+| `L002` | Unused local `var` or function parameter | Prefix the identifier with `_` |
+| `L003` | Variable shadowing in nested scopes | Prefix the inner binding with `_` |
+| `L004` | Unreachable code after `return`, `break`, or `continue` | Remove dead statements |
+| `L005` | Overly long function (more than 80 statements) | Split into helper functions |
 
 ### Errors
 
