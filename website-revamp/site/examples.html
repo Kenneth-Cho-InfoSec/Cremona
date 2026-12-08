@@ -100,7 +100,7 @@
       <details class="examples-toc">
         <summary>On this page<svg class="toc-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
         <div class="toc-links">
-          <a href="#hello" data-example-link="hello" data-category="basics">Hello</a><a href="#fibonacci-and-pattern-matching" data-example-link="fibonacci-and-pattern-matching" data-category="basics">Fibonacci and pattern matching</a><a href="#mean-of-a-vector" data-example-link="mean-of-a-vector" data-category="basics">Mean of a vector</a><a href="#fizzbuzz" data-example-link="fizzbuzz" data-category="basics">FizzBuzz</a><a href="#newton-square-root" data-example-link="newton-square-root" data-category="basics">Newton square root</a><a href="#vector-dot-product" data-example-link="vector-dot-product" data-category="basics">Vector dot product</a><a href="#shapes-and-areas" data-example-link="shapes-and-areas" data-category="basics">Shapes and areas</a><a href="#loop-with-a-break-value" data-example-link="loop-with-a-break-value" data-category="basics">Loop with a break value</a><a href="#strings" data-example-link="strings" data-category="basics">Strings</a><a href="#least-squares-slope" data-example-link="least-squares-slope" data-category="data">Least-squares slope</a><a href="#script-and-explicit-modes" data-example-link="script-and-explicit-modes" data-category="language">Script and explicit modes</a><a href="#units-of-measure" data-example-link="units-of-measure" data-category="language">Units of measure</a><a href="#frames-and-grouping" data-example-link="frames-and-grouping" data-category="data">Frames and grouping</a><a href="#sql-over-frames" data-example-link="sql-over-frames" data-category="data">SQL over frames</a>
+          <a href="#hello" data-example-link="hello" data-category="basics">Hello</a><a href="#fibonacci-and-pattern-matching" data-example-link="fibonacci-and-pattern-matching" data-category="basics">Fibonacci and pattern matching</a><a href="#mean-of-a-vector" data-example-link="mean-of-a-vector" data-category="basics">Mean of a vector</a><a href="#fizzbuzz" data-example-link="fizzbuzz" data-category="basics">FizzBuzz</a><a href="#newton-square-root" data-example-link="newton-square-root" data-category="basics">Newton square root</a><a href="#vector-dot-product" data-example-link="vector-dot-product" data-category="basics">Vector dot product</a><a href="#shapes-and-areas" data-example-link="shapes-and-areas" data-category="basics">Shapes and areas</a><a href="#loop-with-a-break-value" data-example-link="loop-with-a-break-value" data-category="basics">Loop with a break value</a><a href="#strings" data-example-link="strings" data-category="basics">Strings</a><a href="#least-squares-slope" data-example-link="least-squares-slope" data-category="data">Least-squares slope</a><a href="#script-and-explicit-modes" data-example-link="script-and-explicit-modes" data-category="language">Script and explicit modes</a><a href="#units-of-measure" data-example-link="units-of-measure" data-category="language">Units of measure</a><a href="#frames-and-grouping" data-example-link="frames-and-grouping" data-category="data">Frames and grouping</a><a href="#sql-over-frames" data-example-link="sql-over-frames" data-category="data">SQL over frames</a><a href="#real-time-audio-with-tdm-bounded-storage-and-noalloc" data-example-link="real-time-audio-with-tdm-bounded-storage-and-noalloc" data-category="basics">Real-time audio with TDM, Bounded Storage, and `noalloc`</a><a href="#external-non-stdlib-packages" data-example-link="external-non-stdlib-packages" data-category="basics">External non-stdlib packages</a>
         </div>
       </details>
     </nav>
@@ -111,7 +111,7 @@
   </aside>
   <div class="examples-content">
     <div class="filter-row" role="group" aria-label="Filter examples">
-      <button class="filter-btn is-active" type="button" data-filter="all">All <span>14</span></button><button class="filter-btn" type="button" data-filter="basics">Basics <span>9</span></button><button class="filter-btn" type="button" data-filter="data">Data <span>3</span></button><button class="filter-btn" type="button" data-filter="language">Language <span>2</span></button>
+      <button class="filter-btn is-active" type="button" data-filter="all">All <span>16</span></button><button class="filter-btn" type="button" data-filter="basics">Basics <span>11</span></button><button class="filter-btn" type="button" data-filter="data">Data <span>3</span></button><button class="filter-btn" type="button" data-filter="language">Language <span>2</span></button>
     </div>
     <p class="sr-only" data-filter-status aria-live="polite">Showing all 14 examples</p>
     <div class="examples-list">
@@ -151,12 +151,12 @@
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun fib(n: Int32): Int32 { // recursive Fibonacci, Int32 in and out
+  <pre class="code-pre"><code class="language-cremona">func fib(n: Int32): Int32 { // recursive Fibonacci, Int32 in and out
     if (n &lt; 2) { n } else { fib(n - 1) + fib(n - 2) } // base case returns n, else sum the two recursions
 }
 
 println(fib(10)) // prints 55
-val o: Option&lt;Int32&gt; = Some(7) // optional int holding 7
+var o: Option&lt;Int32&gt; = Some(7) // optional int holding 7
 println(match (o) { Some(x) -&gt; x * 2, None -&gt; 0, }) // unwrap and double, or 0 when empty</code></pre>
 </div>
 
@@ -181,7 +181,7 @@ println(match (o) { Some(x) -&gt; x * 2, None -&gt; 0, }) // unwrap and double, 
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun mean(v: Vec&lt;Float64&gt;): Float64 { // average of a float vector
+  <pre class="code-pre"><code class="language-cremona">func mean(v: Vec&lt;Float64&gt;): Float64 { // average of a float vector
     var total = 0.0 // running sum, mutable
     for (x in v) { // snapshot each element
         total += x // add it to the sum
@@ -189,7 +189,7 @@ println(match (o) { Some(x) -&gt; x * 2, None -&gt; 0, }) // unwrap and double, 
     total / (v.len() as Float64) // divide by length as float
 }
 
-println(mean(vec![2.0, 4.0, 6.0, 8.0])) // prints 5</code></pre>
+println(mean([2.0, 4.0, 6.0, 8.0])) // prints 5</code></pre>
 </div>
 
 <div class="code-card output-card" data-ui>
@@ -213,7 +213,7 @@ println(mean(vec![2.0, 4.0, 6.0, 8.0])) // prints 5</code></pre>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
   <pre class="code-pre"><code class="language-cremona">for (i in 1..=15) { // inclusive range 1 to 15
-        val w = if (i % 15 == 0) { // divisible by 3 and 5
+        var w = if (i % 15 == 0) { // divisible by 3 and 5
             "FizzBuzz"
         } else {
             if (i % 3 == 0) { // divisible by 3 only
@@ -265,7 +265,7 @@ FizzBuzz</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun sqrt_newton(x: Float64): Float64 { // Newton method square root
+  <pre class="code-pre"><code class="language-cremona">func sqrt_newton(x: Float64): Float64 { // Newton method square root
     var guess = x // start from x itself
     var i = 0 // iteration counter
     while (i &lt; 20) { // fixed 20 refinement steps
@@ -298,9 +298,9 @@ println(sqrt_newton(2.0)) // prints sqrt(2)</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val a = vec![1.0, 2.0, 3.0] // first vector, immutable
-val b = vec![4.0, 5.0, 6.0] // second vector
-val d = match (a.dot(b)) { Ok(v) -&gt; v, Err(e) -&gt; -1.0, } // dot returns Result, unwrap or -1 on shape error
+  <pre class="code-pre"><code class="language-cremona">var a = [1.0, 2.0, 3.0] // first vector, immutable
+var b = [4.0, 5.0, 6.0] // second vector
+var d = match (a.dot(b)) { Ok(v) -&gt; v, Err(e) -&gt; -1.0, } // dot returns Result, unwrap or -1 on shape error
 println(d) // prints 32
 println(a.len()) // element count as Int64
 println(b.get(0)) // safe read gives Some(4)</code></pre>
@@ -331,7 +331,7 @@ Some(4)</code></pre>
   </div>
   <pre class="code-pre"><code class="language-cremona">enum Shape { Circle(Float64), Rect(Float64, Float64), Point } // one type, three variants with payloads
 
-fun area(s: Shape): Float64 { // dispatch on variant
+func area(s: Shape): Float64 { // dispatch on variant
     match (s) {
         Shape::Circle(r) -&gt; 3.141592653589793 * r * r, // pi r squared
         Shape::Rect(w, h) -&gt; w * h, // width times height
@@ -365,7 +365,7 @@ println(area(Shape::Rect(3.0, 4.0))) // prints 12</code></pre>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
   <pre class="code-pre"><code class="language-cremona">var i = 0 // loop counter, mutable
-val v = loop { // loop is an expression when it breaks with a value
+var v = loop { // loop is an expression when it breaks with a value
     i += 1 // count up
     if (i &gt;= 5) { // stop condition
         break i * 10 // exit loop, value 50 flows into v
@@ -394,7 +394,7 @@ println(v) // prints 50</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val who = "cremona" // owned immutable string
+  <pre class="code-pre"><code class="language-cremona">var who = "cremona" // owned immutable string
 println("hello, " + who) // concatenation with +
 println(who == "cremona") // content equality, prints true</code></pre>
 </div>
@@ -420,17 +420,17 @@ true</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val x = vec![1.0, 2.0, 3.0, 4.0] // predictor column
-    val y = vec![2.0, 4.0, 5.0, 4.0] // response column
-    val n = x.len() as Int32 // length as Int32 for the range
-    val nf = n as Float64 // length as Float64 for the math
+  <pre class="code-pre"><code class="language-cremona">var x = [1.0, 2.0, 3.0, 4.0] // predictor column
+    var y = [2.0, 4.0, 5.0, 4.0] // response column
+    var n = x.len() as Int32 // length as Int32 for the range
+    var nf = n as Float64 // length as Float64 for the math
     var sx = 0.0 // sum of x
     var sy = 0.0 // sum of y
     var sxx = 0.0 // sum of x squared
     var sxy = 0.0 // sum of x times y
     for (i in 0..n) { // index over every row
-        val a = match (x.get(i)) { Some(v) -&gt; v, None -&gt; 0.0, } // safe read, default 0
-        val b = match (y.get(i)) { Some(v) -&gt; v, None -&gt; 0.0, } // safe read, default 0
+        var a = match (x.get(i)) { Some(v) -&gt; v, None -&gt; 0.0, } // safe read, default 0
+        var b = match (y.get(i)) { Some(v) -&gt; v, None -&gt; 0.0, } // safe read, default 0
         sx += a // accumulate sums
         sy += b
         sxx += a * a
@@ -453,7 +453,7 @@ println((nf * sxy - sx * sy) / (nf * sxx - sx * sx)) // closed-form slope, print
     <h2>Script and explicit modes</h2>
     <span class="example-tag">Language</span>
   </header>
-  <p>Every example above runs in the default <code data-ui>imp</code> mode: top-level statements run directly. The same program states the mode explicitly with a header that changes nothing. For the strict classic entry, declare <code data-ui>mode exp;</code> and write <code data-ui>fun main</code>; top-level statements there are E0604, as is mixing both forms in one file. Imported files always hold items, never statements, in either mode.</p>
+  <p>Every example above runs in the default <code data-ui>imp</code> mode: top-level statements run directly. The same program states the mode explicitly with a header that changes nothing. For the strict classic entry, declare <code data-ui>mode exp;</code> and write <code data-ui>func main</code>; top-level statements there are E0604, as is mixing both forms in one file. Imported files always hold items, never statements, in either mode.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
@@ -494,7 +494,7 @@ println("hello, cremona")</code></pre>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
   <pre class="code-pre"><code class="language-cremona">mode exp; // strict classic entry
-fun main() {
+func main() {
     println("hello, cremona")
 }</code></pre>
 </div>
@@ -537,13 +537,13 @@ println("nope");</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s { // meters over seconds
+  <pre class="code-pre"><code class="language-cremona">func speed(d: Float64 @m, t: Float64 @s): Float64 @m/s { // meters over seconds
     d / t // division composes the dimension
 }
 
 println(speed(100.0, 9.58)) // 100 m sprint record pace
-val v: Float64 @km/h = 72.0 // highway speed
-val w: Float64 @m/s = v // auto-scales to 20
+var v: Float64 @km/h = 72.0 // highway speed
+var w: Float64 @m/s = v // auto-scales to 20
 println(w)</code></pre>
 </div>
 
@@ -574,18 +574,18 @@ import std::frame::frame_col; // read a column back
 import std::frame::frame_group_count; // count rows per group
 import std::frame::frame_group_sum; // sum a column per group
 
-val h = vec!["region", "sales"];
-val r0 = vec!["east", "10"];
-val r1 = vec!["west", "20"];
-val r2 = vec!["east", "NA"]; // missing cell, skipped by sums
-val r3 = vec!["west", "40"];
-val t = CsvTable { header: h, rows: vec![r0, r1, r2, r3] };
-val f = frame_from_table(t);
-val g = frame_group_count(&amp;f, "region");
-val e: Vec&lt;String&gt; = vec![];
+var h = ["region", "sales"];
+var r0 = ["east", "10"];
+var r1 = ["west", "20"];
+var r2 = ["east", "NA"]; // missing cell, skipped by sums
+var r3 = ["west", "40"];
+var t = CsvTable { header: h, rows: [r0, r1, r2, r3] };
+var f = frame_from_table(t);
+var g = frame_group_count(&amp;f, "region");
+var e: Vec&lt;String&gt; = [];
 println(match (frame_col(&amp;g, "region")) { Some(c) -&gt; c, None -&gt; e, });
 println(match (frame_col(&amp;g, "count")) { Some(c) -&gt; c, None -&gt; e, });
-val gs = frame_group_sum(&amp;f, "region", "sales");
+var gs = frame_group_sum(&amp;f, "region", "sales");
 println(match (frame_col(&amp;gs, "sum")) { Some(c) -&gt; c, None -&gt; e, });</code></pre>
 </div>
 
@@ -614,7 +614,7 @@ println(match (frame_col(&amp;gs, "sum")) { Some(c) -&gt; c, None -&gt; e, });</
   <pre class="code-pre"><code class="language-cremona">import std::frame::DynamicFrame; // frame type
 import std::sql::sql; // the SQL subset
 
-val f = DynamicFrame { names: vec!["region", "sales"], cols: vec![vec!["east", "west", "east", "west"], vec!["10", "20", "30", "40"]], nrows: 4 as Int64 };
+var f = DynamicFrame { names: ["region", "sales"], cols: [["east", "west", "east", "west"], ["10", "20", "30", "40"]], nrows: 4 as Int64 };
 let Ok(q) = sql(&amp;f, "SELECT region, SUM(sales) FROM f GROUP BY region ORDER BY region") else {
     println("bad query");
     return 1;
@@ -630,6 +630,75 @@ println(q.cols[1 as Int64]); // per-group sums</code></pre>
   </div>
   <pre class="code-pre"><code class="language-text">[east, west]
 [40, 60]</code></pre>
+</div>
+</article>
+<article class="example-card" id="real-time-audio-with-tdm-bounded-storage-and-noalloc" data-example-card data-category="basics">
+  <header class="example-head">
+    <h2>Real-time audio with TDM, Bounded Storage, and `noalloc`</h2>
+    <span class="example-tag">Basics</span>
+  </header>
+  <p>Preallocate a bounded buffer in <code data-ui>AudioArena</code>, pass it via <code data-ui>MutableReference</code>, and verify at compile time that the DSP callback performs zero heap allocations.</p>
+
+<div class="code-card" data-ui>
+  <div class="code-head">
+    <span class="code-label">Input · Cremona</span>
+    <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
+  </div>
+  <pre class="code-pre"><code class="language-cremona">region AudioArena(65536);
+
+func generate_sample(i: Int32, gain: Float64) -&gt; Float64 noalloc {
+    gain * sin((i as Float64) * 0.25)
+}
+
+func process_audio(
+    buffer: MutableReference&lt;Vec&lt;Float64, Capacity&lt;8&gt;, AudioArena&gt;&gt;,
+    gain: Float64,
+) noalloc {
+    var scratch: Write&lt;BoundedVec&lt;Float64, 4&gt;&gt; = [0.0; 4]
+    for i in 0..&lt;8 {
+        buffer[i] = generate_sample(i, gain)
+    }
+    var _r = scratch.push(buffer[0])
+}
+
+func main() {
+    var samples: Write&lt;Vec&lt;Float64, Capacity&lt;8&gt;, AudioArena&gt;&gt; = [0.0; 8]
+    process_audio(borrow_mut(samples), 0.5)
+    println(samples.len(), samples.capacity(), samples.is_full())
+
+    var label: BoundedString&lt;16&gt; = "audio-ready"
+    var matrix: Vec&lt;BoundedVec&lt;Int32, 2&gt;&gt; = [[1, 2], [3, 4]]
+    println(label, matrix)
+}</code></pre>
+</div>
+
+<div class="code-card output-card" data-ui>
+  <div class="code-head">
+    <span class="code-label">Output</span>
+    <button class="copy-btn" type="button" data-copy aria-label="Copy Output">Copy</button>
+  </div>
+  <pre class="code-pre"><code class="language-text">8
+8
+true
+audio-ready
+[[1, 2], [3, 4]]</code></pre>
+</div>
+</article>
+<article class="example-card" id="external-non-stdlib-packages" data-example-card data-category="basics">
+  <header class="example-head">
+    <h2>External non-stdlib packages</h2>
+    <span class="example-tag">Basics</span>
+  </header>
+  <p>Cremona ships 68 external packages (HTTP, routing, SQLite, PostgreSQL, Redis, JSON/YAML/TOML, CLI, logging, regex, TLS, data structures, and more) alongside <code data-ui>stdlib</code>.</p>
+
+<div class="code-card" data-ui>
+  <div class="code-head">
+    <span class="code-label">Input · Cremona</span>
+    <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
+  </div>
+  <pre class="code-pre"><code class="language-cremona">import ansicolors;
+import argparse;
+import semver;</code></pre>
 </div>
 <p>Copyright 2026 Kenneth Cho. All rights reserved. Source: <a href="https://github.com/Kenneth-Cho-InfoSec/cremona">GitHub</a>.</p>
 </article>

@@ -63,7 +63,7 @@
     <a class="brand" href="index.html" aria-label="Cremona home">
       <img src="assets/logo-128.png" width="36" height="36" alt="">
       <span class="brand-name">Cremona</span>
-      <span class="brand-version">0.3.0</span>
+      <span class="brand-version">0.8.0</span>
     </a>
     <nav class="nav-links" aria-label="Primary">
       <a href="index.html#why">Why Cremona</a><a href="index.html#features">Features</a><a href="index.html#code">Code</a><a href="docs.html">Docs</a><a href="examples.html">Examples</a>
@@ -160,15 +160,15 @@
             </span>
             <span class="window-mode">Cremona</span>
           </div>
-          <pre class="code-pre hero-pre"><code class="language-cremona" data-static-highlight>fun mean(v: Vec&lt;Float64&gt;): Float64 {
-    var total = 0.0
-    for (x in v) {
+          <pre class="code-pre hero-pre"><code class="language-cremona" data-static-highlight>func mean(v: Vec&lt;Float64&gt;) -&gt; Float64 {
+    var total: Write&lt;Float64&gt; = 0.0
+    for x in v {
         total += x
     }
     total / (v.len() as Float64)
 }
 
-println(mean(vec![2.0, 4.0, 6.0, 8.0]))</code></pre>
+println(mean([2.0, 4.0, 6.0, 8.0]))</code></pre>
           <div class="window-output">
             <span class="output-label">Output</span>
             <code class="output-value">5</code>
@@ -239,7 +239,7 @@ println(mean(vec![2.0, 4.0, 6.0, 8.0]))</code></pre>
             <pre><span class="diag-error">error[E0205]: cannot assign through this place</span>
 <span class="diag-dim">  (immutable binding or shared reference)</span>
 <span class="diag-loc">  --&gt; prog.cremona:3:5</span>
-<span class="diag-help">  help: use `var` bindings and `&amp;mut` for mutation</span></pre>
+<span class="diag-help">  help: use `Write&lt;T&gt;` bindings and `MutableReference&lt;T&gt;` for mutation</span></pre>
           </div>
           <p class="card-foot">Memory bugs that slip through testing in scripting languages are compile errors here.</p>
         </article>
@@ -286,7 +286,7 @@ println(mean(vec![2.0, 4.0, 6.0, 8.0]))</code></pre>
     Point,
 }
 
-fun area(s: Shape): Float64 {
+func area(s: Shape) -&gt; Float64 {
     match (s) {
         Shape::Circle(r) -&gt; 3.141592653589793 * r * r,
         Shape::Rect(w, h) -&gt; w * h,
@@ -305,7 +305,7 @@ fun area(s: Shape): Float64 {
         <div>
           <h2>Built for data work.</h2>
         </div>
-        <p class="section-lede">0.3.0 brings R-style models, SQL over frames, inference, causal tools, and reporting. 0.2.0 added units, frames, autodiff, and deterministic parallelism.</p>
+        <p class="section-lede">0.8.0 introduces Type-Directed Materialization (<code>[...]</code>), Bounded Storage (<code>Capacity&lt;N&gt;</code>, <code>region</code>), compile-time <code>noalloc</code> effects, Swift-inspired descriptive pointers &amp; references, <code>Read&lt;T&gt;</code>/<code>Write&lt;T&gt;</code> permissions, and 68 external packages.</p>
       </div>
 
       <div class="bento">
@@ -435,6 +435,10 @@ formatted mean.cremona</code></pre>
             <span class="tab-file"><code>sql.cremona</code></span>
             <span class="tab-note">SQL planned to frame verbs</span>
           </button>
+          <button class="code-tab" type="button" role="tab" id="tab-audio" aria-selected="false" aria-controls="panel-audio" data-code-tab="audio" tabindex="-1">
+            <span class="tab-file"><code>audio.cremona</code></span>
+            <span class="tab-note">TDM, Bounded Storage &amp; noalloc</span>
+          </button>
           <div class="code-tab-cta">
             <p>Every example is runnable.</p>
             <a href="examples.html">Browse all 14 <span aria-hidden="true">→</span></a>
@@ -451,15 +455,15 @@ formatted mean.cremona</code></pre>
                 <span>Copy</span>
               </button>
             </div>
-            <pre class="code-pre"><code class="language-cremona">fun mean(v: Vec&lt;Float64&gt;): Float64 {
-    var total = 0.0
-    for (x in v) {
+            <pre class="code-pre"><code class="language-cremona">func mean(v: Vec&lt;Float64&gt;) -&gt; Float64 {
+    var total: Write&lt;Float64&gt; = 0.0
+    for x in v {
         total += x
     }
     total / (v.len() as Float64)
 }
 
-println(mean(vec![2.0, 4.0, 6.0, 8.0]))</code></pre>
+println(mean([2.0, 4.0, 6.0, 8.0]))</code></pre>
             <div class="panel-output">
               <span class="output-label">Output</span>
               <pre><code class="language-text">5</code></pre>
@@ -476,12 +480,12 @@ println(mean(vec![2.0, 4.0, 6.0, 8.0]))</code></pre>
                 <span>Copy</span>
               </button>
             </div>
-            <pre class="code-pre"><code class="language-cremona">fun fib(n: Int32): Int32 {
-    if (n &lt; 2) { n } else { fib(n - 1) + fib(n - 2) }
+            <pre class="code-pre"><code class="language-cremona">func fib(n: Int32) -&gt; Int32 {
+    if n &lt; 2 { n } else { fib(n - 1) + fib(n - 2) }
 }
 
 println(fib(10))
-val o: Option&lt;Int32&gt; = Some(7)
+var o: Option&lt;Int32&gt; = Some(7)
 println(match (o) { Some(x) -&gt; x * 2, None -&gt; 0, })</code></pre>
             <div class="panel-output">
               <span class="output-label">Output</span>
@@ -500,13 +504,13 @@ println(match (o) { Some(x) -&gt; x * 2, None -&gt; 0, })</code></pre>
                 <span>Copy</span>
               </button>
             </div>
-            <pre class="code-pre"><code class="language-cremona">fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
+            <pre class="code-pre"><code class="language-cremona">func speed(d: Float64 @m, t: Float64 @s) -&gt; Float64 @m/s {
     d / t
 }
 
 println(speed(100.0, 9.58))
-val v: Float64 @km/h = 72.0
-val w: Float64 @m/s = v
+var v: Float64 @km/h = 72.0
+var w: Float64 @m/s = v
 println(w)</code></pre>
             <div class="panel-output">
               <span class="output-label">Output</span>
@@ -528,8 +532,8 @@ println(w)</code></pre>
             <pre class="code-pre"><code class="language-cremona">import std::frame::DynamicFrame;
 import std::sql::sql;
 
-val f = DynamicFrame { names: vec!["region", "sales"], cols: vec![vec!["east", "west", "east", "west"], vec!["10", "20", "30", "40"]], nrows: 4 as Int64 };
-let Ok(q) = sql(&amp;f, "SELECT region, SUM(sales) FROM f GROUP BY region ORDER BY region") else {
+var f = DynamicFrame { names: ["region", "sales"], cols: [["east", "west", "east", "west"], ["10", "20", "30", "40"]], nrows: 4 as Int64 };
+let Ok(q) = sql(borrow(f), "SELECT region, SUM(sales) FROM f GROUP BY region ORDER BY region") else {
     println("bad query");
     return 1;
 };
@@ -540,6 +544,36 @@ println(q.cols[1 as Int64]);</code></pre>
               <pre><code class="language-text">[east, west]
 [40, 60]</code></pre>
               <p>The query plans down to frame verbs, so results match the verb form exactly. Anything outside the subset is a compile-time error.</p>
+            </div>
+          </div>
+
+          <div class="code-panel" id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" data-code-panel="audio" data-type-code hidden>
+            <div class="window-bar">
+              <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="window-file"><code>audio.cremona</code></span>
+              <button class="copy-btn" type="button" data-copy aria-label="Copy audio.cremona">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16"/><rect x="4" y="8" width="12" height="12" rx="2"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre class="code-pre"><code class="language-cremona">region AudioArena(65536);
+
+func process_audio(
+    buf: MutableReference&lt;Vec&lt;Float64, Capacity&lt;8&gt;, AudioArena&gt;&gt;
+) noalloc {
+    var scratch: Write&lt;BoundedVec&lt;Float64, 4&gt;&gt; = [0.0; 4]
+    for i in 0..&lt;8 { buf[i] = sin((i as Float64) * 0.25) }
+    var _r = scratch.push(buf[0])
+}
+
+var samples: Write&lt;Vec&lt;Float64, Capacity&lt;8&gt;, AudioArena&gt;&gt; = [0.0; 8]
+process_audio(borrow_mut(samples))
+println(samples.len(), samples.capacity())</code></pre>
+            <div class="panel-output">
+              <span class="output-label">Output</span>
+              <pre><code class="language-text">8
+8</code></pre>
+              <p>Type-directed materialization selects <code>AudioArena</code> storage; <code>noalloc</code> proves zero heap allocations in the DSP callback.</p>
             </div>
           </div>
         </div>
@@ -585,14 +619,14 @@ println(q.cols[1 as Int64]);</code></pre>
             <div class="stage-visual ast-visual" data-ui aria-label="Annotated syntax tree">
               <div class="ast-root"><span class="ast-file"><code>source.cremona</code></span></div>
               <ul class="ast-tree">
-                <li><span class="ast-node"><code>fun mean(v: Vec&lt;Float64&gt;): Float64</code></span>
+                <li><span class="ast-node"><code>func mean(v: Vec&lt;Float64&gt;) -&gt; Float64</code></span>
                   <ul>
-                    <li><span><code>var total = 0.0</code></span></li>
-                    <li><span><code>for (x in v) { total += x }</code></span></li>
+                    <li><span><code>var total: Write&lt;Float64&gt; = 0.0</code></span></li>
+                    <li><span><code>for x in v { total += x }</code></span></li>
                     <li><span><code>total / (v.len() as Float64)</code></span></li>
                   </ul>
                 </li>
-                <li><span class="ast-node"><code>println(mean(vec![2.0, 4.0, 6.0, 8.0]))</code></span></li>
+                <li><span class="ast-node"><code>println(mean([2.0, 4.0, 6.0, 8.0]))</code></span></li>
               </ul>
             </div>
           </div>
@@ -608,7 +642,7 @@ println(q.cols[1 as Int64]);</code></pre>
                 <pre><span class="diag-error">error[E0205]: cannot assign through this place</span>
 <span class="diag-dim">  (immutable binding or shared reference)</span>
 <span class="diag-loc">  --&gt; prog.cremona:3:5</span>
-<span class="diag-help">  help: use `var` bindings and `&amp;mut` for mutation</span></pre>
+<span class="diag-help">  help: use `Write&lt;T&gt;` bindings and `MutableReference&lt;T&gt;` for mutation</span></pre>
                 <div class="check-chips"><span>file</span><span>position</span><span>code</span><span>help</span></div>
               </div>
             </div>
@@ -753,6 +787,19 @@ $ ./target/cremona/sample
             <li data-module><code>std::provenance</code><span>Hashes and transform logs</span></li>
             <li data-module><code>std::autodiff</code><span>Dual-number gradients</span></li>
             <li data-module><code>std::sys</code><span>Run, capture, environment</span></li>
+          </ul>
+        </div>
+        <div class="module-group">
+          <h3>68 External Packages</h3>
+          <ul>
+            <li data-module><code>http / router / tls</code><span>HTTP, routing, OpenSSL</span></li>
+            <li data-module><code>sqlite / pg / redis</code><span>Embedded &amp; server DBs</span></li>
+            <li data-module><code>dkjson / yaml / toml</code><span>Structured data formats</span></li>
+            <li data-module><code>argparse / ansicolors</code><span>CLI &amp; terminal UX</span></li>
+            <li data-module><code>async_net / websocket</code><span>Async sockets &amp; WS</span></li>
+            <li data-module><code>regex_pcre / lpeg</code><span>PCRE2 &amp; PEG matching</span></li>
+            <li data-module><code>protobuf / msgpack</code><span>Binary serialization</span></li>
+            <li data-module><code>busted / cov / logging</code><span>Testing &amp; observability</span></li>
           </ul>
         </div>
       </div>

@@ -26,12 +26,12 @@ Recursion works as expected, and `match` on `Option` forces both cases onto the 
 
 Input · Cremona:
 ```cremona
-fun fib(n: Int32): Int32 { // recursive Fibonacci, Int32 in and out
+func fib(n: Int32): Int32 { // recursive Fibonacci, Int32 in and out
     if (n < 2) { n } else { fib(n - 1) + fib(n - 2) } // base case returns n, else sum the two recursions
 }
 
 println(fib(10)) // prints 55
-val o: Option<Int32> = Some(7) // optional int holding 7
+var o: Option<Int32> = Some(7) // optional int holding 7
 println(match (o) { Some(x) -> x * 2, None -> 0, }) // unwrap and double, or 0 when empty
 ```
 
@@ -47,7 +47,7 @@ The whole data routine in nine lines: a growable heap vector, a snapshot loop th
 
 Input · Cremona:
 ```cremona
-fun mean(v: Vec<Float64>): Float64 { // average of a float vector
+func mean(v: Vec<Float64>): Float64 { // average of a float vector
     var total = 0.0 // running sum, mutable
     for (x in v) { // snapshot each element
         total += x // add it to the sum
@@ -55,7 +55,7 @@ fun mean(v: Vec<Float64>): Float64 { // average of a float vector
     total / (v.len() as Float64) // divide by length as float
 }
 
-println(mean(vec![2.0, 4.0, 6.0, 8.0])) // prints 5
+println(mean([2.0, 4.0, 6.0, 8.0])) // prints 5
 ```
 
 Output:
@@ -70,7 +70,7 @@ Control flow that reads top to bottom: `if` is an expression, so each branch pro
 Input · Cremona:
 ```cremona
 for (i in 1..=15) { // inclusive range 1 to 15
-        val w = if (i % 15 == 0) { // divisible by 3 and 5
+        var w = if (i % 15 == 0) { // divisible by 3 and 5
             "FizzBuzz"
         } else {
             if (i % 3 == 0) { // divisible by 3 only
@@ -114,7 +114,7 @@ Twenty iterations of Newton updates with mutable state, converging to full Float
 
 Input · Cremona:
 ```cremona
-fun sqrt_newton(x: Float64): Float64 { // Newton method square root
+func sqrt_newton(x: Float64): Float64 { // Newton method square root
     var guess = x // start from x itself
     var i = 0 // iteration counter
     while (i < 20) { // fixed 20 refinement steps
@@ -138,9 +138,9 @@ Kernels report failure as data, not exceptions: mismatched shapes come back as `
 
 Input · Cremona:
 ```cremona
-val a = vec![1.0, 2.0, 3.0] // first vector, immutable
-val b = vec![4.0, 5.0, 6.0] // second vector
-val d = match (a.dot(b)) { Ok(v) -> v, Err(e) -> -1.0, } // dot returns Result, unwrap or -1 on shape error
+var a = [1.0, 2.0, 3.0] // first vector, immutable
+var b = [4.0, 5.0, 6.0] // second vector
+var d = match (a.dot(b)) { Ok(v) -> v, Err(e) -> -1.0, } // dot returns Result, unwrap or -1 on shape error
 println(d) // prints 32
 println(a.len()) // element count as Int64
 println(b.get(0)) // safe read gives Some(4)
@@ -163,7 +163,7 @@ Input · Cremona:
 ```cremona
 enum Shape { Circle(Float64), Rect(Float64, Float64), Point } // one type, three variants with payloads
 
-fun area(s: Shape): Float64 { // dispatch on variant
+func area(s: Shape): Float64 { // dispatch on variant
     match (s) {
         Shape::Circle(r) -> 3.141592653589793 * r * r, // pi r squared
         Shape::Rect(w, h) -> w * h, // width times height
@@ -188,7 +188,7 @@ A `loop` is an expression when it breaks with a value, so search-style code need
 Input · Cremona:
 ```cremona
 var i = 0 // loop counter, mutable
-val v = loop { // loop is an expression when it breaks with a value
+var v = loop { // loop is an expression when it breaks with a value
     i += 1 // count up
     if (i >= 5) { // stop condition
         break i * 10 // exit loop, value 50 flows into v
@@ -208,7 +208,7 @@ Strings are owned values with content equality and concatenation, freed determin
 
 Input · Cremona:
 ```cremona
-val who = "cremona" // owned immutable string
+var who = "cremona" // owned immutable string
 println("hello, " + who) // concatenation with +
 println(who == "cremona") // content equality, prints true
 ```
@@ -225,17 +225,17 @@ The real thing in miniature: paired-column sums, the closed-form normal equation
 
 Input · Cremona:
 ```cremona
-val x = vec![1.0, 2.0, 3.0, 4.0] // predictor column
-    val y = vec![2.0, 4.0, 5.0, 4.0] // response column
-    val n = x.len() as Int32 // length as Int32 for the range
-    val nf = n as Float64 // length as Float64 for the math
+var x = [1.0, 2.0, 3.0, 4.0] // predictor column
+    var y = [2.0, 4.0, 5.0, 4.0] // response column
+    var n = x.len() as Int32 // length as Int32 for the range
+    var nf = n as Float64 // length as Float64 for the math
     var sx = 0.0 // sum of x
     var sy = 0.0 // sum of y
     var sxx = 0.0 // sum of x squared
     var sxy = 0.0 // sum of x times y
     for (i in 0..n) { // index over every row
-        val a = match (x.get(i)) { Some(v) -> v, None -> 0.0, } // safe read, default 0
-        val b = match (y.get(i)) { Some(v) -> v, None -> 0.0, } // safe read, default 0
+        var a = match (x.get(i)) { Some(v) -> v, None -> 0.0, } // safe read, default 0
+        var b = match (y.get(i)) { Some(v) -> v, None -> 0.0, } // safe read, default 0
         sx += a // accumulate sums
         sy += b
         sxx += a * a
@@ -253,7 +253,7 @@ Cremona prints full float precision: that is 0.7 in Float64.
 
 ### Script and explicit modes
 
-Every example above runs in the default `imp` mode: top-level statements run directly. The same program states the mode explicitly with a header that changes nothing. For the strict classic entry, declare `mode exp;` and write `fun main`; top-level statements there are E0604, as is mixing both forms in one file. Imported files always hold items, never statements, in either mode.
+Every example above runs in the default `imp` mode: top-level statements run directly. The same program states the mode explicitly with a header that changes nothing. For the strict classic entry, declare `mode exp;` and write `func main`; top-level statements there are E0604, as is mixing both forms in one file. Imported files always hold items, never statements, in either mode.
 
 Input · Cremona:
 ```cremona
@@ -279,7 +279,7 @@ hello, cremona
 Input · Cremona:
 ```cremona
 mode exp; // strict classic entry
-fun main() {
+func main() {
     println("hello, cremona")
 }
 ```
@@ -308,13 +308,13 @@ Annotating a number with `@unit` makes its dimension part of the type. Compatibl
 
 Input · Cremona:
 ```cremona
-fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s { // meters over seconds
+func speed(d: Float64 @m, t: Float64 @s): Float64 @m/s { // meters over seconds
     d / t // division composes the dimension
 }
 
 println(speed(100.0, 9.58)) // 100 m sprint record pace
-val v: Float64 @km/h = 72.0 // highway speed
-val w: Float64 @m/s = v // auto-scales to 20
+var v: Float64 @km/h = 72.0 // highway speed
+var w: Float64 @m/s = v // auto-scales to 20
 println(w)
 ```
 
@@ -336,18 +336,18 @@ import std::frame::frame_col; // read a column back
 import std::frame::frame_group_count; // count rows per group
 import std::frame::frame_group_sum; // sum a column per group
 
-val h = vec!["region", "sales"];
-val r0 = vec!["east", "10"];
-val r1 = vec!["west", "20"];
-val r2 = vec!["east", "NA"]; // missing cell, skipped by sums
-val r3 = vec!["west", "40"];
-val t = CsvTable { header: h, rows: vec![r0, r1, r2, r3] };
-val f = frame_from_table(t);
-val g = frame_group_count(&f, "region");
-val e: Vec<String> = vec![];
+var h = ["region", "sales"];
+var r0 = ["east", "10"];
+var r1 = ["west", "20"];
+var r2 = ["east", "NA"]; // missing cell, skipped by sums
+var r3 = ["west", "40"];
+var t = CsvTable { header: h, rows: [r0, r1, r2, r3] };
+var f = frame_from_table(t);
+var g = frame_group_count(&f, "region");
+var e: Vec<String> = [];
 println(match (frame_col(&g, "region")) { Some(c) -> c, None -> e, });
 println(match (frame_col(&g, "count")) { Some(c) -> c, None -> e, });
-val gs = frame_group_sum(&f, "region", "sales");
+var gs = frame_group_sum(&f, "region", "sales");
 println(match (frame_col(&gs, "sum")) { Some(c) -> c, None -> e, });
 ```
 
@@ -367,7 +367,7 @@ Input · Cremona:
 import std::frame::DynamicFrame; // frame type
 import std::sql::sql; // the SQL subset
 
-val f = DynamicFrame { names: vec!["region", "sales"], cols: vec![vec!["east", "west", "east", "west"], vec!["10", "20", "30", "40"]], nrows: 4 as Int64 };
+var f = DynamicFrame { names: ["region", "sales"], cols: [["east", "west", "east", "west"], ["10", "20", "30", "40"]], nrows: 4 as Int64 };
 let Ok(q) = sql(&f, "SELECT region, SUM(sales) FROM f GROUP BY region ORDER BY region") else {
     println("bad query");
     return 1;
@@ -380,6 +380,60 @@ Output:
 ```text
 [east, west]
 [40, 60]
+```
+
+### Real-time audio with TDM, Bounded Storage, and `noalloc`
+
+Preallocate a bounded buffer in `AudioArena`, pass it via `MutableReference`, and verify at compile time that the DSP callback performs zero heap allocations.
+
+Input · Cremona:
+```cremona
+region AudioArena(65536);
+
+func generate_sample(i: Int32, gain: Float64) -> Float64 noalloc {
+    gain * sin((i as Float64) * 0.25)
+}
+
+func process_audio(
+    buffer: MutableReference<Vec<Float64, Capacity<8>, AudioArena>>,
+    gain: Float64,
+) noalloc {
+    var scratch: Write<BoundedVec<Float64, 4>> = [0.0; 4]
+    for i in 0..<8 {
+        buffer[i] = generate_sample(i, gain)
+    }
+    var _r = scratch.push(buffer[0])
+}
+
+func main() {
+    var samples: Write<Vec<Float64, Capacity<8>, AudioArena>> = [0.0; 8]
+    process_audio(borrow_mut(samples), 0.5)
+    println(samples.len(), samples.capacity(), samples.is_full())
+
+    var label: BoundedString<16> = "audio-ready"
+    var matrix: Vec<BoundedVec<Int32, 2>> = [[1, 2], [3, 4]]
+    println(label, matrix)
+}
+```
+
+Output:
+```text
+8
+8
+true
+audio-ready
+[[1, 2], [3, 4]]
+```
+
+### External non-stdlib packages
+
+Cremona ships 68 external packages (HTTP, routing, SQLite, PostgreSQL, Redis, JSON/YAML/TOML, CLI, logging, regex, TLS, data structures, and more) alongside `stdlib`.
+
+Input · Cremona:
+```cremona
+import ansicolors;
+import argparse;
+import semver;
 ```
 
 Copyright 2026 Kenneth Cho. All rights reserved. Source: [GitHub](https://github.com/Kenneth-Cho-InfoSec/cremona).

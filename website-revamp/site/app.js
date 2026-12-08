@@ -180,22 +180,25 @@
   /* ---------- Syntax highlighting ---------- */
 
   var KEYWORDS = new Set([
-    "as", "break", "continue", "else", "enum", "for", "fun", "if", "impl",
-    "import", "in", "let", "loop", "match", "mode", "module", "pub", "return",
-    "struct", "trait", "use", "val", "var", "while", "where", "const", "true",
-    "false", "bin", "exp", "imp"
+    "and", "as", "break", "case", "continue", "default", "else", "enum",
+    "for", "func", "guard", "if", "impl", "import", "in", "let", "loop",
+    "match", "mode", "module", "noalloc", "not", "or", "pub", "region",
+    "return", "struct", "switch", "trait", "use", "var", "while", "where",
+    "const", "true", "false", "bin", "exp", "imp"
   ]);
 
   var TYPES = new Set([
-    "Bool", "CsvTable", "Dual", "DynamicFrame", "Float64", "Int32", "Int64",
-    "Option", "Result", "Rng", "String", "Vec", "char", "f64", "i32", "i64",
-    "usize"
+    "Array", "ArrayD", "Bool", "BoundedString", "BoundedVec", "Capacity",
+    "CsvTable", "Dual", "DynamicFrame", "Float64", "Int32", "Int64",
+    "MutableReference", "Option", "Pointer", "Read", "Reference", "Result",
+    "Rng", "String", "Vec", "Write", "char", "f64", "i32", "i64", "usize"
   ]);
 
   var FUNCTIONS = new Set([
-    "println", "print", "vec", "par_sum", "par_map", "seed", "len", "push",
-    "pop", "get", "set", "frame_from_table", "frame_col", "frame_group_count",
-    "frame_group_sum", "sql", "audit_summary"
+    "address", "borrow", "borrow_mut", "println", "print", "par_sum", "par_map",
+    "seed", "len", "push", "pop", "get", "set", "sin", "cos", "sqrt",
+    "frame_from_table", "frame_col", "frame_group_count", "frame_group_sum",
+    "sql", "audit_summary"
   ]);
 
   var C_KEYWORDS = new Set([
@@ -286,7 +289,7 @@
         else if (FUNCTIONS.has(word)) cls = "tok-fn";
 
         if (line[w] === "!") cls = "tok-macro";
-        if (/^\s*fun\s*$/.test(line.slice(0, i))) cls = "tok-fn";
+        if (/^\s*func\s*$/.test(line.slice(0, i))) cls = "tok-fn";
 
         out += cls ? span(cls, word) : escapeHtml(word);
         i = w;

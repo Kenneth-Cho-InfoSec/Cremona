@@ -32,12 +32,12 @@ hello, cremona
 
 ### Script and explicit modes
 
-The entry file runs in `imp` mode unless told otherwise: statements at the top level are the program, and helper functions sit beside them. Writing `mode imp;` as the first line states the default explicitly and changes nothing. Writing `mode exp;` instead opts into the strict classic rule: the entry must define `fun main()`, and top-level statements are rejected with E0604. Mixing both forms in one entry is also E0604. Imported files always hold items only, never statements. The mode changes entry rules alone: types, ownership, and generated code are identical either way, so there is no runtime cost to either choice. `cremona new` scaffolds explicit-mode projects.
+The entry file runs in `imp` mode unless told otherwise: statements at the top level are the program, and helper functions sit beside them. Writing `mode imp;` as the first line states the default explicitly and changes nothing. Writing `mode exp;` instead opts into the strict classic rule: the entry must define `func main()`, and top-level statements are rejected with E0604. Mixing both forms in one entry is also E0604. Imported files always hold items only, never statements. The mode changes entry rules alone: types, ownership, and generated code are identical either way, so there is no runtime cost to either choice. `cremona new` scaffolds explicit-mode projects.
 
 Input · Cremona:
 ```cremona
 mode exp;
-fun main() {
+func main() {
     println("hello, cremona")
 }
 ```
@@ -74,7 +74,7 @@ Numbers are lexed generously and typed strictly. Underscores may separate any di
 
 Input · Cremona:
 ```cremona
-val t = """line one
+var t = """line one
 line two"""
 println(t)
 println(42i64) // suffix accepted, type follows value
@@ -114,13 +114,13 @@ Output:
 | `Bool` | `true`, `false` | Conditions must be `Bool`, no truthiness |
 | `String` | `"hi"` | Owned; supports `+` and `==` |
 | `Option<T>`, `Result<T, E>` | `Some(7)`, `Ok(1)` | Bare constructors need annotation context |
-| `Vec<T>` | `vec![1, 2, 3]` | Homogeneous; empty needs annotation |
+| `Vec<T>` | `[1, 2, 3]` | Homogeneous; empty needs annotation |
 
 Integers come in two widths. `Int32` spans -2147483648 to 2147483647 and `Int64` covers the 64-bit range. Unannotated literals default by value: anything that fits in `Int32` is `Int32`, anything larger is `Int64`. This keeps small programs on 32-bit arithmetic while letting big constants just work. `Float64` is an IEEE double, always written with a decimal point or exponent so it never parses as an integer. `Bool` has exactly two values and no truthiness: conditions must be `Bool`, full stop.
 
 `String` is an owned, growable byte string with content equality (`==` compares contents, never identity) and concatenation with `+`. It moves rather than copies, like vectors. There is no character type and no string indexing or slicing. `()`, the unit value, is the type of blocks with no trailing expression and of statements used for effect; a `main` with no return annotation returns it.
 
-`Option<T>` and `Result<T, E>` are builtin generic enums that live in every program without imports. Their constructors (`Some`, `None`, `Ok`, `Err`) can be used bare whenever the expected type is known from context, as in `val o: Option<Int32> = Some(7)`. Without that context the compiler asks for an annotation instead of guessing. They are also the only generic types alongside `Vec<T>`: user-defined generics do not exist yet, which keeps type checking total and error messages short.
+`Option<T>` and `Result<T, E>` are builtin generic enums that live in every program without imports. Their constructors (`Some`, `None`, `Ok`, `Err`) can be used bare whenever the expected type is known from context, as in `var o: Option<Int32> = Some(7)`. Without that context the compiler asks for an annotation instead of guessing. They are also the only generic types alongside `Vec<T>`: user-defined generics do not exist yet, which keeps type checking total and error messages short.
 
 Convert between numeric types with `as`, as in `total / (v.len() as Float64)`. Every conversion is infallible and never traps. Integer to integer wraps by truncating high bits. Float to integer truncates toward zero and saturates: NaN becomes 0 and out-of-range values clamp to the target minimum or maximum. Integer to float rounds to nearest, which can lose precision on very large values. There are no implicit conversions: mixing types without `as` is E0201.
 
@@ -140,21 +140,21 @@ Output:
 100000
 ```
 
-### Variables
+### Variables (`var`, `Read<T>`, `Write<T>`)
 
-`val` bindings never change; `var` bindings do. Most bindings need no annotation: the compiler infers the type from the initializer, and parameters plus return types (which are always annotated) propagate inward. Rebinding the same name in the same scope is rejected (E0401); shadowing is not a feature to lean on. To change a value, declare it `var` once and assign: each assignment frees the old value before installing the new one, so there is never a leak window and never a double free.
+All bindings in Cremona `0.8.0` use `var`, governed by compile-time `Read<T>` (immutable, default in `mode imp`) and `Write<T>` (mutable) permissions with zero runtime wrapper overhead. Under `mode imp`, `var x = 1` infers `Read<Int32>` while `var y: Write<Int32> = 1` permits mutation. Under `mode exp`, explicit type and `Read<T>`/`Write<T>` permission annotations are required on all `var` declarations and non-reference parameters. Rebinding the same name in the same scope is rejected (E0401). Assigning to a `Write<T>` binding frees the old value before installing the new one, so there is never a leak window and never a double free.
 
-Mutation has a second gate besides `var`: the place being written must be exclusively owned. Assigning through a shared reference or into a `val` struct field is E0205, with a hint pointing at `var` and `&mut`. Compound assignment (`+= -= *= /= %=`) works on numeric bindings and desugars to read, operate, and write back through the same exclusive path. Note one sharp edge: compound assignment on `String` is not supported by the backend, so write `s = s + "cd"` in full.
+Mutation has a second gate besides `Write<T>`: the place being written must be exclusively owned. Assigning through a read-only `Reference<T>` or a `Read<T>` binding is E0205, with a hint pointing at `Write<T>` and `MutableReference<T>`. Compound assignment (`+= -= *= /= %=`) works on numeric `Write<T>` bindings and desugars to read, operate, and write back through the same exclusive path. Note one sharp edge: compound assignment on `String` is not supported by the backend, so write `s = s + "cd"` in full.
 
 Input · Cremona:
 ```cremona
-var y = 1
+var y: Write<Int32> = 1
 y *= 6 // 6
 y -= 2 // 4
 y /= 2 // 2
 y %= 2 // 0
 println(y)
-var s = "ab"
+var s: Write<String> = "ab"
 s = s + "cd" // full form for strings
 println(s)
 ```
@@ -167,8 +167,8 @@ abcd
 
 Input · Cremona:
 ```cremona
-val name = "cremona"
-var count = 0
+var name = "cremona"
+var count: Write<Int32> = 0
 count += 41
 println(name)
 println(count)
@@ -188,7 +188,7 @@ Parameters and returns are always annotated. A trailing expression is the return
 
 Input · Cremona:
 ```cremona
-fun fib(n: Int32): Int32 {
+func fib(n: Int32): Int32 {
     if (n < 2) { n } else { fib(n - 1) + fib(n - 2) }
 }
 
@@ -230,7 +230,7 @@ true
 
 Input · Cremona:
 ```cremona
-val v = vec![10, 20, 30]
+var v = [10, 20, 30]
 var total = 0
 for (x in v) { // borrows v; v stays usable
     total += x
@@ -258,7 +258,7 @@ while (i > 0) {
     i -= 1
 }
 var k = 0
-val v = loop {
+var v = loop {
     k += 1
     if (k >= 5) {
         break k * 10
@@ -302,7 +302,7 @@ struct Point { x: Float64, y: Float64 }
 
 enum Shape { Circle(Float64), Rect(Float64, Float64), Point }
 
-fun area(s: Shape): Float64 {
+func area(s: Shape): Float64 {
     match (s) {
         Shape::Circle(r) -> 3.141592653589793 * r * r,
         Shape::Rect(w, h) -> w * h,
@@ -310,7 +310,7 @@ fun area(s: Shape): Float64 {
     }
 }
 
-val p = Point { x: 1.5, y: 2.5 }
+var p = Point { x: 1.5, y: 2.5 }
 println(p.x + p.y)
 println(area(Shape::Circle(1.0)))
 ```
@@ -327,7 +327,7 @@ Input · Cremona:
 ```cremona
 struct Meters(Float64);
 
-val m = Meters(1.5) // wrap
+var m = Meters(1.5) // wrap
 println(m.0) // read field 0
 ```
 
@@ -340,14 +340,14 @@ Output:
 
 Input · Cremona:
 ```cremona
-fun half(n: Int32): Result<Int32, String> {
+func half(n: Int32): Result<Int32, String> {
     if (n == 0) {
         return Err("zero");
     }
     return Ok(n / 2);
 }
 
-val h = half(84)?;
+var h = half(84)?;
 println(h);
 ```
 
@@ -364,7 +364,7 @@ The checker distinguishes value matches from statement matches. A `match` used a
 
 Input · Cremona:
 ```cremona
-fun name(n: Int32): String {
+func name(n: Int32): String {
     match (n) {
         0 -> "zero", // literal pattern
         1 -> "one",
@@ -388,7 +388,7 @@ Input · Cremona:
 ```cremona
 struct Point { x: Int32, y: Int32 }
 
-fun quad(p: Point): String {
+func quad(p: Point): String {
     match (p) {
         Point { x, y } if x > 0 && y > 0 -> "q1", // guard refines the arm
         _ -> "other", // wildcard catches the rest
@@ -397,7 +397,7 @@ fun quad(p: Point): String {
 
 println(quad(Point { x: 3, y: 4 }))
 println(quad(Point { x: 0 - 1, y: 5 }))
-val o: Option<Int32> = Some(7)
+var o: Option<Int32> = Some(7)
 if let Some(v) = o { // single-variant shortcut
     println(v)
 } else {
@@ -414,15 +414,15 @@ other
 
 ### Vectors
 
-`Vec<T>` owns a heap buffer, so it moves rather than copies; `.clone()` duplicates explicitly. Subscript reads (`v[i]`) copy the element out and trap out of bounds, while `.get(i)` yields an `Option` copy instead: `Some` in range, `None` outside. Index stores (`v[i] = x`) bounds-check the same way. An empty literal needs an annotation (`val v: Vec<Int32> = vec![]`) since there is nothing to infer the element type from. `vec![...]` is the single builtin macro in the language; general macros do not exist yet.
+`Vec<T>` owns a heap buffer, so it moves rather than copies; `.clone()` duplicates explicitly. Subscript reads (`v[i]`) copy the element out and trap out of bounds, while `.get(i)` yields an `Option` copy instead: `Some` in range, `None` outside. Index stores (`v[i] = x`) bounds-check the same way. An empty literal needs an annotation (`var v: Vec<Int32> = []`) since there is nothing to infer the element type from. `[...]` is the single builtin macro in the language; general macros do not exist yet.
 
 Method receivers always borrow: calling a kernel never consumes the vector, whatever the method returns. `push` is the one method that moves its argument into the buffer, transferring the element. `get` clones the element on the way out, so the copy you hold is fully independent of the buffer. `pop` moves the last element out as an `Option`, yielding `None` when empty. Arithmetic kernels (`add`, `mul`, `dot`) check shapes at runtime and report mismatch as `Result` carrying the expected and found lengths, so the caller learns both numbers. `dot` exists only for `Float64` vectors; `add_scalar` broadcasts one constant across numeric vectors.
 
 Input · Cremona:
 ```cremona
-val a = vec![1.0, 2.0, 3.0]
-val b = vec![4.0, 5.0, 6.0]
-val d = match (a.dot(b)) { Ok(v) -> v, Err(e) -> -1.0, }
+var a = [1.0, 2.0, 3.0]
+var b = [4.0, 5.0, 6.0]
+var d = match (a.dot(b)) { Ok(v) -> v, Err(e) -> -1.0, }
 println(d)
 println(a.len())
 println(b.get(0))
@@ -445,14 +445,14 @@ Some(4)
 
 ### Ownership
 
-Scalars (`Bool`, integers, `Float64`) copy on assignment; `String` does not. Shared references (`&T`) copy too, while exclusive references (`&mut T`) move. A struct or enum whose every field is `Copy` is itself `Copy`, so small value types stay cheap without annotation. Everything else has exactly one owner: assigning a `Vec`, `String`, struct, or enum moves it, and the old binding is gone. Moves happen at more places than assignment: function arguments move (except into `print` and `println`, which borrow), return values and tail expressions move out, and `push` moves its element into the buffer. String concatenation and comparison, by contrast, only borrow: `+` and `==` never take ownership of either side. Reading a moved value is E0301 at compile time, as is moving a field and then using the whole value. Moves also refuse to run through live borrows: moving a value while it is borrowed is E0301 with the loan named. Branch merging stays conservative, so a value moved on any path counts as moved after the join. Sharing is explicit: `.clone()` deep-duplicates, and there is no silent aliasing anywhere in the language. This is the core design bet borrowed from systems languages: memory safety by construction, with no collector and no reference counting in safe code.
+Scalars (`Bool`, integers, `Float64`) copy on assignment; `String` does not. Shared references (`&T`) copy too, while exclusive references (`MutableReference<T>`) move. A struct or enum whose every field is `Copy` is itself `Copy`, so small value types stay cheap without annotation. Everything else has exactly one owner: assigning a `Vec`, `String`, struct, or enum moves it, and the old binding is gone. Moves happen at more places than assignment: function arguments move (except into `print` and `println`, which borrow), return values and tail expressions move out, and `push` moves its element into the buffer. String concatenation and comparison, by contrast, only borrow: `+` and `==` never take ownership of either side. Reading a moved value is E0301 at compile time, as is moving a field and then using the whole value. Moves also refuse to run through live borrows: moving a value while it is borrowed is E0301 with the loan named. Branch merging stays conservative, so a value moved on any path counts as moved after the join. Sharing is explicit: `.clone()` deep-duplicates, and there is no silent aliasing anywhere in the language. This is the core design bet borrowed from systems languages: memory safety by construction, with no collector and no reference counting in safe code.
 
 Input · Cremona:
 ```cremona
-val a = vec![1, 2, 3]
-val b = a // move: a is gone here
+var a = [1, 2, 3]
+var b = a // move: a is gone here
 println(b.len())
-val c = b.clone() // explicit deep duplicate
+var c = b.clone() // explicit deep duplicate
 println(c.len())
 ```
 
@@ -462,15 +462,15 @@ Output:
 3
 ```
 
-### References
+### References and Pointers (Descriptive Primary Syntax)
 
-Borrow with `&` (shared) or `&mut` (exclusive, needs a `var` root). A borrow ends at its last use, so the owner is usable again right after. Dereference with `*`.
+Cremona `0.8.0` prioritizes readable, Swift-inspired descriptive operations over symbolic `*` and `&`: borrow shared with `borrow(x)` (`Reference<T>`), borrow exclusively with `borrow_mut(x)` (`MutableReference<T>`, requires a `Write<T>` root), acquire a raw pointer with `address(of: x)` (`Pointer<T>`), and dereference with `.value`. Symbolic `&x`, `&mut x`, and `*p` remain supported as optional shorthand.
 
 Input · Cremona:
 ```cremona
-var y = 20
-val m = &mut y
-*m = *m + 5
+var y: Write<Int32> = 20
+var m: MutableReference<Int32> = borrow_mut(y)
+m.value = m.value + 5
 println(y)
 ```
 
@@ -479,13 +479,13 @@ Output:
 25
 ```
 
-Borrowing is non-lexical: a borrow ends at its last use, so the owner becomes usable again on the very next line. Shared borrows (`&`) allow many readers; a mutable borrow (`&mut`) is exclusive and needs a `var` root. Borrows are field-precise: borrowing one field does not lock the others.
+Borrowing is non-lexical: a borrow ends at its last use, so the owner becomes usable again on the very next line. Shared borrows (`Reference<T>`) allow many readers; a mutable borrow (`MutableReference<T>`) is exclusive and needs a `Write<T>` root. Borrows are field-precise: borrowing one field does not lock the others.
 
 Input · Cremona:
 ```cremona
-var x = 1
-val r = &x // shared borrow starts
-println(*r) // last use: borrow ends here
+var x: Write<Int32> = 1
+var r: Reference<Int32> = borrow(x) // shared borrow starts
+println(r.value) // last use: borrow ends here
 x = 2 // owner usable again
 println(x)
 ```
@@ -496,17 +496,17 @@ Output:
 2
 ```
 
-Lifetimes elide in the common single-input case; ambiguous signatures take explicit `&'a T` annotations that tie each output reference to its input. Returning a reference to a local is E0303, as is borrowing a temporary past its statement: the compiler proves no dangling reference escapes, and the diagnostic names the offending lifetime. The exact elision rule: when the output contains an elided borrow, exactly one borrow across the inputs may be elided or named, and the output ties to it. Zero input borrows, or two or more candidate borrows, demand explicit names on the output. Every declared lifetime must appear in the inputs, and references may only appear at the top level of a signature: nested references and references inside generic arguments are rejected. Taking `&mut` of an immutable binding is E0205, which points back at declaring a `var` root.
+Lifetimes elide in the common single-input case; ambiguous signatures take explicit `Reference<'a, T>` annotations that tie each output reference to its input. Returning a reference to a local is E0303, as is borrowing a temporary past its statement: the compiler proves no dangling reference escapes, and the diagnostic names the offending lifetime. The exact elision rule: when the output contains an elided borrow, exactly one borrow across the inputs may be elided or named, and the output ties to it. Zero input borrows, or two or more candidate borrows, demand explicit names on the output. Every declared lifetime must appear in the inputs, and references may only appear at the top level of a signature: nested references and references inside generic arguments are rejected. Calling `borrow_mut` on a `Read<T>` binding is E0205, which points back at declaring a `Write<T>` root.
 
 Input · Cremona:
 ```cremona
-fun first(a: &'a Int32, b: &'b Int32): &'a Int32 {
+func first(a: Reference<'a, Int32>, b: Reference<'b, Int32>) -> Reference<'a, Int32> {
     a // tied to the first input by 'a
 }
 
 var x = 1
 var y = 2
-println(*first(&x, &y))
+println(first(borrow(x), borrow(y)).value)
 ```
 
 Output:
@@ -520,7 +520,7 @@ There is no garbage collector. Scalars copy; everything else has exactly one own
 
 ### Modules
 
-The project root is the entry file's directory. Each non-entry file declares its module with dots (`module math;`), while every path and import uses `::`. A dotted import is its own error (E0602) with an autofix suggestion, so the two separators are never confused: dots declare, colons travel. The entry file needs no module declaration, and its entry point is either `fun main()` or top-level statements in imp mode; with neither, the compiler stops with E0603, and with both it stops with E0604.
+The project root is the entry file's directory. Each non-entry file declares its module with dots (`module math;`), while every path and import uses `::`. A dotted import is its own error (E0602) with an autofix suggestion, so the two separators are never confused: dots declare, colons travel. The entry file needs no module declaration, and its entry point is either `func main()` or top-level statements in imp mode; with neither, the compiler stops with E0603, and with both it stops with E0604.
 
 Structs, enums, and functions share one qualified namespace per module, keyed as `module::name`, so cross-kind collisions are impossible to miss. Everything is private by default and cross-module access needs `pub` on the item itself; there is no field-level visibility, only item-level. Touching a private item is E0401, as is redefining an imported name locally or importing a name that does not exist. Imports rename with `as` and group with braces (`import shapes::{Point as Pt, origin};`). Cycles are rejected (E0601) with the load stack shown; diamonds, where two modules import one shared module, load once and are fine. A missing file is E0701. Units are parsed separately so errors attribute per file, then checked jointly with one environment per module.
 
@@ -542,7 +542,7 @@ Input · Cremona:
 // math.cremona
 module math;
 
-pub fun double(n: Int32): Int32 {
+pub func double(n: Int32): Int32 {
     n * 2
 }
 ```
@@ -565,7 +565,7 @@ Input · Cremona:
 // math.cremona
 module math;
 
-pub fun double(n: Int32): Int32 {
+pub func double(n: Int32): Int32 {
     n * 2
 }
 ```
@@ -576,13 +576,13 @@ Annotate a numeric binding, parameter, return, or cast with `@unit` and the dime
 
 Input · Cremona:
 ```cremona
-fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
+func speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
     d / t
 }
 
 println(speed(100.0, 9.58))
-val v: Float64 @km/h = 72.0
-val w: Float64 @m/s = v // auto-scales: 20
+var v: Float64 @km/h = 72.0
+var w: Float64 @m/s = v // auto-scales: 20
 println(w)
 println(w * 10.0) // (m/s) times seconds: 200 m
 ```
@@ -606,18 +606,18 @@ import std::frame::frame_col;
 import std::frame::frame_group_count;
 import std::frame::frame_group_sum;
 
-val h = vec!["region", "sales"];
-val r0 = vec!["east", "10"];
-val r1 = vec!["west", "20"];
-val r2 = vec!["east", "NA"];
-val r3 = vec!["west", "40"];
-val t = CsvTable { header: h, rows: vec![r0, r1, r2, r3] };
-val f = frame_from_table(t);
-val g = frame_group_count(&f, "region");
-val e: Vec<String> = vec![];
+var h = ["region", "sales"];
+var r0 = ["east", "10"];
+var r1 = ["west", "20"];
+var r2 = ["east", "NA"];
+var r3 = ["west", "40"];
+var t = CsvTable { header: h, rows: [r0, r1, r2, r3] };
+var f = frame_from_table(t);
+var g = frame_group_count(&f, "region");
+var e: Vec<String> = [];
 println(match (frame_col(&g, "region")) { Some(c) -> c, None -> e, });
 println(match (frame_col(&g, "count")) { Some(c) -> c, None -> e, });
-val gs = frame_group_sum(&f, "region", "sales");
+var gs = frame_group_sum(&f, "region", "sales");
 println(match (frame_col(&gs, "sum")) { Some(c) -> c, None -> e, });
 ```
 
@@ -638,11 +638,11 @@ import std::autodiff::Dual;
 import std::autodiff::dual_mul;
 import std::autodiff::seed;
 
-fun sq(p: Vec<Dual>): Dual {
+func sq(p: Vec<Dual>): Dual {
     dual_mul(p[0], p[0])
 }
 
-val d = sq(seed(vec![3.0], 0 as Int64)).d;
+var d = sq(seed([3.0], 0 as Int64)).d;
 println(d) // d(x^2)/dx at 3
 ```
 
@@ -657,7 +657,7 @@ Output:
 
 Input · Cremona:
 ```cremona
-val v = vec![1.0, 2.0, 3.0, 4.0];
+var v = [1.0, 2.0, 3.0, 4.0];
 println(par_sum(v.clone(), 1 as Int64));
 println(par_sum(v.clone(), 4 as Int64));
 ```
@@ -729,6 +729,41 @@ Inside the translation unit, layout is deliberate. Algebraic types are ordered t
 
 `check` parses and analyses without linking, which makes it the fastest feedback loop and the one to run on every save. `build` compiles and links to `target/cremona/<name>` and prints the artifact path. `run` builds, executes, and exits with the program status, so a `main` returning `Ok(7)` yields exit 7. `test` runs the fixture suite in an optional directory (defaulting to the repo suite). `new` scaffolds an explicit-mode single-directory project with an entry file and a hint toward multi-file layout. `repl` opens an interactive session where definitions persist across lines with `:help`, `:reset`, and `:quit`. `run --watch` re-runs the file whenever it changes, `fmt` normalizes trailing whitespace, and `-e` evaluates a one-liner as either an expression (printed) or statements. Warnings never fail a build: they render to stderr with the same file and position format as errors while compilation succeeds. Exit codes: 0 success, 1 compilation failure, 2 usage error.
 
+### Type-Directed Materialization
+
+Collection literals (`[10, 20, 30]`, `[]`, `[0.0; 8]`) are storage-neutral descriptions of their contents. Instead of requiring collection-specific macros such as `vec![]`, the compiler selects the storage representation directly from the destination type and constructs elements in place without intermediate heap copies.
+
+Input · Cremona:
+```cremona
+region AudioArena(65536);
+
+func main() {
+    var heap_vec: Write<Vec<Int32>> = [10, 20, 30]
+    var arr1: Write<Array<Int32, 1>> = [10, 20, 30]
+    var stack_buf: Write<Vec<Int32, Capacity<4>>> = [10, 20, 30]
+    var arena_buf: Write<Vec<Float64, Capacity<8>, AudioArena>> = [0.1, 0.2, 0.3]
+    var grid: Vec<BoundedVec<Int32, 2>> = [[1, 2], [3, 4]]
+    println(heap_vec, arr1[0], stack_buf, arena_buf, grid)
+}
+```
+
+### Bounded Storage and Allocation Regions
+
+Fixed-capacity collections (`BoundedVec<T, N>` / `Vec<T, Capacity<N>>`, `BoundedString<N>`, and `Vec<T, Capacity<N>, Region>`) enforce maximum capacity in the type system: literals exceeding `N` fail at compile time (`E0201`), while dynamic `push` returns `Result<(), String>` (`Err` when full) and never silently reallocates. Storage placement follows the declared region: `Vec<T, Capacity<N>>` and `BoundedString<N>` live inline on the stack, whereas `Vec<T, Capacity<N>, AudioArena>` preallocates `N` slots once inside a `region AudioArena(bytes);` slab.
+
+### Compile-Time Allocation Effects (`noalloc`)
+
+Functions marked `noalloc` (`func process(...) noalloc { ... }`) are statically verified to perform zero heap or new region allocations, directly or transitively through callees (`E0703`). Inside `noalloc`, scalar/math operations, stack-allocated `BoundedVec<T, N>` / `BoundedString<N>`, and in-place mutation of preallocated `MutableReference<Vec<T, Capacity<N>, Region>>` buffers are allowed, while heap `Vec<T>`, `String` concatenation/literals, `Arena.alloc`, and non-`noalloc` calls are rejected.
+
+### 68 External Non-Stdlib Packages
+
+Beyond the built-in `stdlib`, Cremona includes **68 external packages** ready for `cremona.toml` projects:
+- **Web & Networking:** `http`, `router`, `async_net`, `websocket`, `dns`, `cookie`, `multipart`, `session`, `tls`, `net_url`, `socket`, `ipmatch`, `ratelimit`
+- **Data & Serialization:** `dkjson`, `yaml`, `toml`, `xml`, `protobuf`, `msgpack`, `basexx`, `serpent`, `zlib`
+- **Databases:** `sqlite`, `pg`, `redis`, `db`
+- **CLI, Terminal & Text:** `argparse`, `ansicolors`, `term`, `logging`, `inspect`, `mustache`, `template`, `lpeg`, `regex_pcre`, `str_ext`, `resty_str`, `utf8`, `say`
+- **Data Structures, Math & Utilities:** `bitop`, `bloom`, `heap`, `lru`, `mlcache`, `moses`, `penlight`, `lume`, `graphs`, `vec2`, `camera2d`, `bump`, `tween`, `flux`, `fsm`, `mediator`, `chronos`, `cron`, `tz`, `uuid`, `md5`, `sha2`, `jwt`, `posix`, `fs`, `busted`, `cov`
+
 ### Errors
 
 Errors never panic the compiler. They carry file, position, code, and help:
@@ -736,14 +771,14 @@ Errors never panic the compiler. They carry file, position, code, and help:
 Input · Cremona:
 ```cremona
 error[E0205]: cannot assign through this place (immutable binding or shared reference) --> prog.cremona:3:5
-  help: use `var` bindings and `&mut` for mutation
+  help: use `Write<T>` bindings and `MutableReference<T>` for mutation
 ```
 
-A `main` that can fail declares it: `fun main(): Result<Int32, String>` may use `?` directly, and the process exits with the `Ok` value as its status. The program below prints `hi` and exits 7.
+A `main` that can fail declares it: `func main(): Result<Int32, String>` may use `?` directly, and the process exits with the `Ok` value as its status. The program below prints `hi` and exits 7.
 
 Input · Cremona:
 ```cremona
-fun main(): Result<Int32, String> {
+func main(): Result<Int32, String> {
     println("hi");
     return Ok(7);
 }
@@ -762,17 +797,18 @@ hi
 | `E0010` | Malformed literal (bad separator, suffix, exponent) | Rewrite the literal |
 | `E0201` | Type mismatch, including missing `as` | Convert explicitly or fix the annotation |
 | `E0204` | Value `match` is non-exhaustive | Add the missing arms or `_` |
-| `E0205` | Write through immutable place | Use `var` bindings and `&mut` |
+| `E0205` | Write through immutable place | Use `Write<T>` bindings and `MutableReference<T>` |
 | `E0301` | Use of moved value, or move while borrowed | Clone explicitly or reorder the uses |
 | `E0302` | Conflicting borrows, or assign while borrowed | End the borrow before writing |
 | `E0303` | Dangling reference or ambiguous lifetime | Name the output lifetime explicitly |
 | `E0401` | Unknown name, duplicate, or private access | Check spelling, imports, and `pub` |
 | `E0601` | Import cycle | Break the cycle between modules |
 | `E0602` | Dotted import path | Use `::` separators |
-| `E0603` | Missing entry point | Add `fun main()` or top-level statements |
-| `E0604` | Mode violation: statements under `mode exp`, or statements plus `fun main` | Delete one form or switch the mode header |
+| `E0603` | Missing entry point | Add `func main()` or top-level statements |
+| `E0604` | Mode violation: statements under `mode exp`, or statements plus `func main` | Delete one form or switch the mode header |
 | `E0701` | Unresolved module file | Create the file or fix the path |
 | `E0702` | `?` outside a `Result`/`Option` function | Return `Result` or `match` instead |
+| `E0703` | Allocation inside a `noalloc` function | Use `BoundedVec<T, N>`, `BoundedString<N>`, or a preallocated `MutableReference` buffer |
 | `E0800` | Valid syntax, not yet supported | Follow the suggested alternative |
 | `W1002` | Deprecated `print` (warning only) | Use `println` |
 
@@ -782,7 +818,7 @@ The table covers every code the compiler emits. Warnings like `W1002` never fail
 
 - Single C translation unit per program; local machine target.
 - 0.2.0 analytical foundation: units of measure, audited joins, provenance, dual-number autodiff, deterministic `par_sum`, script mode, file I/O, CSV/JSON, statistics, plotting, and an interactive REPL.
-- 0.3.0 modeling release: R-style formulas with contrasts, weighted fits, ANOVA plus diagnostics, a SQL subset over frames, validation contracts, window verbs, selection and causal helpers, meta-analysis, and LaTeX/HTML model tables.
+- 0.8.0 language release: unified `var` declarations with `Read<T>`/`Write<T>` permissions, Swift-inspired descriptive pointers & references (`Pointer<T>`, `Reference<T>`, `MutableReference<T>`, `func`, `guard`, `switch`), Type-Directed Materialization (`[...]`), Bounded Storage (`BoundedVec<T, N>`, `BoundedString<N>`, `Vec<T, Capacity<N>, Region>`), compile-time `noalloc` allocation effect checking, and 68 external non-stdlib packages.
 - Full test gates: 185 unit tests, 258/258 fixtures in debug and release, ASan/UBSan-clean output.
 - Nothing in earlier versions needs relearning: frames are owned values with borrowed views, missing data is explicit, and every fallible operation returns `Result`.
 - Deliberately absent: closures, traits, user generics, and methods beyond the builtins. Each is a tracked future phase, not an oversight, and E0800 marks the boundary at compile time.

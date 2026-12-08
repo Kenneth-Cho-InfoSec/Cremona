@@ -102,13 +102,13 @@
     <div class="docs-search">
       <label for="docs-search">Search documentation</label>
       <input id="docs-search" type="search" placeholder="Frames, ownership, SQL…" autocomplete="off" spellcheck="false">
-      <p class="search-status" data-search-status>24 sections</p>
+      <p class="search-status" data-search-status>28 sections</p>
     </div>
     <nav class="toc-disclosure" aria-label="Documentation sections">
       <details class="docs-toc">
         <summary>On this page<svg class="toc-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
         <div class="toc-links">
-          <div class="toc-group"><p class="toc-group-title">Start</p><a href="#getting-started" data-doc-link="getting-started">Getting started</a><a href="#script-and-explicit-modes" data-doc-link="script-and-explicit-modes">Script and explicit modes</a></div><div class="toc-group"><p class="toc-group-title">Language</p><a href="#lexical-structure" data-doc-link="lexical-structure">Lexical structure</a><a href="#values-and-types" data-doc-link="values-and-types">Values and types</a><a href="#variables" data-doc-link="variables">Variables</a><a href="#functions" data-doc-link="functions">Functions</a><a href="#operators-and-precedence" data-doc-link="operators-and-precedence">Operators and precedence</a><a href="#control-flow" data-doc-link="control-flow">Control flow</a><a href="#structs-and-enums" data-doc-link="structs-and-enums">Structs and enums</a><a href="#pattern-matching" data-doc-link="pattern-matching">Pattern matching</a><a href="#vectors" data-doc-link="vectors">Vectors</a><a href="#ownership" data-doc-link="ownership">Ownership</a><a href="#references" data-doc-link="references">References</a><a href="#memory-model" data-doc-link="memory-model">Memory model</a><a href="#modules" data-doc-link="modules">Modules</a><a href="#units-of-measure" data-doc-link="units-of-measure">Units of measure</a></div><div class="toc-group"><p class="toc-group-title">Data stack</p><a href="#frames-and-audited-joins" data-doc-link="frames-and-audited-joins">Frames and audited joins</a><a href="#forward-differentiation" data-doc-link="forward-differentiation">Forward differentiation</a><a href="#deterministic-parallelism" data-doc-link="deterministic-parallelism">Deterministic parallelism</a><a href="#standard-library-and-repl" data-doc-link="standard-library-and-repl">Standard library and REPL</a></div><div class="toc-group"><p class="toc-group-title">Toolchain</p><a href="#build-pipeline" data-doc-link="build-pipeline">Build pipeline</a><a href="#testing" data-doc-link="testing">Testing</a><a href="#cli" data-doc-link="cli">CLI</a><a href="#scope" data-doc-link="scope">Scope</a></div>
+          <div class="toc-group"><p class="toc-group-title">Start</p><a href="#getting-started" data-doc-link="getting-started">Getting started</a><a href="#script-and-explicit-modes" data-doc-link="script-and-explicit-modes">Script and explicit modes</a></div><div class="toc-group"><p class="toc-group-title">Language</p><a href="#lexical-structure" data-doc-link="lexical-structure">Lexical structure</a><a href="#values-and-types" data-doc-link="values-and-types">Values and types</a><a href="#functions" data-doc-link="functions">Functions</a><a href="#operators-and-precedence" data-doc-link="operators-and-precedence">Operators and precedence</a><a href="#control-flow" data-doc-link="control-flow">Control flow</a><a href="#structs-and-enums" data-doc-link="structs-and-enums">Structs and enums</a><a href="#pattern-matching" data-doc-link="pattern-matching">Pattern matching</a><a href="#vectors" data-doc-link="vectors">Vectors</a><a href="#ownership" data-doc-link="ownership">Ownership</a><a href="#memory-model" data-doc-link="memory-model">Memory model</a><a href="#modules" data-doc-link="modules">Modules</a><a href="#units-of-measure" data-doc-link="units-of-measure">Units of measure</a></div><div class="toc-group"><p class="toc-group-title">Data stack</p><a href="#frames-and-audited-joins" data-doc-link="frames-and-audited-joins">Frames and audited joins</a><a href="#forward-differentiation" data-doc-link="forward-differentiation">Forward differentiation</a><a href="#deterministic-parallelism" data-doc-link="deterministic-parallelism">Deterministic parallelism</a><a href="#standard-library-and-repl" data-doc-link="standard-library-and-repl">Standard library and REPL</a></div><div class="toc-group"><p class="toc-group-title">Toolchain</p><a href="#build-pipeline" data-doc-link="build-pipeline">Build pipeline</a><a href="#testing" data-doc-link="testing">Testing</a><a href="#cli" data-doc-link="cli">CLI</a><a href="#scope" data-doc-link="scope">Scope</a></div>
         </div>
       </details>
     </nav>
@@ -147,7 +147,7 @@
   </div>
   <pre class="code-pre"><code class="language-text">hello, cremona</code></pre>
 </div></section><section class="doc-section" id="script-and-explicit-modes" data-doc-section><h2>Script and explicit modes</h2>
-<p>The entry file runs in <code data-ui>imp</code> mode unless told otherwise: statements at the top level are the program, and helper functions sit beside them. Writing <code data-ui>mode imp;</code> as the first line states the default explicitly and changes nothing. Writing <code data-ui>mode exp;</code> instead opts into the strict classic rule: the entry must define <code data-ui>fun main()</code>, and top-level statements are rejected with E0604. Mixing both forms in one entry is also E0604. Imported files always hold items only, never statements. The mode changes entry rules alone: types, ownership, and generated code are identical either way, so there is no runtime cost to either choice. <code data-ui>cremona new</code> scaffolds explicit-mode projects.</p>
+<p>The entry file runs in <code data-ui>imp</code> mode unless told otherwise: statements at the top level are the program, and helper functions sit beside them. Writing <code data-ui>mode imp;</code> as the first line states the default explicitly and changes nothing. Writing <code data-ui>mode exp;</code> instead opts into the strict classic rule: the entry must define <code data-ui>func main()</code>, and top-level statements are rejected with E0604. Mixing both forms in one entry is also E0604. Imported files always hold items only, never statements. The mode changes entry rules alone: types, ownership, and generated code are identical either way, so there is no runtime cost to either choice. <code data-ui>cremona new</code> scaffolds explicit-mode projects.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
@@ -155,7 +155,7 @@
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
   <pre class="code-pre"><code class="language-cremona">mode exp;
-fun main() {
+func main() {
     println("hello, cremona")
 }</code></pre>
 </div>
@@ -196,7 +196,7 @@ println("nope");</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val t = """line one
+  <pre class="code-pre"><code class="language-cremona">var t = """line one
 line two"""
 println(t)
 println(42i64) // suffix accepted, type follows value
@@ -235,10 +235,10 @@ println(0b101010)</code></pre>
 1000
 42</code></pre>
 </div></section><section class="doc-section" id="values-and-types" data-doc-section><h2>Values and types</h2>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Table: Type"><table><thead><tr><th>Type</th><th>Literals</th><th>Notes</th></tr></thead><tbody><tr><td data-ui><code data-ui>Int32</code>, <code data-ui>Int64</code></td><td data-ui><code data-ui>42</code>, <code data-ui>70000</code></td><td data-ui>Unannotated integers default to <code data-ui>Int32</code></td></tr><tr><td data-ui><code data-ui>Float64</code></td><td data-ui><code data-ui>2.5</code>, <code data-ui>1.0</code></td><td data-ui>Always written with a decimal point</td></tr><tr><td data-ui><code data-ui>Bool</code></td><td data-ui><code data-ui>true</code>, <code data-ui>false</code></td><td data-ui>Conditions must be <code data-ui>Bool</code>, no truthiness</td></tr><tr><td data-ui><code data-ui>String</code></td><td data-ui><code data-ui>"hi"</code></td><td data-ui>Owned; supports <code data-ui>+</code> and <code data-ui>==</code></td></tr><tr><td data-ui><code data-ui>Option&lt;T&gt;</code>, <code data-ui>Result&lt;T, E&gt;</code></td><td data-ui><code data-ui>Some(7)</code>, <code data-ui>Ok(1)</code></td><td data-ui>Bare constructors need annotation context</td></tr><tr><td data-ui><code data-ui>Vec&lt;T&gt;</code></td><td data-ui><code data-ui>vec![1, 2, 3]</code></td><td data-ui>Homogeneous; empty needs annotation</td></tr></tbody></table></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table: Type"><table><thead><tr><th>Type</th><th>Literals</th><th>Notes</th></tr></thead><tbody><tr><td data-ui><code data-ui>Int32</code>, <code data-ui>Int64</code></td><td data-ui><code data-ui>42</code>, <code data-ui>70000</code></td><td data-ui>Unannotated integers default to <code data-ui>Int32</code></td></tr><tr><td data-ui><code data-ui>Float64</code></td><td data-ui><code data-ui>2.5</code>, <code data-ui>1.0</code></td><td data-ui>Always written with a decimal point</td></tr><tr><td data-ui><code data-ui>Bool</code></td><td data-ui><code data-ui>true</code>, <code data-ui>false</code></td><td data-ui>Conditions must be <code data-ui>Bool</code>, no truthiness</td></tr><tr><td data-ui><code data-ui>String</code></td><td data-ui><code data-ui>"hi"</code></td><td data-ui>Owned; supports <code data-ui>+</code> and <code data-ui>==</code></td></tr><tr><td data-ui><code data-ui>Option&lt;T&gt;</code>, <code data-ui>Result&lt;T, E&gt;</code></td><td data-ui><code data-ui>Some(7)</code>, <code data-ui>Ok(1)</code></td><td data-ui>Bare constructors need annotation context</td></tr><tr><td data-ui><code data-ui>Vec&lt;T&gt;</code></td><td data-ui><code data-ui>[1, 2, 3]</code></td><td data-ui>Homogeneous; empty needs annotation</td></tr></tbody></table></div>
 <p>Integers come in two widths. <code data-ui>Int32</code> spans -2147483648 to 2147483647 and <code data-ui>Int64</code> covers the 64-bit range. Unannotated literals default by value: anything that fits in <code data-ui>Int32</code> is <code data-ui>Int32</code>, anything larger is <code data-ui>Int64</code>. This keeps small programs on 32-bit arithmetic while letting big constants just work. <code data-ui>Float64</code> is an IEEE double, always written with a decimal point or exponent so it never parses as an integer. <code data-ui>Bool</code> has exactly two values and no truthiness: conditions must be <code data-ui>Bool</code>, full stop.</p>
 <p><code data-ui>String</code> is an owned, growable byte string with content equality (<code data-ui>==</code> compares contents, never identity) and concatenation with <code data-ui>+</code>. It moves rather than copies, like vectors. There is no character type and no string indexing or slicing. <code data-ui>()</code>, the unit value, is the type of blocks with no trailing expression and of statements used for effect; a <code data-ui>main</code> with no return annotation returns it.</p>
-<p><code data-ui>Option&lt;T&gt;</code> and <code data-ui>Result&lt;T, E&gt;</code> are builtin generic enums that live in every program without imports. Their constructors (<code data-ui>Some</code>, <code data-ui>None</code>, <code data-ui>Ok</code>, <code data-ui>Err</code>) can be used bare whenever the expected type is known from context, as in <code data-ui>val o: Option&lt;Int32&gt; = Some(7)</code>. Without that context the compiler asks for an annotation instead of guessing. They are also the only generic types alongside <code data-ui>Vec&lt;T&gt;</code>: user-defined generics do not exist yet, which keeps type checking total and error messages short.</p>
+<p><code data-ui>Option&lt;T&gt;</code> and <code data-ui>Result&lt;T, E&gt;</code> are builtin generic enums that live in every program without imports. Their constructors (<code data-ui>Some</code>, <code data-ui>None</code>, <code data-ui>Ok</code>, <code data-ui>Err</code>) can be used bare whenever the expected type is known from context, as in <code data-ui>var o: Option&lt;Int32&gt; = Some(7)</code>. Without that context the compiler asks for an annotation instead of guessing. They are also the only generic types alongside <code data-ui>Vec&lt;T&gt;</code>: user-defined generics do not exist yet, which keeps type checking total and error messages short.</p>
 <p>Convert between numeric types with <code data-ui>as</code>, as in <code data-ui>total / (v.len() as Float64)</code>. Every conversion is infallible and never traps. Integer to integer wraps by truncating high bits. Float to integer truncates toward zero and saturates: NaN becomes 0 and out-of-range values clamp to the target minimum or maximum. Integer to float rounds to nearest, which can lose precision on very large values. There are no implicit conversions: mixing types without <code data-ui>as</code> is E0201.</p>
 
 <div class="code-card" data-ui>
@@ -261,22 +261,22 @@ println(100000 as Int64) // widening is exact</code></pre>
 0
 42.5
 100000</code></pre>
-</div></section><section class="doc-section" id="variables" data-doc-section><h2>Variables</h2>
-<p><code data-ui>val</code> bindings never change; <code data-ui>var</code> bindings do. Most bindings need no annotation: the compiler infers the type from the initializer, and parameters plus return types (which are always annotated) propagate inward. Rebinding the same name in the same scope is rejected (E0401); shadowing is not a feature to lean on. To change a value, declare it <code data-ui>var</code> once and assign: each assignment frees the old value before installing the new one, so there is never a leak window and never a double free.</p>
-<p>Mutation has a second gate besides <code data-ui>var</code>: the place being written must be exclusively owned. Assigning through a shared reference or into a <code data-ui>val</code> struct field is E0205, with a hint pointing at <code data-ui>var</code> and <code data-ui>&amp;mut</code>. Compound assignment (<code data-ui>+= -= *= /= %=</code>) works on numeric bindings and desugars to read, operate, and write back through the same exclusive path. Note one sharp edge: compound assignment on <code data-ui>String</code> is not supported by the backend, so write <code data-ui>s = s + "cd"</code> in full.</p>
+</div></section><section class="doc-section" id="variables-var-read-t-write-t" data-doc-section><h2>Variables (<code data-ui>var</code>, <code data-ui>Read&lt;T&gt;</code>, <code data-ui>Write&lt;T&gt;</code>)</h2>
+<p>All bindings in Cremona <code data-ui>0.8.0</code> use <code data-ui>var</code>, governed by compile-time <code data-ui>Read&lt;T&gt;</code> (immutable, default in <code data-ui>mode imp</code>) and <code data-ui>Write&lt;T&gt;</code> (mutable) permissions with zero runtime wrapper overhead. Under <code data-ui>mode imp</code>, <code data-ui>var x = 1</code> infers <code data-ui>Read&lt;Int32&gt;</code> while <code data-ui>var y: Write&lt;Int32&gt; = 1</code> permits mutation. Under <code data-ui>mode exp</code>, explicit type and <code data-ui>Read&lt;T&gt;</code>/<code data-ui>Write&lt;T&gt;</code> permission annotations are required on all <code data-ui>var</code> declarations and non-reference parameters. Rebinding the same name in the same scope is rejected (E0401). Assigning to a <code data-ui>Write&lt;T&gt;</code> binding frees the old value before installing the new one, so there is never a leak window and never a double free.</p>
+<p>Mutation has a second gate besides <code data-ui>Write&lt;T&gt;</code>: the place being written must be exclusively owned. Assigning through a read-only <code data-ui>Reference&lt;T&gt;</code> or a <code data-ui>Read&lt;T&gt;</code> binding is E0205, with a hint pointing at <code data-ui>Write&lt;T&gt;</code> and <code data-ui>MutableReference&lt;T&gt;</code>. Compound assignment (<code data-ui>+= -= *= /= %=</code>) works on numeric <code data-ui>Write&lt;T&gt;</code> bindings and desugars to read, operate, and write back through the same exclusive path. Note one sharp edge: compound assignment on <code data-ui>String</code> is not supported by the backend, so write <code data-ui>s = s + "cd"</code> in full.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">var y = 1
+  <pre class="code-pre"><code class="language-cremona">var y: Write&lt;Int32&gt; = 1
 y *= 6 // 6
 y -= 2 // 4
 y /= 2 // 2
 y %= 2 // 0
 println(y)
-var s = "ab"
+var s: Write&lt;String&gt; = "ab"
 s = s + "cd" // full form for strings
 println(s)</code></pre>
 </div>
@@ -295,8 +295,8 @@ abcd</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val name = "cremona"
-var count = 0
+  <pre class="code-pre"><code class="language-cremona">var name = "cremona"
+var count: Write&lt;Int32&gt; = 0
 count += 41
 println(name)
 println(count)
@@ -319,7 +319,7 @@ println(count as Float64 / 2.0)</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun fib(n: Int32): Int32 {
+  <pre class="code-pre"><code class="language-cremona">func fib(n: Int32): Int32 {
     if (n &lt; 2) { n } else { fib(n - 1) + fib(n - 2) }
 }
 
@@ -366,7 +366,7 @@ true
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val v = vec![10, 20, 30]
+  <pre class="code-pre"><code class="language-cremona">var v = [10, 20, 30]
 var total = 0
 for (x in v) { // borrows v; v stays usable
     total += x
@@ -400,7 +400,7 @@ while (i &gt; 0) {
     i -= 1
 }
 var k = 0
-val v = loop {
+var v = loop {
     k += 1
     if (k &gt;= 5) {
         break k * 10
@@ -452,7 +452,7 @@ println(c.v + 1)</code></pre>
 
 enum Shape { Circle(Float64), Rect(Float64, Float64), Point }
 
-fun area(s: Shape): Float64 {
+func area(s: Shape): Float64 {
     match (s) {
         Shape::Circle(r) -&gt; 3.141592653589793 * r * r,
         Shape::Rect(w, h) -&gt; w * h,
@@ -460,7 +460,7 @@ fun area(s: Shape): Float64 {
     }
 }
 
-val p = Point { x: 1.5, y: 2.5 }
+var p = Point { x: 1.5, y: 2.5 }
 println(p.x + p.y)
 println(area(Shape::Circle(1.0)))</code></pre>
 </div>
@@ -482,7 +482,7 @@ println(area(Shape::Circle(1.0)))</code></pre>
   </div>
   <pre class="code-pre"><code class="language-cremona">struct Meters(Float64);
 
-val m = Meters(1.5) // wrap
+var m = Meters(1.5) // wrap
 println(m.0) // read field 0</code></pre>
 </div>
 
@@ -500,14 +500,14 @@ println(m.0) // read field 0</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun half(n: Int32): Result&lt;Int32, String&gt; {
+  <pre class="code-pre"><code class="language-cremona">func half(n: Int32): Result&lt;Int32, String&gt; {
     if (n == 0) {
         return Err("zero");
     }
     return Ok(n / 2);
 }
 
-val h = half(84)?;
+var h = half(84)?;
 println(h);</code></pre>
 </div>
 
@@ -526,7 +526,7 @@ println(h);</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun name(n: Int32): String {
+  <pre class="code-pre"><code class="language-cremona">func name(n: Int32): String {
     match (n) {
         0 -&gt; "zero", // literal pattern
         1 -&gt; "one",
@@ -556,7 +556,7 @@ many
   </div>
   <pre class="code-pre"><code class="language-cremona">struct Point { x: Int32, y: Int32 }
 
-fun quad(p: Point): String {
+func quad(p: Point): String {
     match (p) {
         Point { x, y } if x &gt; 0 &amp;&amp; y &gt; 0 -&gt; "q1", // guard refines the arm
         _ -&gt; "other", // wildcard catches the rest
@@ -565,7 +565,7 @@ fun quad(p: Point): String {
 
 println(quad(Point { x: 3, y: 4 }))
 println(quad(Point { x: 0 - 1, y: 5 }))
-val o: Option&lt;Int32&gt; = Some(7)
+var o: Option&lt;Int32&gt; = Some(7)
 if let Some(v) = o { // single-variant shortcut
     println(v)
 } else {
@@ -582,7 +582,7 @@ if let Some(v) = o { // single-variant shortcut
 other
 7</code></pre>
 </div></section><section class="doc-section" id="vectors" data-doc-section><h2>Vectors</h2>
-<p><code data-ui>Vec&lt;T&gt;</code> owns a heap buffer, so it moves rather than copies; <code data-ui>.clone()</code> duplicates explicitly. Subscript reads (<code data-ui>v[i]</code>) copy the element out and trap out of bounds, while <code data-ui>.get(i)</code> yields an <code data-ui>Option</code> copy instead: <code data-ui>Some</code> in range, <code data-ui>None</code> outside. Index stores (<code data-ui>v[i] = x</code>) bounds-check the same way. An empty literal needs an annotation (<code data-ui>val v: Vec&lt;Int32&gt; = vec![]</code>) since there is nothing to infer the element type from. <code data-ui>vec![...]</code> is the single builtin macro in the language; general macros do not exist yet.</p>
+<p><code data-ui>Vec&lt;T&gt;</code> owns a heap buffer, so it moves rather than copies; <code data-ui>.clone()</code> duplicates explicitly. Subscript reads (<code data-ui>v[i]</code>) copy the element out and trap out of bounds, while <code data-ui>.get(i)</code> yields an <code data-ui>Option</code> copy instead: <code data-ui>Some</code> in range, <code data-ui>None</code> outside. Index stores (<code data-ui>v[i] = x</code>) bounds-check the same way. An empty literal needs an annotation (<code data-ui>var v: Vec&lt;Int32&gt; = []</code>) since there is nothing to infer the element type from. <code data-ui>[...]</code> is the single builtin macro in the language; general macros do not exist yet.</p>
 <p>Method receivers always borrow: calling a kernel never consumes the vector, whatever the method returns. <code data-ui>push</code> is the one method that moves its argument into the buffer, transferring the element. <code data-ui>get</code> clones the element on the way out, so the copy you hold is fully independent of the buffer. <code data-ui>pop</code> moves the last element out as an <code data-ui>Option</code>, yielding <code data-ui>None</code> when empty. Arithmetic kernels (<code data-ui>add</code>, <code data-ui>mul</code>, <code data-ui>dot</code>) check shapes at runtime and report mismatch as <code data-ui>Result</code> carrying the expected and found lengths, so the caller learns both numbers. <code data-ui>dot</code> exists only for <code data-ui>Float64</code> vectors; <code data-ui>add_scalar</code> broadcasts one constant across numeric vectors.</p>
 
 <div class="code-card" data-ui>
@@ -590,9 +590,9 @@ other
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val a = vec![1.0, 2.0, 3.0]
-val b = vec![4.0, 5.0, 6.0]
-val d = match (a.dot(b)) { Ok(v) -&gt; v, Err(e) -&gt; -1.0, }
+  <pre class="code-pre"><code class="language-cremona">var a = [1.0, 2.0, 3.0]
+var b = [4.0, 5.0, 6.0]
+var d = match (a.dot(b)) { Ok(v) -&gt; v, Err(e) -&gt; -1.0, }
 println(d)
 println(a.len())
 println(b.get(0))</code></pre>
@@ -608,17 +608,17 @@ println(b.get(0))</code></pre>
 Some(4)</code></pre>
 </div>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table: Method"><table><thead><tr><th>Method</th><th>Effect</th></tr></thead><tbody><tr><td data-ui><code data-ui>len</code></td><td data-ui>Element count as <code data-ui>Int64</code></td></tr><tr><td data-ui><code data-ui>push</code>, <code data-ui>pop</code>, <code data-ui>get</code></td><td data-ui>Grow, shrink (as <code data-ui>Option</code>), safe read</td></tr><tr><td data-ui><code data-ui>clone</code></td><td data-ui>Deep duplicate</td></tr><tr><td data-ui><code data-ui>cast</code>, <code data-ui>add_scalar</code></td><td data-ui>Element-wise convert, add constant</td></tr><tr><td data-ui><code data-ui>add</code>, <code data-ui>mul</code>, <code data-ui>dot</code></td><td data-ui>Vector arithmetic; <code data-ui>dot</code> reports shape errors as <code data-ui>Result</code></td></tr></tbody></table></div></section><section class="doc-section" id="ownership" data-doc-section><h2>Ownership</h2>
-<p>Scalars (<code data-ui>Bool</code>, integers, <code data-ui>Float64</code>) copy on assignment; <code data-ui>String</code> does not. Shared references (<code data-ui>&amp;T</code>) copy too, while exclusive references (<code data-ui>&amp;mut T</code>) move. A struct or enum whose every field is <code data-ui>Copy</code> is itself <code data-ui>Copy</code>, so small value types stay cheap without annotation. Everything else has exactly one owner: assigning a <code data-ui>Vec</code>, <code data-ui>String</code>, struct, or enum moves it, and the old binding is gone. Moves happen at more places than assignment: function arguments move (except into <code data-ui>print</code> and <code data-ui>println</code>, which borrow), return values and tail expressions move out, and <code data-ui>push</code> moves its element into the buffer. String concatenation and comparison, by contrast, only borrow: <code data-ui>+</code> and <code data-ui>==</code> never take ownership of either side. Reading a moved value is E0301 at compile time, as is moving a field and then using the whole value. Moves also refuse to run through live borrows: moving a value while it is borrowed is E0301 with the loan named. Branch merging stays conservative, so a value moved on any path counts as moved after the join. Sharing is explicit: <code data-ui>.clone()</code> deep-duplicates, and there is no silent aliasing anywhere in the language. This is the core design bet borrowed from systems languages: memory safety by construction, with no collector and no reference counting in safe code.</p>
+<p>Scalars (<code data-ui>Bool</code>, integers, <code data-ui>Float64</code>) copy on assignment; <code data-ui>String</code> does not. Shared references (<code data-ui>&amp;T</code>) copy too, while exclusive references (<code data-ui>MutableReference&lt;T&gt;</code>) move. A struct or enum whose every field is <code data-ui>Copy</code> is itself <code data-ui>Copy</code>, so small value types stay cheap without annotation. Everything else has exactly one owner: assigning a <code data-ui>Vec</code>, <code data-ui>String</code>, struct, or enum moves it, and the old binding is gone. Moves happen at more places than assignment: function arguments move (except into <code data-ui>print</code> and <code data-ui>println</code>, which borrow), return values and tail expressions move out, and <code data-ui>push</code> moves its element into the buffer. String concatenation and comparison, by contrast, only borrow: <code data-ui>+</code> and <code data-ui>==</code> never take ownership of either side. Reading a moved value is E0301 at compile time, as is moving a field and then using the whole value. Moves also refuse to run through live borrows: moving a value while it is borrowed is E0301 with the loan named. Branch merging stays conservative, so a value moved on any path counts as moved after the join. Sharing is explicit: <code data-ui>.clone()</code> deep-duplicates, and there is no silent aliasing anywhere in the language. This is the core design bet borrowed from systems languages: memory safety by construction, with no collector and no reference counting in safe code.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val a = vec![1, 2, 3]
-val b = a // move: a is gone here
+  <pre class="code-pre"><code class="language-cremona">var a = [1, 2, 3]
+var b = a // move: a is gone here
 println(b.len())
-val c = b.clone() // explicit deep duplicate
+var c = b.clone() // explicit deep duplicate
 println(c.len())</code></pre>
 </div>
 
@@ -629,17 +629,17 @@ println(c.len())</code></pre>
   </div>
   <pre class="code-pre"><code class="language-text">3
 3</code></pre>
-</div></section><section class="doc-section" id="references" data-doc-section><h2>References</h2>
-<p>Borrow with <code data-ui>&amp;</code> (shared) or <code data-ui>&amp;mut</code> (exclusive, needs a <code data-ui>var</code> root). A borrow ends at its last use, so the owner is usable again right after. Dereference with <code data-ui>*</code>.</p>
+</div></section><section class="doc-section" id="references-and-pointers-descriptive-primary-syntax" data-doc-section><h2>References and Pointers (Descriptive Primary Syntax)</h2>
+<p>Cremona <code data-ui>0.8.0</code> prioritizes readable, Swift-inspired descriptive operations over symbolic <code data-ui>*</code> and <code data-ui>&amp;</code>: borrow shared with <code data-ui>borrow(x)</code> (<code data-ui>Reference&lt;T&gt;</code>), borrow exclusively with <code data-ui>borrow_mut(x)</code> (<code data-ui>MutableReference&lt;T&gt;</code>, requires a <code data-ui>Write&lt;T&gt;</code> root), acquire a raw pointer with <code data-ui>address(of: x)</code> (<code data-ui>Pointer&lt;T&gt;</code>), and dereference with <code data-ui>.value</code>. Symbolic <code data-ui>&amp;x</code>, <code data-ui>&amp;mut x</code>, and <code data-ui>*p</code> remain supported as optional shorthand.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">var y = 20
-val m = &amp;mut y
-*m = *m + 5
+  <pre class="code-pre"><code class="language-cremona">var y: Write&lt;Int32&gt; = 20
+var m: MutableReference&lt;Int32&gt; = borrow_mut(y)
+m.value = m.value + 5
 println(y)</code></pre>
 </div>
 
@@ -650,16 +650,16 @@ println(y)</code></pre>
   </div>
   <pre class="code-pre"><code class="language-text">25</code></pre>
 </div>
-<p>Borrowing is non-lexical: a borrow ends at its last use, so the owner becomes usable again on the very next line. Shared borrows (<code data-ui>&amp;</code>) allow many readers; a mutable borrow (<code data-ui>&amp;mut</code>) is exclusive and needs a <code data-ui>var</code> root. Borrows are field-precise: borrowing one field does not lock the others.</p>
+<p>Borrowing is non-lexical: a borrow ends at its last use, so the owner becomes usable again on the very next line. Shared borrows (<code data-ui>Reference&lt;T&gt;</code>) allow many readers; a mutable borrow (<code data-ui>MutableReference&lt;T&gt;</code>) is exclusive and needs a <code data-ui>Write&lt;T&gt;</code> root. Borrows are field-precise: borrowing one field does not lock the others.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">var x = 1
-val r = &amp;x // shared borrow starts
-println(*r) // last use: borrow ends here
+  <pre class="code-pre"><code class="language-cremona">var x: Write&lt;Int32&gt; = 1
+var r: Reference&lt;Int32&gt; = borrow(x) // shared borrow starts
+println(r.value) // last use: borrow ends here
 x = 2 // owner usable again
 println(x)</code></pre>
 </div>
@@ -672,20 +672,20 @@ println(x)</code></pre>
   <pre class="code-pre"><code class="language-text">1
 2</code></pre>
 </div>
-<p>Lifetimes elide in the common single-input case; ambiguous signatures take explicit <code data-ui>&amp;'a T</code> annotations that tie each output reference to its input. Returning a reference to a local is E0303, as is borrowing a temporary past its statement: the compiler proves no dangling reference escapes, and the diagnostic names the offending lifetime. The exact elision rule: when the output contains an elided borrow, exactly one borrow across the inputs may be elided or named, and the output ties to it. Zero input borrows, or two or more candidate borrows, demand explicit names on the output. Every declared lifetime must appear in the inputs, and references may only appear at the top level of a signature: nested references and references inside generic arguments are rejected. Taking <code data-ui>&amp;mut</code> of an immutable binding is E0205, which points back at declaring a <code data-ui>var</code> root.</p>
+<p>Lifetimes elide in the common single-input case; ambiguous signatures take explicit <code data-ui>Reference&lt;'a, T&gt;</code> annotations that tie each output reference to its input. Returning a reference to a local is E0303, as is borrowing a temporary past its statement: the compiler proves no dangling reference escapes, and the diagnostic names the offending lifetime. The exact elision rule: when the output contains an elided borrow, exactly one borrow across the inputs may be elided or named, and the output ties to it. Zero input borrows, or two or more candidate borrows, demand explicit names on the output. Every declared lifetime must appear in the inputs, and references may only appear at the top level of a signature: nested references and references inside generic arguments are rejected. Calling <code data-ui>borrow_mut</code> on a <code data-ui>Read&lt;T&gt;</code> binding is E0205, which points back at declaring a <code data-ui>Write&lt;T&gt;</code> root.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun first(a: &amp;'a Int32, b: &amp;'b Int32): &amp;'a Int32 {
+  <pre class="code-pre"><code class="language-cremona">func first(a: Reference&lt;'a, Int32&gt;, b: Reference&lt;'b, Int32&gt;) -&gt; Reference&lt;'a, Int32&gt; {
     a // tied to the first input by 'a
 }
 
 var x = 1
 var y = 2
-println(*first(&amp;x, &amp;y))</code></pre>
+println(first(borrow(x), borrow(y)).value)</code></pre>
 </div>
 
 <div class="code-card output-card" data-ui>
@@ -696,7 +696,7 @@ println(*first(&amp;x, &amp;y))</code></pre>
   <pre class="code-pre"><code class="language-text">1</code></pre>
 </div></section><section class="doc-section" id="memory-model" data-doc-section><h2>Memory model</h2>
 <p>There is no garbage collector. Scalars copy; everything else has exactly one owner and is freed deterministically when its scope exits, on every path including early <code data-ui>return</code>. Reassigning a <code data-ui>var</code> frees the old value first, so there is no leak window. Moves out of live borrows, uses of moved values, and dangling returns are compile errors long before any of this machinery matters. Locals free in reverse construction order, temporaries free at the end of their statement, and loop exits are covered too: <code data-ui>break</code> and <code data-ui>continue</code> run the frees for everything they leave behind. A moved-from slot is poisoned to null at the C level, so a defect would crash loudly instead of freeing twice; the generated code is verified ASan/UBSan-clean. The price of the model is explicitness: cloning, bounds checks, and error paths all appear in the source, which is what makes performance predictable. Programs that need shared ownership must say so with explicit types; the language never invents aliasing behind your back.</p></section><section class="doc-section" id="modules" data-doc-section><h2>Modules</h2>
-<p>The project root is the entry file's directory. Each non-entry file declares its module with dots (<code data-ui>module math;</code>), while every path and import uses <code data-ui>::</code>. A dotted import is its own error (E0602) with an autofix suggestion, so the two separators are never confused: dots declare, colons travel. The entry file needs no module declaration, and its entry point is either <code data-ui>fun main()</code> or top-level statements in imp mode; with neither, the compiler stops with E0603, and with both it stops with E0604.</p>
+<p>The project root is the entry file's directory. Each non-entry file declares its module with dots (<code data-ui>module math;</code>), while every path and import uses <code data-ui>::</code>. A dotted import is its own error (E0602) with an autofix suggestion, so the two separators are never confused: dots declare, colons travel. The entry file needs no module declaration, and its entry point is either <code data-ui>func main()</code> or top-level statements in imp mode; with neither, the compiler stops with E0603, and with both it stops with E0604.</p>
 <p>Structs, enums, and functions share one qualified namespace per module, keyed as <code data-ui>module::name</code>, so cross-kind collisions are impossible to miss. Everything is private by default and cross-module access needs <code data-ui>pub</code> on the item itself; there is no field-level visibility, only item-level. Touching a private item is E0401, as is redefining an imported name locally or importing a name that does not exist. Imports rename with <code data-ui>as</code> and group with braces (<code data-ui>import shapes::{Point as Pt, origin};</code>). Cycles are rejected (E0601) with the load stack shown; diamonds, where two modules import one shared module, load once and are fine. A missing file is E0701. Units are parsed separately so errors attribute per file, then checked jointly with one environment per module.</p>
 
 <div class="code-card" data-ui>
@@ -726,7 +726,7 @@ println(db(20))</code></pre>
 // math.cremona
 module math;
 
-pub fun double(n: Int32): Int32 {
+pub func double(n: Int32): Int32 {
     n * 2
 }</code></pre>
 </div>
@@ -758,7 +758,7 @@ println(double(21))</code></pre>
 // math.cremona
 module math;
 
-pub fun double(n: Int32): Int32 {
+pub func double(n: Int32): Int32 {
     n * 2
 }</code></pre>
 </div></section><section class="doc-section" id="units-of-measure" data-doc-section><h2>Units of measure</h2>
@@ -769,13 +769,13 @@ pub fun double(n: Int32): Int32 {
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
+  <pre class="code-pre"><code class="language-cremona">func speed(d: Float64 @m, t: Float64 @s): Float64 @m/s {
     d / t
 }
 
 println(speed(100.0, 9.58))
-val v: Float64 @km/h = 72.0
-val w: Float64 @m/s = v // auto-scales: 20
+var v: Float64 @km/h = 72.0
+var w: Float64 @m/s = v // auto-scales: 20
 println(w)
 println(w * 10.0) // (m/s) times seconds: 200 m</code></pre>
 </div>
@@ -802,18 +802,18 @@ import std::frame::frame_col;
 import std::frame::frame_group_count;
 import std::frame::frame_group_sum;
 
-val h = vec!["region", "sales"];
-val r0 = vec!["east", "10"];
-val r1 = vec!["west", "20"];
-val r2 = vec!["east", "NA"];
-val r3 = vec!["west", "40"];
-val t = CsvTable { header: h, rows: vec![r0, r1, r2, r3] };
-val f = frame_from_table(t);
-val g = frame_group_count(&amp;f, "region");
-val e: Vec&lt;String&gt; = vec![];
+var h = ["region", "sales"];
+var r0 = ["east", "10"];
+var r1 = ["west", "20"];
+var r2 = ["east", "NA"];
+var r3 = ["west", "40"];
+var t = CsvTable { header: h, rows: [r0, r1, r2, r3] };
+var f = frame_from_table(t);
+var g = frame_group_count(&amp;f, "region");
+var e: Vec&lt;String&gt; = [];
 println(match (frame_col(&amp;g, "region")) { Some(c) -&gt; c, None -&gt; e, });
 println(match (frame_col(&amp;g, "count")) { Some(c) -&gt; c, None -&gt; e, });
-val gs = frame_group_sum(&amp;f, "region", "sales");
+var gs = frame_group_sum(&amp;f, "region", "sales");
 println(match (frame_col(&amp;gs, "sum")) { Some(c) -&gt; c, None -&gt; e, });</code></pre>
 </div>
 
@@ -837,11 +837,11 @@ println(match (frame_col(&amp;gs, "sum")) { Some(c) -&gt; c, None -&gt; e, });</
 import std::autodiff::dual_mul;
 import std::autodiff::seed;
 
-fun sq(p: Vec&lt;Dual&gt;): Dual {
+func sq(p: Vec&lt;Dual&gt;): Dual {
     dual_mul(p[0], p[0])
 }
 
-val d = sq(seed(vec![3.0], 0 as Int64)).d;
+var d = sq(seed([3.0], 0 as Int64)).d;
 println(d) // d(x^2)/dx at 3</code></pre>
 </div>
 
@@ -859,7 +859,7 @@ println(d) // d(x^2)/dx at 3</code></pre>
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">val v = vec![1.0, 2.0, 3.0, 4.0];
+  <pre class="code-pre"><code class="language-cremona">var v = [1.0, 2.0, 3.0, 4.0];
 println(par_sum(v.clone(), 1 as Int64));
 println(par_sum(v.clone(), 4 as Int64));</code></pre>
 </div>
@@ -878,7 +878,29 @@ println(par_sum(v.clone(), 4 as Int64));</code></pre>
 <p>Inside the translation unit, layout is deliberate. Algebraic types are ordered topologically so every definition precedes its uses, then forward declarations cover every function except <code data-ui>main</code>, which fixes forward calls in any order. Drop, clone, vector-kernel, and print helpers are emitted only for the type instantiations the program actually uses, keeping binaries lean. Names are sanitized into an unambiguous C namespace: entry items keep plain names while cross-module items become <code data-ui>v_module___name</code>, so no Cremona program can collide with C keywords or with itself. Because the C is readable, a miscompilation can be inspected directly: the generated file sits next to the binary that came from it.</p></section><section class="doc-section" id="testing" data-doc-section><h2>Testing</h2>
 <p><code data-ui>cremona test</code> runs the fixture suite: every <code data-ui>.cremona</code> file under the suite directory builds and executes, with <code data-ui>.stdout</code> and <code data-ui>.exit</code> sidecars pinning expected output and status. Compile-fail fixtures pin the expected error code in a <code data-ui>.error</code> sidecar instead. Fixtures are organized by kind: pass, fail, runtime behavior, conformance, regression, ownership, lexer, parser, diagnostics, and multi-file projects with their own directories. Release runs repeat the whole suite with optimizations on, so codegen differences between profiles cannot hide. The gates are strict: 103 unit tests, 152 out of 152 fixtures green in both debug and release, formatter and linter clean, and sanitizer-clean generated code. Adding a test means adding files: one <code data-ui>.cremona</code> plus its sidecars, no registration step.</p></section><section class="doc-section" id="cli" data-doc-section><h2>CLI</h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table: Command"><table><thead><tr><th>Command</th><th>Effect</th></tr></thead><tbody><tr><td data-ui><code data-ui>cremona check &lt;file&gt;</code></td><td data-ui>Parse and analyse, no linking</td></tr><tr><td data-ui><code data-ui>cremona build &lt;file&gt;</code></td><td data-ui>Compile to <code data-ui>target/cremona/&lt;name&gt;</code></td></tr><tr><td data-ui><code data-ui>cremona run &lt;file&gt;</code></td><td data-ui>Build, execute, exit with program status</td></tr><tr><td data-ui><code data-ui>cremona run &lt;file&gt; -- args</code></td><td data-ui>Run with script arguments in <code data-ui>args</code></td></tr><tr><td data-ui><code data-ui>cremona run --watch &lt;file&gt;</code></td><td data-ui>Re-run on file change</td></tr><tr><td data-ui><code data-ui>cremona fmt &lt;file&gt;</code></td><td data-ui>Normalize whitespace and trailing newline</td></tr><tr><td data-ui><code data-ui>cremona -e 'expr'</code></td><td data-ui>Evaluate a scriptlet and print its value</td></tr><tr><td data-ui><code data-ui>cremona test [dir]</code></td><td data-ui>Run the fixture suite</td></tr><tr><td data-ui><code data-ui>cremona new &lt;name&gt;</code></td><td data-ui>Scaffold a single-dir project</td></tr><tr><td data-ui><code data-ui>cremona repl</code></td><td data-ui>Interactive session, definitions persist</td></tr></tbody></table></div>
-<p><code data-ui>check</code> parses and analyses without linking, which makes it the fastest feedback loop and the one to run on every save. <code data-ui>build</code> compiles and links to <code data-ui>target/cremona/&lt;name&gt;</code> and prints the artifact path. <code data-ui>run</code> builds, executes, and exits with the program status, so a <code data-ui>main</code> returning <code data-ui>Ok(7)</code> yields exit 7. <code data-ui>test</code> runs the fixture suite in an optional directory (defaulting to the repo suite). <code data-ui>new</code> scaffolds an explicit-mode single-directory project with an entry file and a hint toward multi-file layout. <code data-ui>repl</code> opens an interactive session where definitions persist across lines with <code data-ui>:help</code>, <code data-ui>:reset</code>, and <code data-ui>:quit</code>. <code data-ui>run --watch</code> re-runs the file whenever it changes, <code data-ui>fmt</code> normalizes trailing whitespace, and <code data-ui>-e</code> evaluates a one-liner as either an expression (printed) or statements. Warnings never fail a build: they render to stderr with the same file and position format as errors while compilation succeeds. Exit codes: 0 success, 1 compilation failure, 2 usage error.</p>
+<p><code data-ui>check</code> parses and analyses without linking, which makes it the fastest feedback loop and the one to run on every save. <code data-ui>build</code> compiles and links to <code data-ui>target/cremona/&lt;name&gt;</code> and prints the artifact path. <code data-ui>run</code> builds, executes, and exits with the program status, so a <code data-ui>main</code> returning <code data-ui>Ok(7)</code> yields exit 7. <code data-ui>test</code> runs the fixture suite in an optional directory (defaulting to the repo suite). <code data-ui>new</code> scaffolds an explicit-mode single-directory project with an entry file and a hint toward multi-file layout. <code data-ui>repl</code> opens an interactive session where definitions persist across lines with <code data-ui>:help</code>, <code data-ui>:reset</code>, and <code data-ui>:quit</code>. <code data-ui>run --watch</code> re-runs the file whenever it changes, <code data-ui>fmt</code> normalizes trailing whitespace, and <code data-ui>-e</code> evaluates a one-liner as either an expression (printed) or statements. Warnings never fail a build: they render to stderr with the same file and position format as errors while compilation succeeds. Exit codes: 0 success, 1 compilation failure, 2 usage error.</p></section><section class="doc-section" id="type-directed-materialization" data-doc-section><h2>Type-Directed Materialization</h2>
+<p>Collection literals (<code data-ui>[10, 20, 30]</code>, <code data-ui>[]</code>, <code data-ui>[0.0; 8]</code>) are storage-neutral descriptions of their contents. Instead of requiring collection-specific macros such as <code data-ui>vec![]</code>, the compiler selects the storage representation directly from the destination type and constructs elements in place without intermediate heap copies.</p>
+
+<div class="code-card" data-ui>
+  <div class="code-head">
+    <span class="code-label">Input · Cremona</span>
+    <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
+  </div>
+  <pre class="code-pre"><code class="language-cremona">region AudioArena(65536);
+
+func main() {
+    var heap_vec: Write&lt;Vec&lt;Int32&gt;&gt; = [10, 20, 30]
+    var arr1: Write&lt;Array&lt;Int32, 1&gt;&gt; = [10, 20, 30]
+    var stack_buf: Write&lt;Vec&lt;Int32, Capacity&lt;4&gt;&gt;&gt; = [10, 20, 30]
+    var arena_buf: Write&lt;Vec&lt;Float64, Capacity&lt;8&gt;, AudioArena&gt;&gt; = [0.1, 0.2, 0.3]
+    var grid: Vec&lt;BoundedVec&lt;Int32, 2&gt;&gt; = [[1, 2], [3, 4]]
+    println(heap_vec, arr1[0], stack_buf, arena_buf, grid)
+}</code></pre>
+</div></section><section class="doc-section" id="bounded-storage-and-allocation-regions" data-doc-section><h2>Bounded Storage and Allocation Regions</h2>
+<p>Fixed-capacity collections (<code data-ui>BoundedVec&lt;T, N&gt;</code> / <code data-ui>Vec&lt;T, Capacity&lt;N&gt;&gt;</code>, <code data-ui>BoundedString&lt;N&gt;</code>, and <code data-ui>Vec&lt;T, Capacity&lt;N&gt;, Region&gt;</code>) enforce maximum capacity in the type system: literals exceeding <code data-ui>N</code> fail at compile time (<code data-ui>E0201</code>), while dynamic <code data-ui>push</code> returns <code data-ui>Result&lt;(), String&gt;</code> (<code data-ui>Err</code> when full) and never silently reallocates. Storage placement follows the declared region: <code data-ui>Vec&lt;T, Capacity&lt;N&gt;&gt;</code> and <code data-ui>BoundedString&lt;N&gt;</code> live inline on the stack, whereas <code data-ui>Vec&lt;T, Capacity&lt;N&gt;, AudioArena&gt;</code> preallocates <code data-ui>N</code> slots once inside a <code data-ui>region AudioArena(bytes);</code> slab.</p></section><section class="doc-section" id="compile-time-allocation-effects-noalloc" data-doc-section><h2>Compile-Time Allocation Effects (<code data-ui>noalloc</code>)</h2>
+<p>Functions marked <code data-ui>noalloc</code> (<code data-ui>func process(...) noalloc { ... }</code>) are statically verified to perform zero heap or new region allocations, directly or transitively through callees (<code data-ui>E0703</code>). Inside <code data-ui>noalloc</code>, scalar/math operations, stack-allocated <code data-ui>BoundedVec&lt;T, N&gt;</code> / <code data-ui>BoundedString&lt;N&gt;</code>, and in-place mutation of preallocated <code data-ui>MutableReference&lt;Vec&lt;T, Capacity&lt;N&gt;, Region&gt;&gt;</code> buffers are allowed, while heap <code data-ui>Vec&lt;T&gt;</code>, <code data-ui>String</code> concatenation/literals, <code data-ui>Arena.alloc</code>, and non-<code data-ui>noalloc</code> calls are rejected.</p></section><section class="doc-section" id="68-external-non-stdlib-packages" data-doc-section><h2>68 External Non-Stdlib Packages</h2>
+<p>Beyond the built-in <code data-ui>stdlib</code>, Cremona includes **68 external packages** ready for <code data-ui>cremona.toml</code> projects:</p>
+<ul><li>**Web &amp; Networking:** <code data-ui>http</code>, <code data-ui>router</code>, <code data-ui>async_net</code>, <code data-ui>websocket</code>, <code data-ui>dns</code>, <code data-ui>cookie</code>, <code data-ui>multipart</code>, <code data-ui>session</code>, <code data-ui>tls</code>, <code data-ui>net_url</code>, <code data-ui>socket</code>, <code data-ui>ipmatch</code>, <code data-ui>ratelimit</code></li><li>**Data &amp; Serialization:** <code data-ui>dkjson</code>, <code data-ui>yaml</code>, <code data-ui>toml</code>, <code data-ui>xml</code>, <code data-ui>protobuf</code>, <code data-ui>msgpack</code>, <code data-ui>basexx</code>, <code data-ui>serpent</code>, <code data-ui>zlib</code></li><li>**Databases:** <code data-ui>sqlite</code>, <code data-ui>pg</code>, <code data-ui>redis</code>, <code data-ui>db</code></li><li>**CLI, Terminal &amp; Text:** <code data-ui>argparse</code>, <code data-ui>ansicolors</code>, <code data-ui>term</code>, <code data-ui>logging</code>, <code data-ui>inspect</code>, <code data-ui>mustache</code>, <code data-ui>template</code>, <code data-ui>lpeg</code>, <code data-ui>regex_pcre</code>, <code data-ui>str_ext</code>, <code data-ui>resty_str</code>, <code data-ui>utf8</code>, <code data-ui>say</code></li><li>**Data Structures, Math &amp; Utilities:** <code data-ui>bitop</code>, <code data-ui>bloom</code>, <code data-ui>heap</code>, <code data-ui>lru</code>, <code data-ui>mlcache</code>, <code data-ui>moses</code>, <code data-ui>penlight</code>, <code data-ui>lume</code>, <code data-ui>graphs</code>, <code data-ui>vec2</code>, <code data-ui>camera2d</code>, <code data-ui>bump</code>, <code data-ui>tween</code>, <code data-ui>flux</code>, <code data-ui>fsm</code>, <code data-ui>mediator</code>, <code data-ui>chronos</code>, <code data-ui>cron</code>, <code data-ui>tz</code>, <code data-ui>uuid</code>, <code data-ui>md5</code>, <code data-ui>sha2</code>, <code data-ui>jwt</code>, <code data-ui>posix</code>, <code data-ui>fs</code>, <code data-ui>busted</code>, <code data-ui>cov</code></li></ul>
 <h2 id="errors">Errors<a class="heading-anchor" href="#errors" aria-label="Link to Errors"></a></h2>
 <p>Errors never panic the compiler. They carry file, position, code, and help:</p>
 
@@ -888,16 +910,16 @@ println(par_sum(v.clone(), 4 as Int64));</code></pre>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
   <pre class="code-pre"><code class="language-cremona">error[E0205]: cannot assign through this place (immutable binding or shared reference) --&gt; prog.cremona:3:5
-  help: use `var` bindings and `&amp;mut` for mutation</code></pre>
+  help: use `Write&lt;T&gt;` bindings and `MutableReference&lt;T&gt;` for mutation</code></pre>
 </div>
-<p>A <code data-ui>main</code> that can fail declares it: <code data-ui>fun main(): Result&lt;Int32, String&gt;</code> may use <code data-ui>?</code> directly, and the process exits with the <code data-ui>Ok</code> value as its status. The program below prints <code data-ui>hi</code> and exits 7.</p>
+<p>A <code data-ui>main</code> that can fail declares it: <code data-ui>func main(): Result&lt;Int32, String&gt;</code> may use <code data-ui>?</code> directly, and the process exits with the <code data-ui>Ok</code> value as its status. The program below prints <code data-ui>hi</code> and exits 7.</p>
 
 <div class="code-card" data-ui>
   <div class="code-head">
     <span class="code-label">Input · Cremona</span>
     <button class="copy-btn" type="button" data-copy aria-label="Copy Input · Cremona">Copy</button>
   </div>
-  <pre class="code-pre"><code class="language-cremona">fun main(): Result&lt;Int32, String&gt; {
+  <pre class="code-pre"><code class="language-cremona">func main(): Result&lt;Int32, String&gt; {
     println("hi");
     return Ok(7);
 }</code></pre>
@@ -910,9 +932,9 @@ println(par_sum(v.clone(), 4 as Int64));</code></pre>
   </div>
   <pre class="code-pre"><code class="language-text">hi</code></pre>
 </div>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Table: Code"><table><thead><tr><th>Code</th><th>Meaning</th><th>Typical fix</th></tr></thead><tbody><tr><td data-ui><code data-ui>E0001</code></td><td data-ui>Invalid character in source</td><td data-ui>Remove or replace the character</td></tr><tr><td data-ui><code data-ui>E0003</code></td><td data-ui>Unterminated literal or block comment</td><td data-ui>Close the string, char, or comment</td></tr><tr><td data-ui><code data-ui>E0005</code></td><td data-ui>Control-flow misuse (<code data-ui>break</code> outside a loop)</td><td data-ui>Move the statement inside the loop</td></tr><tr><td data-ui><code data-ui>E0010</code></td><td data-ui>Malformed literal (bad separator, suffix, exponent)</td><td data-ui>Rewrite the literal</td></tr><tr><td data-ui><code data-ui>E0201</code></td><td data-ui>Type mismatch, including missing <code data-ui>as</code></td><td data-ui>Convert explicitly or fix the annotation</td></tr><tr><td data-ui><code data-ui>E0204</code></td><td data-ui>Value <code data-ui>match</code> is non-exhaustive</td><td data-ui>Add the missing arms or <code data-ui>_</code></td></tr><tr><td data-ui><code data-ui>E0205</code></td><td data-ui>Write through immutable place</td><td data-ui>Use <code data-ui>var</code> bindings and <code data-ui>&amp;mut</code></td></tr><tr><td data-ui><code data-ui>E0301</code></td><td data-ui>Use of moved value, or move while borrowed</td><td data-ui>Clone explicitly or reorder the uses</td></tr><tr><td data-ui><code data-ui>E0302</code></td><td data-ui>Conflicting borrows, or assign while borrowed</td><td data-ui>End the borrow before writing</td></tr><tr><td data-ui><code data-ui>E0303</code></td><td data-ui>Dangling reference or ambiguous lifetime</td><td data-ui>Name the output lifetime explicitly</td></tr><tr><td data-ui><code data-ui>E0401</code></td><td data-ui>Unknown name, duplicate, or private access</td><td data-ui>Check spelling, imports, and <code data-ui>pub</code></td></tr><tr><td data-ui><code data-ui>E0601</code></td><td data-ui>Import cycle</td><td data-ui>Break the cycle between modules</td></tr><tr><td data-ui><code data-ui>E0602</code></td><td data-ui>Dotted import path</td><td data-ui>Use <code data-ui>::</code> separators</td></tr><tr><td data-ui><code data-ui>E0603</code></td><td data-ui>Missing entry point</td><td data-ui>Add <code data-ui>fun main()</code> or top-level statements</td></tr><tr><td data-ui><code data-ui>E0604</code></td><td data-ui>Mode violation: statements under <code data-ui>mode exp</code>, or statements plus <code data-ui>fun main</code></td><td data-ui>Delete one form or switch the mode header</td></tr><tr><td data-ui><code data-ui>E0701</code></td><td data-ui>Unresolved module file</td><td data-ui>Create the file or fix the path</td></tr><tr><td data-ui><code data-ui>E0702</code></td><td data-ui><code data-ui>?</code> outside a <code data-ui>Result</code>/<code data-ui>Option</code> function</td><td data-ui>Return <code data-ui>Result</code> or <code data-ui>match</code> instead</td></tr><tr><td data-ui><code data-ui>E0800</code></td><td data-ui>Valid syntax, not yet supported</td><td data-ui>Follow the suggested alternative</td></tr><tr><td data-ui><code data-ui>W1002</code></td><td data-ui>Deprecated <code data-ui>print</code> (warning only)</td><td data-ui>Use <code data-ui>println</code></td></tr></tbody></table></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table: Code"><table><thead><tr><th>Code</th><th>Meaning</th><th>Typical fix</th></tr></thead><tbody><tr><td data-ui><code data-ui>E0001</code></td><td data-ui>Invalid character in source</td><td data-ui>Remove or replace the character</td></tr><tr><td data-ui><code data-ui>E0003</code></td><td data-ui>Unterminated literal or block comment</td><td data-ui>Close the string, char, or comment</td></tr><tr><td data-ui><code data-ui>E0005</code></td><td data-ui>Control-flow misuse (<code data-ui>break</code> outside a loop)</td><td data-ui>Move the statement inside the loop</td></tr><tr><td data-ui><code data-ui>E0010</code></td><td data-ui>Malformed literal (bad separator, suffix, exponent)</td><td data-ui>Rewrite the literal</td></tr><tr><td data-ui><code data-ui>E0201</code></td><td data-ui>Type mismatch, including missing <code data-ui>as</code></td><td data-ui>Convert explicitly or fix the annotation</td></tr><tr><td data-ui><code data-ui>E0204</code></td><td data-ui>Value <code data-ui>match</code> is non-exhaustive</td><td data-ui>Add the missing arms or <code data-ui>_</code></td></tr><tr><td data-ui><code data-ui>E0205</code></td><td data-ui>Write through immutable place</td><td data-ui>Use <code data-ui>Write&lt;T&gt;</code> bindings and <code data-ui>MutableReference&lt;T&gt;</code></td></tr><tr><td data-ui><code data-ui>E0301</code></td><td data-ui>Use of moved value, or move while borrowed</td><td data-ui>Clone explicitly or reorder the uses</td></tr><tr><td data-ui><code data-ui>E0302</code></td><td data-ui>Conflicting borrows, or assign while borrowed</td><td data-ui>End the borrow before writing</td></tr><tr><td data-ui><code data-ui>E0303</code></td><td data-ui>Dangling reference or ambiguous lifetime</td><td data-ui>Name the output lifetime explicitly</td></tr><tr><td data-ui><code data-ui>E0401</code></td><td data-ui>Unknown name, duplicate, or private access</td><td data-ui>Check spelling, imports, and <code data-ui>pub</code></td></tr><tr><td data-ui><code data-ui>E0601</code></td><td data-ui>Import cycle</td><td data-ui>Break the cycle between modules</td></tr><tr><td data-ui><code data-ui>E0602</code></td><td data-ui>Dotted import path</td><td data-ui>Use <code data-ui>::</code> separators</td></tr><tr><td data-ui><code data-ui>E0603</code></td><td data-ui>Missing entry point</td><td data-ui>Add <code data-ui>func main()</code> or top-level statements</td></tr><tr><td data-ui><code data-ui>E0604</code></td><td data-ui>Mode violation: statements under <code data-ui>mode exp</code>, or statements plus <code data-ui>func main</code></td><td data-ui>Delete one form or switch the mode header</td></tr><tr><td data-ui><code data-ui>E0701</code></td><td data-ui>Unresolved module file</td><td data-ui>Create the file or fix the path</td></tr><tr><td data-ui><code data-ui>E0702</code></td><td data-ui><code data-ui>?</code> outside a <code data-ui>Result</code>/<code data-ui>Option</code> function</td><td data-ui>Return <code data-ui>Result</code> or <code data-ui>match</code> instead</td></tr><tr><td data-ui><code data-ui>E0703</code></td><td data-ui>Allocation inside a <code data-ui>noalloc</code> function</td><td data-ui>Use <code data-ui>BoundedVec&lt;T, N&gt;</code>, <code data-ui>BoundedString&lt;N&gt;</code>, or a preallocated <code data-ui>MutableReference</code> buffer</td></tr><tr><td data-ui><code data-ui>E0800</code></td><td data-ui>Valid syntax, not yet supported</td><td data-ui>Follow the suggested alternative</td></tr><tr><td data-ui><code data-ui>W1002</code></td><td data-ui>Deprecated <code data-ui>print</code> (warning only)</td><td data-ui>Use <code data-ui>println</code></td></tr></tbody></table></div>
 <p>The table covers every code the compiler emits. Warnings like <code data-ui>W1002</code> never fail a build; every <code data-ui>E</code> code does.</p></section><section class="doc-section" id="scope" data-doc-section><h2>Scope</h2>
-<ul><li>Single C translation unit per program; local machine target.</li><li>0.2.0 analytical foundation: units of measure, audited joins, provenance, dual-number autodiff, deterministic <code data-ui>par_sum</code>, script mode, file I/O, CSV/JSON, statistics, plotting, and an interactive REPL.</li><li>0.3.0 modeling release: R-style formulas with contrasts, weighted fits, ANOVA plus diagnostics, a SQL subset over frames, validation contracts, window verbs, selection and causal helpers, meta-analysis, and LaTeX/HTML model tables.</li><li>Full test gates: 185 unit tests, 258/258 fixtures in debug and release, ASan/UBSan-clean output.</li><li>Nothing in earlier versions needs relearning: frames are owned values with borrowed views, missing data is explicit, and every fallible operation returns <code data-ui>Result</code>.</li><li>Deliberately absent: closures, traits, user generics, and methods beyond the builtins. Each is a tracked future phase, not an oversight, and E0800 marks the boundary at compile time.</li></ul>
+<ul><li>Single C translation unit per program; local machine target.</li><li>0.2.0 analytical foundation: units of measure, audited joins, provenance, dual-number autodiff, deterministic <code data-ui>par_sum</code>, script mode, file I/O, CSV/JSON, statistics, plotting, and an interactive REPL.</li><li>0.8.0 language release: unified <code data-ui>var</code> declarations with <code data-ui>Read&lt;T&gt;</code>/<code data-ui>Write&lt;T&gt;</code> permissions, Swift-inspired descriptive pointers &amp; references (<code data-ui>Pointer&lt;T&gt;</code>, <code data-ui>Reference&lt;T&gt;</code>, <code data-ui>MutableReference&lt;T&gt;</code>, <code data-ui>func</code>, <code data-ui>guard</code>, <code data-ui>switch</code>), Type-Directed Materialization (<code data-ui>[...]</code>), Bounded Storage (<code data-ui>BoundedVec&lt;T, N&gt;</code>, <code data-ui>BoundedString&lt;N&gt;</code>, <code data-ui>Vec&lt;T, Capacity&lt;N&gt;, Region&gt;</code>), compile-time <code data-ui>noalloc</code> allocation effect checking, and 68 external non-stdlib packages.</li><li>Full test gates: 185 unit tests, 258/258 fixtures in debug and release, ASan/UBSan-clean output.</li><li>Nothing in earlier versions needs relearning: frames are owned values with borrowed views, missing data is explicit, and every fallible operation returns <code data-ui>Result</code>.</li><li>Deliberately absent: closures, traits, user generics, and methods beyond the builtins. Each is a tracked future phase, not an oversight, and E0800 marks the boundary at compile time.</li></ul>
 <p>Copyright 2026 Kenneth Cho. All rights reserved. Source: <a href="https://github.com/Kenneth-Cho-InfoSec/cremona">GitHub</a>.</p></section>
   </article>
 </div>
