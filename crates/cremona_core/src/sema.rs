@@ -105,6 +105,8 @@ pub struct Checked {
     /// Every `unsafe` construct found in the program (filled by the pipeline
     /// so the CLI audit and `--deny-unsafe` share one traversal).
     pub unsafe_sites: Vec<crate::audit::UnsafeSite>,
+    /// Declared allocation regions (name -> byte capacity).
+    pub regions: HashMap<String, usize>,
 }
 
 /// Structural Copy analysis: an ADT is Copy iff all its fields/payloads are.
@@ -174,6 +176,12 @@ pub fn is_copy_ty(
         // `ArrayD` and `Array<T, N>` own their data buffers (see layout in
         // codegen).
         Ty::Generic { base, .. } if base == "ArrayD" || array_rank(base).is_some() => false,
+        // `BoundedString<N>` is an inline fixed buffer: Copy, no heap drop.
+        Ty::Generic { base, .. } if bounded_str_cap(base).is_some() => true,
+        // `BoundedVec<T, N>` is inline storage: Copy iff its element type is Copy.
+        Ty::Generic { base, args } if bounded_vec_cap(base).is_some() => {
+            args.first().map(|a| is_copy_ty(a, structs, enums)).unwrap_or(true)
+        }
         // Shared references are Copy; exclusive ones move.
         Ty::Reference { mutable, .. } => !mutable,
         Ty::Generic { args, .. } => args.iter().all(|a| is_copy_ty(a, structs, enums)),
@@ -235,7 +243,28 @@ pub fn check_with_files(
         dims: HashMap::new(),
         param_dims: HashMap::new(),
         foreign_decls: prog.foreign_decls.clone(),
+        regions: {
+            let mut r = HashMap::new();
+            r.insert("Arena".to_string(), 1024 * 1024);
+            r.insert("Stack".to_string(), 0);
+            r.insert("Heap".to_string(), 0);
+            r
+        },
+        fun_noalloc: HashMap::new(),
+        cur_noalloc: None,
     };
+    for reg in &program.regions {
+        if cx.regions.contains_key(&reg.name) {
+            cx.err(
+                "E0401",
+                reg.name_span,
+                format!("duplicate allocation region `{}`", reg.name),
+                None,
+            );
+        } else {
+            cx.regions.insert(reg.name.clone(), reg.bytes);
+        }
+    }
     // Builtin `ShapeError` for Vec kernels (user redefinition is E0401).
     cx.structs.insert(
         "ShapeError".to_string(),
@@ -296,6 +325,7 @@ pub fn check_with_files(
                 f.ret.clone(),
             ),
         );
+        cx.fun_noalloc.insert(f.id, f.noalloc);
     }
     // Rejected non-entry `main`s leave the joint program (downstream would
     // emit a second C `main` and check unchecked bodies).
@@ -372,6 +402,7 @@ pub fn check_with_files(
             dims: cx.dims,
             param_dims: pdims2,
             unsafe_sites: vec![],
+            regions: cx.regions,
         }),
         vec![],
     )
@@ -430,6 +461,12 @@ struct Cx {
     dims: HashMap<NodeId, Dim>,
     /// FunDecl id -> parameter dimensions (exported via `Checked`).
     param_dims: HashMap<NodeId, Vec<Dim>>,
+    /// Declared allocation regions (`name -> byte capacity`).
+    regions: HashMap<String, usize>,
+    /// FunDecl id -> whether function has `noalloc` effect contract.
+    fun_noalloc: HashMap<NodeId, bool>,
+    /// Active `noalloc` contract `(fn_name, span)` while checking a function body.
+    cur_noalloc: Option<(String, Span)>,
 }
 
 /// Operands for `check_binary` (bundled: clippy arity limit).
@@ -704,6 +741,10 @@ impl Cx {
         if idx_err {
             return None;
         }
+        let bt = match bt {
+            Ty::Reference { inner, .. } => inner.as_ref(),
+            other => other,
+        };
         match bt {
             Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
                 if indices.len() != 1 {
@@ -712,6 +753,26 @@ impl Cx {
                         span,
                         format!(
                             "Vec indexing takes exactly 1 index, found {}",
+                            indices.len()
+                        ),
+                        None,
+                    );
+                    return None;
+                }
+                Some(args[0].clone())
+            }
+            Ty::Generic { base, args }
+                if (bounded_vec_cap(base).is_some()
+                    || bounded_region_vec_info(base).is_some()
+                    || arena_vec_region(base).is_some())
+                    && args.len() == 1 =>
+            {
+                if indices.len() != 1 {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!(
+                            "collection indexing takes exactly 1 index, found {}",
                             indices.len()
                         ),
                         None,
@@ -807,7 +868,7 @@ impl Cx {
                     }
                     if let Ty::Reference { mutable, inner, .. } = &bt {
                         let has_value_field = match inner.as_ref() {
-                            Ty::Struct(sn) => self
+                Ty::Struct(sn) => self
                                 .structs
                                 .get(sn)
                                 .map(|d| d.fields.iter().any(|(f, _)| f == "value"))
@@ -828,7 +889,7 @@ impl Cx {
                     t => (t, bmut),
                 };
                 match bt {
-                    Ty::Struct(sn) => match self.structs.get(&sn).cloned() {
+                Ty::Struct(sn) => match self.structs.get(&sn).cloned() {
                         Some(def) => match def.fields.iter().find(|(f, _)| f == field) {
                             Some((_, fty)) => Some((fty.clone(), bmut, Dim::dimensionless())),
                             None => {
@@ -905,8 +966,12 @@ impl Cx {
                 if ty_has_error(&bt) {
                     return None;
                 }
-                let et = self.check_index_operands(*span, &bt, indices)?;
-                Some((et, bmut, Dim::dimensionless()))
+                let (inner_bt, eff_mut) = match &bt {
+                    Ty::Reference { inner, mutable, .. } => (inner.as_ref(), *mutable),
+                    other => (other, bmut),
+                };
+                let et = self.check_index_operands(*span, inner_bt, indices)?;
+                Some((et, eff_mut, Dim::dimensionless()))
             }
         }
     }
@@ -1274,12 +1339,53 @@ impl Cx {
                 || base == "Idx"
                 || base == "Pair"
                 || array_rank(base).is_some()
+                || bounded_vec_cap(base).is_some()
+                || bounded_str_cap(base).is_some()
+                || bounded_region_vec_info(base).is_some()
+                || arena_vec_region(base).is_some()
             {
                 for a in args {
                     self.record_ty(a);
                 }
                 let key = Self::inst_key(base, args);
-                self.generic_insts.insert(key, (base.clone(), args.clone()));
+                let is_new = self
+                    .generic_insts
+                    .insert(key, (base.clone(), args.clone()))
+                    .is_none();
+                if !is_new {
+                    return;
+                }
+                if (bounded_vec_cap(base).is_some() || bounded_region_vec_info(base).is_some())
+                    && args.len() == 1
+                {
+                    self.record_ty(&Ty::Generic {
+                        base: "Option".to_string(),
+                        args: vec![args[0].clone()],
+                    });
+                    self.record_ty(&Ty::Generic {
+                        base: "Result".to_string(),
+                        args: vec![Ty::Unit, Ty::Str],
+                    });
+                }
+                if arena_vec_region(base).is_some() && args.len() == 1 {
+                    self.record_ty(&Ty::Generic {
+                        base: "Option".to_string(),
+                        args: vec![args[0].clone()],
+                    });
+                }
+                if bounded_str_cap(base).is_some() && args.is_empty() {
+                    self.record_ty(&Ty::Generic {
+                        base: "Result".to_string(),
+                        args: vec![Ty::Unit, Ty::Str],
+                    });
+                    self.record_ty(&Ty::Generic {
+                        base: "Result".to_string(),
+                        args: vec![
+                            Ty::Generic { base: base.clone(), args: vec![] },
+                Ty::Str,
+                        ],
+                    });
+                }
                 // `StringIndex` helpers use `Vec<String>` for `keys` and
                 // `Option<Int64>` for `get`, so both layouts must exist even
                 // when only the index type appears in the program.
@@ -1483,10 +1589,45 @@ impl Cx {
                         );
                         Ty::Error
                     }
-                    _ if array_rank(base).is_some() && resolved.len() == 1 => {
+                    _ if (array_rank(base).is_some()
+                        || bounded_vec_cap(base).is_some()
+                        || bounded_region_vec_info(base).is_some()
+                        || arena_vec_region(base).is_some())
+                        && resolved.len() == 1 =>
+                    {
+                        if let Some((_, region)) = bounded_region_vec_info(base) {
+                            if !self.regions.contains_key(region) {
+                                self.err(
+                                    "E0201",
+                                    span,
+                                    format!("unknown allocation region `{}`", region),
+                                    Some(format!("declare `region {};` at top level or use `Arena`/`Stack`/`Heap`", region)),
+                                );
+                                return Ty::Error;
+                            }
+                        }
+                        if let Some(region) = arena_vec_region(base) {
+                            if !self.regions.contains_key(region) {
+                                self.err(
+                                    "E0201",
+                                    span,
+                                    format!("unknown allocation region `{}`", region),
+                                    Some(format!("declare `region {};` at top level or use `Arena`/`Stack`/`Heap`", region)),
+                                );
+                                return Ty::Error;
+                            }
+                        }
                         let t = Ty::Generic {
                             base: base.clone(),
                             args: resolved,
+                        };
+                        self.record_ty(&t);
+                        t
+                    }
+                    _ if bounded_str_cap(base).is_some() && resolved.is_empty() => {
+                        let t = Ty::Generic {
+                            base: base.clone(),
+                            args: vec![],
                         };
                         self.record_ty(&t);
                         t
@@ -2193,8 +2334,30 @@ impl Cx {
         }
     }
 
+    /// Enforce the `noalloc` compile-time allocation effect contract.
+    /// When `cur_noalloc` is active, any operation that allocates on the heap or
+    /// reserves new region memory (directly or via a non-`noalloc` callee) is
+    /// rejected with `E0703`.
+    fn check_alloc_effect(&mut self, span: Span, what: &str) {
+        if let Some((fn_name, _)) = self.cur_noalloc.clone() {
+            self.err(
+                "E0703",
+                span,
+                format!(
+                    "allocation not allowed inside `noalloc` function `{}` ({})",
+                    fn_name, what
+                ),
+                Some("use `BoundedVec<T, N>`, `BoundedString<N>`, or mutate a preallocated buffer via `MutableReference`".into()),
+            );
+        }
+    }
+
     fn check_fun(&mut self, f: &FunDecl) {
         self.set_mod(&f.module.clone());
+        let saved_noalloc = self.cur_noalloc.take();
+        if f.noalloc {
+            self.cur_noalloc = Some((f.name.clone(), f.noalloc_span.unwrap_or(f.span)));
+        }
         // main signature validation
         if f.name == "main" {
             if !f.params.is_empty() {
@@ -2261,7 +2424,9 @@ impl Cx {
             );
             self.param_dim_push(f.id, pdim);
         }
+        let saved_exp = self.expected.replace(f.ret.clone());
         let (body_ty, flow) = self.check_block(&f.body, &f.ret);
+        self.expected = saved_exp;
         // Tail/unit coherence: block type must equal declared return, unless the
         // block diverges (ends in unconditional `return`, which coerces to any type).
         // (`break`/`continue` at top level already errored; only Normal must match.)
@@ -2316,6 +2481,7 @@ impl Cx {
             }
         }
         self.locals.pop();
+        self.cur_noalloc = saved_noalloc;
     }
 
     /// Returns (block type, exit flow). A block ending in unconditional `return`
@@ -2323,6 +2489,7 @@ impl Cx {
     /// `break`/`continue` evaluate to `()` (they only occur inside loop bodies).
     fn check_block(&mut self, b: &Block, ret_ty: &Ty) -> (Ty, Flow) {
         self.locals.push(HashMap::new());
+        let saved_exp = self.expected.take();
         let mut flow = Flow::Normal;
         for s in &b.stmts {
             if flow.diverged() {
@@ -2336,6 +2503,7 @@ impl Cx {
             }
             flow = self.check_stmt(s, ret_ty);
         }
+        self.expected = saved_exp.clone();
         let tail_ty = match &b.tail {
             Some(e) => {
                 if flow.diverged() {
@@ -2353,6 +2521,7 @@ impl Cx {
             None if matches!(flow, Flow::Return) => ret_ty.clone(),
             None => Ty::Unit,
         };
+        self.expected = saved_exp;
         self.types.insert(b.id, tail_ty.clone());
         let bdim = match &b.tail {
             Some(e) => self.dim_of(e.id),
@@ -2694,8 +2863,21 @@ impl Cx {
                     ForIter::Each { vec } => {
                         let wt = self.check_expr(vec);
                         match wt {
-                            Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
-                                args[0].clone()
+                            Ty::Generic { base, args }
+                                if (base == "Vec"
+                                    || bounded_vec_cap(&base).is_some()
+                                    || bounded_region_vec_info(&base).is_some()
+                                    || arena_vec_region(&base).is_some())
+                                    && args.len() == 1 =>
+                            {
+                                let elem = args[0].clone();
+                                if !is_copy_ty(&elem, &self.structs, &self.enums) {
+                                    self.check_alloc_effect(
+                                        vec.span,
+                                        "cloning non-Copy elements during `for` iteration",
+                                    );
+                                }
+                                elem
                             }
                             _ => {
                                 if !ty_has_error(&wt) {
@@ -2912,7 +3094,36 @@ impl Cx {
             }
             ExprKind::Float(_) => Ty::Float64,
             ExprKind::Bool(_) => Ty::Bool,
-            ExprKind::Str(_) => Ty::Str,
+            ExprKind::Str(s) => {
+                if let Some(Ty::Generic { base, args }) = &self.expected {
+                    if let Some(cap) = bounded_str_cap(base) {
+                        if args.is_empty() {
+                            let base_owned = base.clone();
+                            if s.len() > cap {
+                                self.err(
+                                    "E0201",
+                                    e.span,
+                                    format!(
+                                        "string literal of {} bytes exceeds `BoundedString<{}>` capacity {}",
+                                        s.len(),
+                                        cap,
+                                        cap
+                                    ),
+                                    None,
+                                );
+                            }
+                            let bt = Ty::Generic {
+                                base: base_owned,
+                                args: vec![],
+                            };
+                            self.record_ty(&bt);
+                            return self.insert(e.id, bt);
+                        }
+                    }
+                }
+                self.check_alloc_effect(e.span, "constructing heap-allocated `String` literal");
+                Ty::Str
+            }
             ExprKind::Var(name) => {
                 match self.lookup(name) {
                     Some(l) => {
@@ -3268,6 +3479,7 @@ impl Cx {
                     self.insert(e.id, t.clone());
                     return t;
                 } else if base == "Arena" {
+                    self.check_alloc_effect(e.span, "constructing `Arena`");
                     // `Arena<T>::new()`.
                     if method != "new" {
                         self.err(
@@ -3345,6 +3557,174 @@ impl Cx {
                     let t = Ty::Generic {
                         base: "Result".to_string(),
                         args: vec![Ty::Str, Ty::Str],
+                    };
+                    self.record_ty(&t);
+                    self.insert(e.id, t.clone());
+                    return t;
+                } else if let Some(cap) = bounded_vec_cap(&base) {
+                    if method != "new" {
+                        self.err(
+                            "E0401",
+                            *method_span,
+                            format!("unknown associated function `{}`", method),
+                            Some("available: new".into()),
+                        );
+                        return Ty::Error;
+                    }
+                    if type_args.len() != 1 {
+                        self.err(
+                            "E0201",
+                            *base_span,
+                            format!(
+                                "`BoundedVec` needs 1 type argument and 1 capacity, found {} type arguments",
+                                type_args.len()
+                            ),
+                            None,
+                        );
+                        return Ty::Error;
+                    }
+                    if !args.is_empty() {
+                        self.err("E0201", *method_span, "`BoundedVec::new` takes no arguments", None);
+                    }
+                    let elem = self.resolve_ty(&type_args[0], *base_span);
+                    let t = Ty::Generic {
+                        base: format!("BoundedVec{}", cap),
+                        args: vec![elem],
+                    };
+                    self.record_ty(&t);
+                    self.insert(e.id, t.clone());
+                    return t;
+                } else if let Some(cap) = bounded_str_cap(&base) {
+                    if !type_args.is_empty() {
+                        self.err("E0201", *base_span, "`BoundedString` takes only a capacity argument", None);
+                    }
+                    let bstr_ty = Ty::Generic {
+                        base: format!("BoundedString{}", cap),
+                        args: vec![],
+                    };
+                    self.record_ty(&bstr_ty);
+                    match method.as_str() {
+                        "new" => {
+                            if !args.is_empty() {
+                                self.err("E0201", *method_span, "`BoundedString::new` takes no arguments", None);
+                            }
+                            self.insert(e.id, bstr_ty.clone());
+                            return bstr_ty;
+                        }
+                        "from_str" => {
+                            if args.len() != 1 {
+                                self.err("E0201", *method_span, "`BoundedString::from_str` takes 1 argument", None);
+                            } else {
+                                let at = self.check_expr(&args[0]);
+                                let ok = matches!(&at, Ty::Reference { inner, .. } if **inner == Ty::Str)
+                                    || at == Ty::Str;
+                                if !ok && !ty_has_error(&at) {
+                                    self.err(
+                                        "E0201",
+                                        args[0].span,
+                                        format!("`BoundedString::from_str` expects Reference<String> or String, found {}", at.name()),
+                                        None,
+                                    );
+                                }
+                            }
+                            let res = Ty::Generic {
+                                base: "Result".to_string(),
+                                args: vec![bstr_ty, Ty::Str],
+                            };
+                            self.record_ty(&res);
+                            self.insert(e.id, res.clone());
+                            return res;
+                        }
+                        _ => {
+                            self.err(
+                                "E0401",
+                                *method_span,
+                                format!("unknown associated function `BoundedString<{}>::{}`", cap, method),
+                                Some("available: new, from_str".into()),
+                            );
+                            return Ty::Error;
+                        }
+                    }
+                } else if let Some((cap, region)) = bounded_region_vec_info(&base) {
+                    if !self.regions.contains_key(region) {
+                        self.err(
+                            "E0201",
+                            *base_span,
+                            format!("unknown allocation region `{}`", region),
+                            Some(format!("declare `region {};` at top level", region)),
+                        );
+                        return Ty::Error;
+                    }
+                    self.check_alloc_effect(e.span, &format!("preallocating in region `{}`", region));
+                    if method != "new" {
+                        self.err(
+                            "E0401",
+                            *method_span,
+                            format!("unknown associated function `{}`", method),
+                            Some("available: new".into()),
+                        );
+                        return Ty::Error;
+                    }
+                    if type_args.len() != 1 {
+                        self.err(
+                            "E0201",
+                            *base_span,
+                            "`Vec<T, Capacity<N>, Region>` needs 1 element type".to_string(),
+                            None,
+                        );
+                        return Ty::Error;
+                    }
+                    if !args.is_empty() {
+                        self.err("E0201", *method_span, "`new` takes no arguments", None);
+                    }
+                    let elem = self.resolve_ty(&type_args[0], *base_span);
+                    let t = Ty::Generic {
+                        base: format!("BoundedRegionVec_{}_{}", cap, region),
+                        args: vec![elem],
+                    };
+                    self.record_ty(&t);
+                    self.insert(e.id, t.clone());
+                    return t;
+                } else if let Some(region) = arena_vec_region(&base) {
+                    if !self.regions.contains_key(region) {
+                        self.err(
+                            "E0201",
+                            *base_span,
+                            format!("unknown allocation region `{}`", region),
+                            Some(format!("declare `region {};` at top level", region)),
+                        );
+                        return Ty::Error;
+                    }
+                    self.check_alloc_effect(e.span, &format!("allocating in region `{}`", region));
+                    if type_args.len() != 1 {
+                        self.err("E0201", *base_span, "`Vec<T, Region>` needs 1 element type", None);
+                        return Ty::Error;
+                    }
+                    match method.as_str() {
+                        "new" => {
+                            if !args.is_empty() {
+                                self.err("E0201", *method_span, "`new` takes no arguments", None);
+                            }
+                        }
+                        "with_capacity" => {
+                            if args.len() != 1 {
+                                self.err("E0201", *method_span, "`with_capacity` takes 1 argument", None);
+                            } else {
+                                let at = self.check_expr(&args[0]);
+                                if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+                                    self.err("E0201", args[0].span, format!("`with_capacity` expects integer, found {}", at.name()), None);
+                                }
+                            }
+                        }
+                        _ => {
+                            self.err("E0401", *method_span, format!("unknown associated function `{}`", method), Some("available: new, with_capacity".into()));
+                            return Ty::Error;
+                        }
+                    }
+                    let elem = self.resolve_ty(&type_args[0], *base_span);
+                    let t = Ty::Generic {
+                        base: format!("ArenaVec_{}", region),
+                        args: vec![elem],
                     };
                     self.record_ty(&t);
                     self.insert(e.id, t.clone());
@@ -3442,6 +3822,7 @@ impl Cx {
                     }
                 }
                 let elem = type_args[0].clone();
+                self.check_alloc_effect(e.span, "`Vec::with_capacity` heap allocation");
                 self.record_vec_inst(&elem);
                 let t = Ty::Generic {
                     base: "Vec".to_string(),
@@ -3459,8 +3840,8 @@ impl Cx {
                 );
                 let (lt, rt) = if is_cmp {
                     let saved_exp = self.expected.take();
-                    let lhs_lit = matches!(lhs.kind, ExprKind::Int(_) | ExprKind::Float(_));
-                    let rhs_lit = matches!(rhs.kind, ExprKind::Int(_) | ExprKind::Float(_));
+                    let lhs_lit = matches!(lhs.kind, ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_));
+                    let rhs_lit = matches!(rhs.kind, ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_));
                     let pair = if lhs_lit && !rhs_lit {
                         let rt = self.check_expr(rhs);
                         let saved = self.expected.replace(rt.clone());
@@ -3683,6 +4064,7 @@ impl Cx {
                 then_b,
                 else_b,
             } => {
+                let saved_exp = self.expected.take();
                 let ct = self.check_expr(cond);
                 if ct != Ty::Bool && !ty_has_error(&ct) {
                     self.err(
@@ -3704,13 +4086,17 @@ impl Cx {
                         );
                         // still check then-branch for error cascade reduction
                         self.check_block(then_b, &Ty::Unit);
+                        self.expected = saved_exp;
                         return self.insert(e.id, Ty::Error);
                     }
                 };
                 // Check arms in a scratch Unit-return context? Arms must not contain bare `return`
                 // mismatches — reuse enclosing? We don't track enclosing ret here; approximate:
+                self.expected = saved_exp.clone();
                 let (t1, d1) = self.check_block_expr(then_b);
+                self.expected = saved_exp.clone();
                 let (t2, d2) = self.check_block_expr(els);
+                self.expected = saved_exp;
                 let dim1 = self.dim_of(then_b.id);
                 let dim2 = self.dim_of(els.id);
                 match (d1, d2) {
@@ -4011,7 +4397,7 @@ impl Cx {
                     }
                 };
                 match payload {
-                    Ty::Struct(sn) => match self.structs.get(&sn).cloned() {
+                Ty::Struct(sn) => match self.structs.get(&sn).cloned() {
                         Some(def) => match def.fields.iter().find(|(f, _)| f == field) {
                             Some((_, fty)) => {
                                 let key = Self::inst_key("Option", std::slice::from_ref(fty));
@@ -4109,13 +4495,36 @@ impl Cx {
                     }
                 }
             }
-            ExprKind::VecRepeat { value, len: _ } => {
-                let exp_elem: Option<Ty> = match &self.expected {
+            ExprKind::VecRepeat { value, len } => {
+                let (target_base_opt, bounded_cap, exp_elem): (Option<String>, Option<usize>, Option<Ty>) = match &self.expected {
                     Some(Ty::Generic { base, args }) if base == "Vec" && args.len() == 1 => {
-                        Some(args[0].clone())
+                        (Some("Vec".to_string()), None, Some(args[0].clone()))
                     }
-                    _ => None,
+                    Some(Ty::Generic { base, args }) if base == "Array1" && args.len() == 1 => {
+                        (Some("Array1".to_string()), None, Some(args[0].clone()))
+                    }
+                    Some(Ty::Generic { base, args })
+                        if bounded_vec_cap(base).is_some() && args.len() == 1 =>
+                    {
+                        (Some(base.clone()), bounded_vec_cap(base), Some(args[0].clone()))
+                    }
+                    Some(Ty::Generic { base, args })
+                        if bounded_region_vec_info(base).is_some() && args.len() == 1 =>
+                    {
+                        let cap = bounded_region_vec_info(base).map(|(c, _)| c);
+                        (Some(base.clone()), cap, Some(args[0].clone()))
+                    }
+                    Some(Ty::Generic { base, args })
+                        if arena_vec_region(base).is_some() && args.len() == 1 =>
+                    {
+                        (Some(base.clone()), None, Some(args[0].clone()))
+                    }
+                    _ => (None, None, None),
                 };
+                let target_base = target_base_opt.unwrap_or_else(|| "Vec".to_string());
+                if bounded_vec_cap(&target_base).is_none() {
+                    self.check_alloc_effect(e.span, &format!("constructing `{}` collection", target_base));
+                }
                 let saved_exp = self.expected.clone();
                 if let Some(t) = exp_elem.clone() {
                     self.expected = Some(t);
@@ -4127,28 +4536,48 @@ impl Cx {
                         "E0201",
                         value.span,
                         format!(
-                            "`vec![value; n]` requires a copyable element type, found {}",
+                            "`[value; n]` requires a copyable element type, found {}",
                             t.name()
                         ),
                         None,
                     );
+                }
+                if let Some(cap) = bounded_cap {
+                    if *len > cap {
+                        self.err(
+                            "E0201",
+                            e.span,
+                            format!(
+                                "bounded collection capacity {} exceeded: literal has {} elements",
+                                cap,
+                                len
+                            ),
+                            None,
+                        );
+                    }
                 }
                 let vt = if let Some(exp) = exp_elem {
                     if exp != t && !ty_has_error(&exp) && !ty_has_error(&t) {
                         self.err(
                             "E0201",
                             value.span,
-                            format!("expected Vec<{}>, found Vec<{}>", exp.name(), t.name()),
+                            format!(
+                                "expected {}<{}>, found {}<{}>",
+                                target_base,
+                                exp.name(),
+                                target_base,
+                                t.name()
+                            ),
                             None,
                         );
                     }
                     Ty::Generic {
-                        base: "Vec".to_string(),
+                        base: target_base,
                         args: vec![exp],
                     }
                 } else {
                     Ty::Generic {
-                        base: "Vec".to_string(),
+                        base: target_base,
                         args: vec![t],
                     }
                 };
@@ -4156,19 +4585,56 @@ impl Cx {
                 vt
             }
             ExprKind::VecMacro { elems } => {
-                // Element type from the annotation when present, else inferred
-                // from the first element (empty literals need annotation).
-                let exp_elem: Option<Ty> = match &self.expected {
+                // Element type and storage representation come from the destination type
+                // (Type-Directed Materialization), or default to `Vec<T>` when unannotated.
+                let (target_base_opt, bounded_cap, exp_elem): (Option<String>, Option<usize>, Option<Ty>) = match &self.expected {
                     Some(Ty::Generic { base, args }) if base == "Vec" && args.len() == 1 => {
-                        Some(args[0].clone())
+                        (Some("Vec".to_string()), None, Some(args[0].clone()))
                     }
-                    _ => None,
+                    Some(Ty::Generic { base, args }) if base == "Array1" && args.len() == 1 => {
+                        (Some("Array1".to_string()), None, Some(args[0].clone()))
+                    }
+                    Some(Ty::Generic { base, args })
+                        if bounded_vec_cap(base).is_some() && args.len() == 1 =>
+                    {
+                        (Some(base.clone()), bounded_vec_cap(base), Some(args[0].clone()))
+                    }
+                    Some(Ty::Generic { base, args })
+                        if bounded_region_vec_info(base).is_some() && args.len() == 1 =>
+                    {
+                        let cap = bounded_region_vec_info(base).map(|(c, _)| c);
+                        (Some(base.clone()), cap, Some(args[0].clone()))
+                    }
+                    Some(Ty::Generic { base, args })
+                        if arena_vec_region(base).is_some() && args.len() == 1 =>
+                    {
+                        (Some(base.clone()), None, Some(args[0].clone()))
+                    }
+                    _ => (None, None, None),
                 };
+                if let Some(cap) = bounded_cap {
+                    if elems.len() > cap {
+                        self.err(
+                            "E0201",
+                            e.span,
+                            format!(
+                                "bounded collection capacity {} exceeded: literal has {} elements",
+                                cap,
+                                elems.len()
+                            ),
+                            None,
+                        );
+                    }
+                }
+                let target_base = target_base_opt.unwrap_or_else(|| "Vec".to_string());
+                if bounded_vec_cap(&target_base).is_none() {
+                    self.check_alloc_effect(e.span, &format!("constructing `{}` collection", target_base));
+                }
                 if elems.is_empty() {
                     match exp_elem {
                         Some(t) => {
                             let vt = Ty::Generic {
-                                base: "Vec".to_string(),
+                                base: target_base,
                                 args: vec![t],
                             };
                             self.record_ty(&vt);
@@ -4178,7 +4644,7 @@ impl Cx {
                             self.err(
                                 "E0201",
                                 e.span,
-                                "`vec![]` needs an expected `Vec<T>` type; annotate the binding",
+                                "`vec![]` needs an expected `Vec<T>` or `BoundedVec<T, N>` type; annotate the binding",
                                 None,
                             );
                             Ty::Error
@@ -4233,17 +4699,17 @@ impl Cx {
                             self.err(
                                 "E0201",
                                 e.span,
-                                format!("expected Vec<{}>, found Vec<{}>", exp.name(), t0.name()),
+                                format!("expected {}<{}>, found {}<{}>", target_base, exp.name(), target_base, t0.name()),
                                 None,
                             );
                         }
                         Ty::Generic {
-                            base: "Vec".to_string(),
+                            base: target_base,
                             args: vec![exp],
                         }
                     } else {
                         Ty::Generic {
-                            base: "Vec".to_string(),
+                            base: target_base,
                             args: vec![t0],
                         }
                     };
@@ -4278,6 +4744,27 @@ impl Cx {
                             );
                         }
                     }
+                }
+                let ref_mut = match &rt {
+                    Ty::Reference { mutable, .. } => Some(*mutable),
+                    _ => None,
+                };
+                let rt = match rt {
+                    Ty::Reference { inner, .. } => *inner,
+                    other => other,
+                };
+                if ref_mut == Some(false)
+                    && matches!(
+                        method.as_str(),
+                        "push" | "pop" | "clear" | "push_str" | "reserve" | "resize" | "fill" | "copy_from" | "sort"
+                    )
+                {
+                    self.err(
+                        "E0205",
+                        *method_span,
+                        format!("cannot call mutating method `{}` through read-only `Reference`", method),
+                        Some("use `MutableReference<T>` (`borrow_mut`) instead".into()),
+                    );
                 }
                 match rt {
                     Ty::Generic { base, args } if base == "Pair" && args.len() == 1 => {
@@ -4321,8 +4808,76 @@ impl Cx {
                     }
                     Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
                         let elem = args[0].clone();
+                        if !matches!(method.as_str(), "len" | "capacity" | "is_empty" | "clear" | "pop") {
+                            if method != "get" || !is_copy_ty(&elem, &self.structs, &self.enums) {
+                                self.check_alloc_effect(*method_span, &format!("`Vec.{}` allocation", method));
+                            }
+                        }
                         let t =
                             self.check_vec_method(e.span, &elem, method, *method_span, call_args);
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args }
+                        if bounded_region_vec_info(&base).is_some() && args.len() == 1 =>
+                    {
+                        let (cap, _) = bounded_region_vec_info(&base).unwrap();
+                        let elem = args[0].clone();
+                        if method == "get" && !is_copy_ty(&elem, &self.structs, &self.enums) {
+                            self.check_alloc_effect(*method_span, "cloning non-Copy element in `get`");
+                        }
+                        let t = self.check_bounded_vec_method(
+                            e.span,
+                            cap,
+                            &elem,
+                            method,
+                            *method_span,
+                            call_args,
+                        );
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args }
+                        if arena_vec_region(&base).is_some() && args.len() == 1 =>
+                    {
+                        let elem = args[0].clone();
+                        if !matches!(method.as_str(), "len" | "capacity" | "is_empty" | "clear" | "pop") {
+                            if method != "get" || !is_copy_ty(&elem, &self.structs, &self.enums) {
+                                self.check_alloc_effect(*method_span, &format!("arena vector `.{}` allocation", method));
+                            }
+                        }
+                        let t =
+                            self.check_vec_method(e.span, &elem, method, *method_span, call_args);
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args }
+                        if bounded_vec_cap(&base).is_some() && args.len() == 1 =>
+                    {
+                        let cap = bounded_vec_cap(&base).unwrap();
+                        let elem = args[0].clone();
+                        let t = self.check_bounded_vec_method(
+                            e.span,
+                            cap,
+                            &elem,
+                            method,
+                            *method_span,
+                            call_args,
+                        );
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args }
+                        if bounded_str_cap(&base).is_some() && args.is_empty() =>
+                    {
+                        let cap = bounded_str_cap(&base).unwrap();
+                        let t = self.check_bounded_str_method(
+                            e.span,
+                            cap,
+                            method,
+                            *method_span,
+                            call_args,
+                        );
                         self.record_ty(&t);
                         t
                     }
@@ -4363,7 +4918,7 @@ impl Cx {
                         self.record_ty(&t);
                         t
                     }
-                    Ty::Str => {
+                Ty::Str => {
                         let t = self.check_str_method(e.span, method, *method_span, call_args);
                         self.record_ty(&t);
                         t
@@ -4514,14 +5069,14 @@ impl Cx {
                     );
                     return self.insert(
                         e.id,
-                        Ty::Struct(qname.clone().unwrap_or_else(|| name.clone())),
+                Ty::Struct(qname.clone().unwrap_or_else(|| name.clone())),
                     );
                 }
                 if fields.is_empty() && def.fields.is_empty() {
                     // Unit struct `Empty {}`.
                     return self.insert(
                         e.id,
-                        Ty::Struct(qname.clone().unwrap_or_else(|| name.clone())),
+                Ty::Struct(qname.clone().unwrap_or_else(|| name.clone())),
                     );
                 }
                 // Duplicate + unknown + missing checks.
@@ -4596,7 +5151,7 @@ impl Cx {
             } => {
                 let bt = self.check_expr(base);
                 match bt {
-                    Ty::Struct(sn) => match self.structs.get(&sn).cloned() {
+                Ty::Struct(sn) => match self.structs.get(&sn).cloned() {
                         Some(def) => match def.fields.iter().find(|(f, _)| f == field) {
                             Some((_, fty)) => fty.clone(),
                             None => {
@@ -4632,7 +5187,7 @@ impl Cx {
                         // Primary `.value` deref when inner is not a struct with a `value` field.
                         if field == "value" {
                             let has_value_field = match inner.as_ref() {
-                                Ty::Struct(sn) => self
+                Ty::Struct(sn) => self
                                     .structs
                                     .get(sn)
                                     .map(|d| d.fields.iter().any(|(f, _)| f == "value"))
@@ -4645,7 +5200,7 @@ impl Cx {
                         }
                         // Auto-deref for field access through references.
                         match inner.as_ref() {
-                            Ty::Struct(sn) => match self.structs.get(sn).cloned() {
+                Ty::Struct(sn) => match self.structs.get(sn).cloned() {
                                 Some(def) => match def.fields.iter().find(|(f, _)| f == field) {
                                     Some((_, fty)) => fty.clone(),
                                     None => {
@@ -4846,6 +5401,7 @@ impl Cx {
 
     fn check_block_expr(&mut self, b: &Block) -> (Ty, bool) {
         self.locals.push(HashMap::new());
+        let saved_exp = self.expected.clone();
         let mut diverged = false;
         for s in &b.stmts {
             // `return` inside expression-if arms: check loosely (must match Unit ctx is wrong...).
@@ -4865,11 +5421,13 @@ impl Cx {
                 self.check_stmt_noret(s, &dummy);
             }
         }
+        self.expected = saved_exp.clone();
         let t = match &b.tail {
             Some(e) => self.check_expr(e),
             None if diverged => Ty::Unit,
             None => Ty::Unit,
         };
+        self.expected = saved_exp;
         self.types.insert(b.id, t.clone());
         // Block dimension follows its tail (for `if`/`match` arm agreement).
         let bd = match &b.tail {
@@ -5905,6 +6463,7 @@ impl Cx {
         ret_ty: &Ty,
         value: bool,
     ) -> (Ty, Dim) {
+        let saved_exp = self.expected.take();
         let st = self.check_expr(scrutinee);
         // Hopeless category error (e.g. `5 ?? 6` desugar): variant patterns
         // against a concrete non-enum scrutinee can never match. Diagnose
@@ -5913,7 +6472,13 @@ impl Cx {
             Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool | Ty::Str | Ty::Unit | Ty::Struct(_) => {
                 true
             }
-            Ty::Generic { base, .. } => base == "Vec" || base == "Mat" || base == "Factor",
+            Ty::Generic { base, .. } => {
+                base == "Vec"
+                    || base == "Mat"
+                    || base == "Factor"
+                    || bounded_vec_cap(base).is_some()
+                    || bounded_str_cap(base).is_some()
+            }
             _ => false,
         };
         if hopeless && arms.iter().any(|a| matches!(&a.pat, Pat::Variant { .. })) {
@@ -5923,6 +6488,7 @@ impl Cx {
                 format!("cannot match on {} with variant patterns", st.name()),
                 Some("match on an enum, `Option`, `Result`, or `Missing` value".into()),
             );
+            self.expected = saved_exp;
             return (Ty::Error, Dim::dimensionless());
         }
         let mut first_ty: Option<Ty> = None;
@@ -5944,7 +6510,9 @@ impl Cx {
                 }
             }
             if value {
+                self.expected = saved_exp.clone();
                 let _ = self.check_block_expr(&arm.body);
+                self.expected = None;
             } else {
                 let (bt, bflow) = self.check_block(&arm.body, ret_ty);
                 if matches!(bflow, Flow::Normal) && bt != Ty::Unit && !ty_has_error(&bt) {
@@ -6005,6 +6573,7 @@ impl Cx {
             }
             self.locals.pop();
         }
+        self.expected = saved_exp;
         if value {
             let cov: Vec<(Pat, bool)> = arms
                 .iter()
@@ -6093,6 +6662,7 @@ impl Cx {
         };
         match method {
             "alloc" => {
+                self.check_alloc_effect(method_span, "`Arena.alloc` allocation");
                 if args.len() != 1 {
                     self.err("E0201", method_span, "`alloc` takes exactly 1 argument", None);
                     return idx_ty;
@@ -8679,6 +9249,7 @@ impl Cx {
                 );
             }
         };
+        self.check_alloc_effect(span, &format!("calling allocating builtin `{}`", name));
         let t = match name {
             "read_file" => {
                 expect(self, 0, &Ty::Str, "path");
@@ -8736,6 +9307,14 @@ impl Cx {
             }
             Ty::Generic { base, args } if base == "Mat" => args.is_empty(),
             Ty::Generic { base, args } if base == "Factor" => args.is_empty(),
+            Ty::Generic { base, args } if bounded_str_cap(base).is_some() => args.is_empty(),
+            Ty::Generic { base, args }
+                if bounded_vec_cap(base).is_some()
+                    || bounded_region_vec_info(base).is_some()
+                    || arena_vec_region(base).is_some() =>
+            {
+                args.len() == 1 && Self::printable(&args[0])
+            }
             _ => false,
         }
     }
@@ -8745,7 +9324,13 @@ impl Cx {
     fn record_print_insts(ty: &Ty, out: &mut std::collections::HashSet<String>) {
         match ty {
             Ty::Generic { base, args }
-                if base == "Vec" || base == "Option" || base == "Result" || base == "Missing" =>
+                if base == "Vec"
+                    || base == "Option"
+                    || base == "Result"
+                    || base == "Missing"
+                    || bounded_vec_cap(base).is_some()
+                    || bounded_region_vec_info(base).is_some()
+                    || arena_vec_region(base).is_some() =>
             {
                 out.insert(Self::inst_key(base, args));
                 for a in args {
@@ -8758,7 +9343,164 @@ impl Cx {
             Ty::Generic { base, args } if base == "Factor" => {
                 out.insert(Self::inst_key(base, args));
             }
+            Ty::Generic { base, args } if bounded_str_cap(base).is_some() => {
+                out.insert(Self::inst_key(base, args));
+            }
             _ => {}
+        }
+    }
+
+    fn check_bounded_vec_method(
+        &mut self,
+        span: Span,
+        cap: usize,
+        elem: &Ty,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        let opt_of = |t: Ty| Ty::Generic {
+            base: "Option".to_string(),
+            args: vec![t],
+        };
+        let res_unit_str = || Ty::Generic {
+            base: "Result".to_string(),
+            args: vec![Ty::Unit, Ty::Str],
+        };
+        match method {
+            "len" | "capacity" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, format!("`{}` takes no arguments", method), None);
+                }
+                Ty::Int64
+            }
+            "is_empty" | "is_full" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, format!("`{}` takes no arguments", method), None);
+                }
+                Ty::Bool
+            }
+            "clear" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, "`clear` takes no arguments", None);
+                }
+                Ty::Unit
+            }
+            "push" => {
+                if args.len() != 1 {
+                    self.err("E0201", span, "`push` takes exactly 1 argument", None);
+                } else {
+                    let saved_exp = self.expected.replace(elem.clone());
+                    let at = self.check_expr(&args[0]);
+                    self.expected = saved_exp;
+                    if at != *elem && !ty_has_error(&at) && !ty_has_error(elem) {
+                        self.err(
+                            "E0201",
+                            args[0].span,
+                            format!("`push` expects {}, found {}", elem.name(), at.name()),
+                            None,
+                        );
+                    }
+                }
+                res_unit_str()
+            }
+            "pop" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, "`pop` takes no arguments", None);
+                }
+                opt_of(elem.clone())
+            }
+            "get" => {
+                if args.len() != 1 {
+                    self.err("E0201", span, "`get` takes exactly 1 argument", None);
+                } else {
+                    let at = self.check_expr(&args[0]);
+                    if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+                        self.err(
+                            "E0201",
+                            args[0].span,
+                            format!("`get` expects an integer index, found {}", at.name()),
+                            None,
+                        );
+                    }
+                }
+                opt_of(elem.clone())
+            }
+            _ => {
+                self.err(
+                    "E0401",
+                    method_span,
+                    format!("unknown method `{}` on BoundedVec<{}, {}>", method, elem.name(), cap),
+                    Some("available: len, capacity, is_empty, is_full, push, pop, get, clear".into()),
+                );
+                Ty::Error
+            }
+        }
+    }
+
+    fn check_bounded_str_method(
+        &mut self,
+        span: Span,
+        cap: usize,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        match method {
+            "len" | "capacity" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, format!("`{}` takes no arguments", method), None);
+                }
+                Ty::Int64
+            }
+            "is_empty" | "is_full" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, format!("`{}` takes no arguments", method), None);
+                }
+                Ty::Bool
+            }
+            "clear" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, "`clear` takes no arguments", None);
+                }
+                Ty::Unit
+            }
+            "as_str" => {
+                if !args.is_empty() {
+                    self.err("E0201", span, "`as_str` takes no arguments", None);
+                }
+                Ty::Str
+            }
+            "push_str" => {
+                if args.len() != 1 {
+                    self.err("E0201", span, "`push_str` takes exactly 1 argument", None);
+                } else {
+                    let at = self.check_expr(&args[0]);
+                    let ok = matches!(&at, Ty::Reference { inner, .. } if **inner == Ty::Str)
+                        || at == Ty::Str;
+                    if !ok && !ty_has_error(&at) {
+                        self.err(
+                            "E0201",
+                            args[0].span,
+                            format!("`push_str` expects Reference<String> or String, found {}", at.name()),
+                            None,
+                        );
+                    }
+                }
+                Ty::Generic {
+                    base: "Result".to_string(),
+                    args: vec![Ty::Unit, Ty::Str],
+                }
+            }
+            _ => {
+                self.err(
+                    "E0401",
+                    method_span,
+                    format!("unknown method `{}` on BoundedString<{}>", method, cap),
+                    Some("available: len, capacity, is_empty, is_full, push_str, as_str, clear".into()),
+                );
+                Ty::Error
+            }
         }
     }
 
@@ -9009,7 +9751,7 @@ impl Cx {
                         ),
                         None,
                     );
-                    Ty::Str
+                Ty::Str
                 }
             };
         } else if name == "read_file"
@@ -9437,7 +10179,7 @@ impl Cx {
                             base: "Mat".to_string(),
                             args: vec![],
                         },
-                        Ty::Str,
+                Ty::Str,
                     ],
                 };
             }
@@ -9469,7 +10211,7 @@ impl Cx {
                         base: "Mat".to_string(),
                         args: vec![],
                     },
-                    Ty::Str,
+                Ty::Str,
                 ],
             };
             self.record_ty(&t);
@@ -10064,6 +10806,12 @@ impl Cx {
                 return Ty::Error;
             }
         };
+        if self.cur_noalloc.is_some() && !self.fun_noalloc.get(&fid).copied().unwrap_or(false) {
+            self.check_alloc_effect(
+                span,
+                &format!("calling non-`noalloc` function `{}`", name),
+            );
+        }
         let call = CallArgs {
             id,
             span,
@@ -10217,6 +10965,12 @@ impl Cx {
             Some((p, r)) => (p.clone(), r.clone()),
             None => return Ty::Error,
         };
+        if self.cur_noalloc.is_some() && !self.fun_noalloc.get(&winner).copied().unwrap_or(false) {
+            self.check_alloc_effect(
+                span,
+                &format!("calling non-`noalloc` function `{}`", name),
+            );
+        }
         let call = CallArgs {
             id,
             span,
@@ -10399,6 +11153,7 @@ impl Cx {
         };
         match op {
             BinOp::Add if *lt == Ty::Str && *rt == Ty::Str => {
+                self.check_alloc_effect(span, "string concatenation");
                 self.set_dim(id, Dim::dimensionless());
                 Ty::Str
             }
@@ -10474,7 +11229,8 @@ impl Cx {
             }
             BinOp::Eq | BinOp::Ne => {
                 if lt == rt
-                    && matches!(lt, Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool | Ty::Str)
+                    && (matches!(lt, Ty::Int32 | Ty::Int64 | Ty::Float64 | Ty::Bool | Ty::Str)
+                        || matches!(lt, Ty::Generic { base, .. } if bounded_str_cap(base).is_some()))
                 {
                     // Quantities compare only within one dimension;
                     // dimensionless literals pin to the other side.

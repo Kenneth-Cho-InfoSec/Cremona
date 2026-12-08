@@ -503,6 +503,93 @@ C11 → system `cc` → native binary. Semantics live in the front end;
 codegen is a thin lowering (an LLVM/Cranelift backend could replace it
 without touching typing or ownership).
 
+## Type-Directed Materialization and Bounded Storage
+
+Cremona integrates collection construction, memory allocation strategy, storage capacity, ownership, and allocation-effect checking directly into the type system—with no garbage collector and no runtime wrapper overhead.
+
+### 1. Type-Directed Materialization (TDM)
+
+In Cremona, ordinary collection literals (`[10, 20, 30]`, `[]`, `[0.0; 8]`) are **storage-neutral descriptions** of their contents. Instead of requiring collection-specific macros such as `vec![]`, the compiler inspects the expected destination type and constructs elements directly into the target storage representation:
+
+```cremona
+region AudioArena(65536);
+
+func main() {
+    // Heap-allocated growable vector (default when unannotated)
+    var numbers: Write<Vec<Int32>> = [10, 20, 30]
+
+    // Fixed-rank 1D array
+    var coords: Write<Array<Int32, 1>> = [10, 20, 30]
+
+    // Inline stack-allocated bounded vector (capacity 4, zero heap allocation)
+    var stack_buf: Write<Vec<Int32, Capacity<4>>> = [10, 20, 30]
+
+    // Arena-backed vector in AudioArena
+    var buffered: Write<Vec<Int32, AudioArena>> = [10, 20, 30]
+
+    // Bounded arena-backed vector (preallocated to capacity 8 in AudioArena)
+    var samples: Write<Vec<Float64, Capacity<8>, AudioArena>> = [0.1, 0.2, 0.3]
+
+    // Inline stack-allocated bounded string
+    var label: BoundedString<16> = "audio-ready"
+
+    // Nested TDM: inner literals materialize directly to BoundedVec<Int32, 2>
+    var grid: Vec<BoundedVec<Int32, 2>> = [[1, 2], [3, 4]]
+}
+```
+
+Type-directed materialization also propagates across `if`/`else` branches, block tail expressions, `match`/`switch` arms, function returns, and equality comparisons (`label == "audio-ready"`). Legacy `vec![...]` syntax remains supported for compatibility.
+
+### 2. Bounded Storage & Allocation Regions
+
+Collection types can specify a compile-time capacity (`Capacity<N>`, or shorthand `BoundedVec<T, N>` / `BoundedString<N>`) and an allocation region (`Stack`, `Heap`, `Arena`, or a user-declared `region Name(bytes);`):
+
+- **Compile-time capacity enforcement:** Literals exceeding `N` (e.g., `[1, 2, 3]` into `Capacity<2>`, or `"toolong"` into `BoundedString<4>`) are rejected at compile time (`E0201`).
+- **Checked dynamic bounds:** Fixed-capacity collections never silently grow or `realloc` beyond `N`. `push` returns `Result<(), String>` (`Err` when full), and `pop`/`get` return `Option<T>`.
+- **Storage placement follows the strategy:** `Vec<T, Capacity<N>>` (`BoundedVec<T, N>`) and `BoundedString<N>` use inline stack storage. `Vec<T, Capacity<N>, AudioArena>` preallocates its `N`-element buffer once inside the declared `AudioArena` slab (never stack-allocated, never reallocated).
+- **Deterministic ownership:** Elements are moved into their destination storage without intermediate heap copies, and owned elements (`String`, structs, nested collections) are deterministically dropped on scope exit or `.clear()`.
+
+### 3. Compile-Time Allocation Effects (`noalloc`)
+
+Functions marked `noalloc` are statically verified by the compiler to perform zero heap or new region allocations, both directly and transitively through callees:
+
+```cremona
+region AudioArena(65536);
+
+func generate_sample(i: Int32, gain: Float64) -> Float64 noalloc {
+    gain * sin((i as Float64) * 0.25)
+}
+
+func process_audio(
+    buffer: MutableReference<Vec<Float64, Capacity<8>, AudioArena>>,
+    gain: Float64,
+) noalloc {
+    var scratch: Write<BoundedVec<Float64, 4>> = [0.0; 4]
+    for i in 0..<8 {
+        buffer[i] = generate_sample(i, gain)
+    }
+    var _r = scratch.push(buffer[0])
+}
+```
+
+See [examples/realtime_audio.cremona](examples/realtime_audio.cremona) for a complete runnable example.
+
+- **Allowed in `noalloc`:** Scalar/SIMD/math operations, `BoundedVec<T, N>` / `Vec<T, Capacity<N>>` / `BoundedString<N>` stack construction and methods, reading/mutating preallocated `Vec<T, Capacity<N>, Region>` buffers via `MutableReference<...>`, and calling other `noalloc` functions.
+- **Rejected in `noalloc` (`E0703`):** Constructing `Vec<T>`, `Array<T, N>`, `ArrayD<T>`, `Mat`, `Map`, `Arena<T>`, or heap `String` values; `Vec.push`/`reserve`/`resize`; string concatenation; `Arena.alloc`; and calling any function not marked `noalloc`.
+- **Scope note:** `noalloc` checking is modular and intraprocedural with explicit callee-contract propagation (callees must be annotated `noalloc`); it checks allocation effects at compile time with zero runtime overhead.
+
+### 4. Comparison with Rust and Swift (and Why Not GC)
+
+- **Compared to Garbage Collection:** GC defers reclamation to runtime tracing/pausing. Cremona frees owned values deterministically at scope exit and eliminates runtime allocation surprises altogether in `noalloc` regions.
+- **Compared to Rust:** Rust achieves bounded/arena/no-alloc guarantees using separate crates (`heapless`, `bumpalo`) and collection-specific macros (`vec![]`), without a built-in language-level `noalloc` effect system. Cremona unifies `[...]` literal materialization, `Capacity<N>`, allocation regions, and `noalloc` checking inside the core compiler.
+- **Compared to Swift:** Ordinary Swift `Array` uses heap-allocated copy-on-write storage and ARC, though Swift can implement preallocated real-time audio buffers using lower-level APIs (`UnsafeMutableBufferPointer`, custom storage classes). Cremona's advantage is bringing capacity, region selection, `Read`/`Write` permissions, and `noalloc` verification into one statically checked high-level type and effect system.
+
+### 5. Practical Advantages
+
+- **Real-time audio & DSP:** Preallocate buffers in a dedicated `AudioArena`, pass `MutableReference<...>` into `noalloc` callbacks, and guarantee zero allocation jitter at compile time.
+- **Embedded & deterministic systems:** Use `BoundedVec<T, N>` and `BoundedString<N>` for fixed-memory stack execution with checked overflow (`Result`).
+- **Scientific computing & performance-critical code:** Choose `Vec<T>`, `Array<T, 1>`, or region-backed `Vec<T, Arena>` at the type annotation without rewriting literal syntax.
+
 ## Testing
 
 ```sh

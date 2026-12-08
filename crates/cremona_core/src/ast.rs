@@ -21,6 +21,8 @@ pub struct Program {
     /// `global var NAME: Read<T> = init;` / `global var NAME: Write<T> = init;`.
     /// Globals are initialized once, before `main`'s body, in declaration order.
     pub globals: Vec<GlobalDecl>,
+    /// `region Name;` / `region Name(bytes);` declarations for bounded arena storage.
+    pub regions: Vec<RegionDecl>,
     /// `foreign "C" { ... }` declarations.
     pub foreign_decls: Vec<ForeignDecl>,
     pub foreign_items: Vec<ForeignItem>,
@@ -82,6 +84,7 @@ pub enum Item {
     Import(ImportDecl),
     Foreign(ForeignItem),
     Global(GlobalDecl),
+    Region(RegionDecl),
     ForeignDecl(ForeignDecl),
 }
 
@@ -270,6 +273,19 @@ pub struct FunDecl {
     /// `[cfg(feature = "...")]` gates (Batch 7, all must hold);
     /// empty always compiles.
     pub cfg: Vec<String>,
+    /// Compile-time allocation effect contract: `func f(...) noalloc { ... }`.
+    pub noalloc: bool,
+    pub noalloc_span: Option<Span>,
+}
+
+/// Static/arena memory region declaration: `region AudioArena;` or `region AudioArena(65536);`.
+#[derive(Debug, Clone)]
+pub struct RegionDecl {
+    pub id: NodeId,
+    pub name: String,
+    pub name_span: Span,
+    pub bytes: usize,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone)]
@@ -384,10 +400,25 @@ impl Ty {
                 }
                 if let Some(rank) = array_rank(base) {
                     if args.is_empty() {
-                    return base.clone();
-                }
-                let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
+                        return base.clone();
+                    }
+                    let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
                     return format!("Array<{}, {}>", inner.join(", "), rank);
+                }
+                if let Some(cap) = bounded_vec_cap(base) {
+                    let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
+                    return format!("BoundedVec<{}, {}>", inner.join(", "), cap);
+                }
+                if let Some(cap) = bounded_str_cap(base) {
+                    return format!("BoundedString<{}>", cap);
+                }
+                if let Some((cap, region)) = bounded_region_vec_info(base) {
+                    let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
+                    return format!("Vec<{}, Capacity<{}>, {}>", inner.join(", "), cap, region);
+                }
+                if let Some(region) = arena_vec_region(base) {
+                    let inner: Vec<String> = args.iter().map(|a| a.name()).collect();
+                    return format!("Vec<{}, {}>", inner.join(", "), region);
                 }
                 if args.is_empty() {
                     return base.clone();
@@ -415,6 +446,44 @@ pub fn array_rank(base: &str) -> Option<usize> {
     }
     let rank: usize = suffix.parse().ok()?;
     (1..=8).contains(&rank).then_some(rank)
+}
+
+/// Capacity carried by `BoundedVec<T, N>` (`Ty::Generic { base: "BoundedVecN", args: [T] }`).
+pub fn bounded_vec_cap(base: &str) -> Option<usize> {
+    let suffix = base.strip_prefix("BoundedVec")?;
+    if suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let cap: usize = suffix.parse().ok()?;
+    (1..=65536).contains(&cap).then_some(cap)
+}
+
+/// Capacity carried by `BoundedString<N>` (`Ty::Generic { base: "BoundedStringN", args: [] }`).
+pub fn bounded_str_cap(base: &str) -> Option<usize> {
+    let suffix = base.strip_prefix("BoundedString")?;
+    if suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let cap: usize = suffix.parse().ok()?;
+    (1..=65536).contains(&cap).then_some(cap)
+}
+
+/// Capacity and region carried by `Vec<T, Capacity<N>, Region>`
+/// (`Ty::Generic { base: "BoundedRegionVec_<N>_<Region>", args: [T] }`).
+pub fn bounded_region_vec_info(base: &str) -> Option<(usize, &str)> {
+    let rest = base.strip_prefix("BoundedRegionVec_")?;
+    let (cap_s, region) = rest.split_once('_')?;
+    if cap_s.is_empty() || region.is_empty() || !cap_s.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let cap: usize = cap_s.parse().ok()?;
+    (1..=65536).contains(&cap).then_some((cap, region))
+}
+
+/// Region carried by `Vec<T, Region>` (`Ty::Generic { base: "ArenaVec_<Region>", args: [T] }`).
+pub fn arena_vec_region(base: &str) -> Option<&str> {
+    let region = base.strip_prefix("ArenaVec_")?;
+    (!region.is_empty()).then_some(region)
 }
 
 #[derive(Debug, Clone)]

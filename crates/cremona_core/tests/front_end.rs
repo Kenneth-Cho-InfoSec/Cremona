@@ -2298,3 +2298,163 @@ fn descriptive_pointers_references_and_symbolic_equivalence() {
         vec!["E0302"]
     );
 }
+
+#[test]
+fn type_directed_materialization_and_bounded_storage() {
+    // Direct materialization of string literals, vec![] / vec![...] / vec![v; n],
+    // and propagation through if/else, block tails, match arms, and ==/!=.
+    let ok_src = "mode imp;\n\
+        func make_tag(flag: Bool) -> BoundedString<8> {\n\
+            if flag { \"alpha\" } else { var _tmp = 1; \"beta\" }\n\
+        }\n\
+        func pick_vec(n: Int32) -> BoundedVec<Int64, 4> {\n\
+            match (n) {\n\
+                0 -> vec![],\n\
+                1 -> vec![10, 20],\n\
+                _ -> vec![7; 3],\n\
+            }\n\
+        }\n\
+        func main() {\n\
+            var s: Write<BoundedString<8>> = \"hi\"\n\
+            var _eq = s == \"hi\"\n\
+            var _r1 = s.push_str(\"!\")\n\
+            var v: Write<BoundedVec<Int64, 4>> = vec![1, 2]\n\
+            var _r2 = v.push(3)\n\
+            var t = make_tag(true)\n\
+            var p = pick_vec(1)\n\
+            var owned: Write<BoundedVec<String, 2>> = vec![\"one\"]\n\
+            var _r3 = owned.push(\"two\")\n\
+            println(s)\n\
+            println(v)\n\
+            println(t)\n\
+            println(p)\n\
+            println(owned)\n\
+        }\n";
+    check_ok(ok_src);
+
+    // Compile-time capacity overflow diagnostics (E0201)
+    assert!(check_codes(
+        "func main() { var s: BoundedString<4> = \"toolong\"; println(s) }\n",
+    )
+    .contains(&"E0201"));
+
+    assert!(check_codes(
+        "func main() { var v: BoundedVec<Int64, 2> = vec![1, 2, 3]; println(v) }\n",
+    )
+    .contains(&"E0201"));
+
+    assert!(check_codes(
+        "func main() { var v: BoundedVec<Int64, 3> = vec![0; 4]; println(v) }\n",
+    )
+    .contains(&"E0201"));
+}
+
+#[test]
+fn tdm_storage_neutral_literals_and_regions() {
+    let ok = "mode imp;\n\
+        region AudioArena(65536);\n\
+        func main() {\n\
+            var inferred = [1, 2, 3]\n\
+            var heap_vec: Write<Vec<Int32>> = [10, 20, 30]\n\
+            var arr1: Write<Array<Int32, 1>> = [10, 20, 30]\n\
+            var inline_bvec: Write<Vec<Int32, Capacity<4>>> = [10, 20, 30]\n\
+            var arena_vec: Write<Vec<Int32, AudioArena>> = [10, 20, 30]\n\
+            var bounded_arena: Write<Vec<Float64, Capacity<8>, AudioArena>> = [0.1, 0.2, 0.3]\n\
+            var empty_inline: Vec<Int32, Capacity<4>> = []\n\
+            var empty_arena: Vec<Int32, Capacity<4>, AudioArena> = []\n\
+            var empty_arr: Array<Int32, 1> = []\n\
+            var nested: Vec<BoundedVec<Int32, 2>> = [[1, 2], [3, 4]]\n\
+            var rep_arena: Vec<Float64, Capacity<4>, AudioArena> = [0.0; 4]\n\
+            var s1 = \"hello\"\n\
+            var owned_inline: BoundedVec<String, 2> = [s1, \"world\"]\n\
+            println(inferred, heap_vec, arr1[0], inline_bvec, arena_vec, bounded_arena)\n\
+            println(empty_inline, empty_arena, empty_arr.len(), nested, rep_arena, owned_inline)\n\
+        }\n";
+    check_ok(ok);
+
+    // Element type mismatch in TDM literal
+    assert!(check_codes(
+        "func main() { var v: Vec<Int32> = [1, \"bad\"]; println(v) }\n",
+    )
+    .contains(&"E0201"));
+
+    // Capacity overflow on unified `Vec<T, Capacity<N>, Region>`
+    assert!(check_codes(
+        "region AudioArena;\n\
+         func main() { var v: Vec<Int32, Capacity<2>, AudioArena> = [1, 2, 3]; println(v) }\n",
+    )
+    .contains(&"E0201"));
+
+    // Unknown allocation region rejected
+    assert!(check_codes(
+        "func main() { var v: Vec<Int32, Capacity<2>, MissingRegion> = [1, 2]; println(v) }\n",
+    )
+    .contains(&"E0201"));
+}
+
+#[test]
+fn allocation_effect_noalloc_checking() {
+    // Valid `noalloc` audio DSP callback mutating preallocated region buffer & stack storage
+    let valid = "mode imp;\n\
+        region AudioArena(65536);\n\
+        func generate_sample(idx: Int32) -> Float64 noalloc {\n\
+            sin((idx as Float64) * 0.01)\n\
+        }\n\
+        func process_audio(buffer: MutableReference<Vec<Float64, Capacity<16>, AudioArena>>) noalloc {\n\
+            var scratch: Write<BoundedVec<Float64, 4>> = [0.0; 4]\n\
+            var tag: BoundedString<8> = \"dsp\"\n\
+            for i in 0..<16 {\n\
+                buffer[i] = generate_sample(i)\n\
+            }\n\
+            var _ok = scratch.push(buffer[0])\n\
+            var _ok2 = tag == \"dsp\"\n\
+        }\n\
+        func main() {\n\
+            var samples: Write<Vec<Float64, Capacity<16>, AudioArena>> = [0.0; 16]\n\
+            var m = borrow_mut(samples)\n\
+            process_audio(m)\n\
+            println(samples)\n\
+        }\n";
+    check_ok(valid);
+
+    // Direct heap allocation rejected in `noalloc`
+    assert!(check_codes(
+        "func bad() noalloc { var v: Vec<Int32> = [1, 2, 3]; println(v) }\nfunc main() { bad() }\n",
+    )
+    .contains(&"E0703"));
+
+    // Direct region allocation rejected in `noalloc`
+    assert!(check_codes(
+        "region AudioArena;\nfunc bad() noalloc { var v: Vec<Int32, Capacity<4>, AudioArena> = [1]; println(v) }\nfunc main() { bad() }\n",
+    )
+    .contains(&"E0703"));
+
+    // String concatenation rejected in `noalloc`
+    assert!(check_codes(
+        "func bad(a: String, b: String) -> String noalloc { a + b }\nfunc main() { println(bad(\"a\", \"b\")) }\n",
+    )
+    .contains(&"E0703"));
+
+    // Indirect call to non-`noalloc` function rejected in `noalloc`
+    assert!(check_codes(
+        "func helper() { var v = [1, 2]; println(v) }\n\
+         func bad() noalloc { helper() }\n\
+         func main() { bad() }\n",
+    )
+    .contains(&"E0703"));
+
+    // Calling `noalloc` function that allocates via `Vec.push` rejected at definition
+    assert!(check_codes(
+        "func bad(v: MutableReference<Vec<Int32>>) noalloc { v.push(1) }\n\
+         func main() { var v: Write<Vec<Int32>> = []; bad(borrow_mut(v)) }\n",
+    )
+    .contains(&"E0703"));
+
+    // Mutating through read-only `Reference` is rejected (`E0205`)
+    assert!(check_codes(
+        "region AudioArena;\n\
+         func bad(r: Reference<Vec<Float64, Capacity<4>, AudioArena>>) noalloc { r[0] = 1.0 }\n\
+         func main() { var v: Vec<Float64, Capacity<4>, AudioArena> = [0.0; 4]; bad(borrow(v)) }\n",
+    )
+    .contains(&"E0205"));
+}

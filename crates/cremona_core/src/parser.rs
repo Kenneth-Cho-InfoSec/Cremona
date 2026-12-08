@@ -146,6 +146,7 @@ impl Parser {
         let mut structs = vec![];
         let mut enums = vec![];
         let mut globals = vec![];
+        let mut regions = vec![];
         let mut foreign_decls = vec![];
         let mut foreign_items = vec![];
         let mut imports = vec![];
@@ -169,6 +170,7 @@ impl Parser {
                 Some(Item::Struct(d)) => structs.push(d),
                 Some(Item::Enum(d)) => enums.push(d),
                 Some(Item::Global(g)) => globals.push(g),
+                Some(Item::Region(r)) => regions.push(r),
                 Some(Item::ForeignDecl(fd)) => {
                     foreign_decls.push(fd);
                     while let Some(extra) = self.pending_items.pop() {
@@ -300,6 +302,7 @@ impl Parser {
                 structs,
                 enums,
                 globals,
+                regions,
                 foreign_decls,
                 foreign_items,
                 top,
@@ -491,6 +494,7 @@ impl Parser {
             Tok::Ident(w) if w == "global" && self.looks_like_global() => {
                 self.parse_global(is_pub).map(Item::Global)
             }
+            Tok::Ident(w) if w == "region" => self.parse_region().map(Item::Region),
             Tok::Ident(w) if w == "foreign" => self.parse_foreign(is_pub),
             Tok::Ident(w) if w == "module" => {
                 self.err(
@@ -839,6 +843,14 @@ impl Parser {
                 ret_unit = Some(self.parse_unit_expr()?);
             }
         }
+        let mut noalloc = false;
+        let mut noalloc_span = None;
+        if self.at_ident("noalloc") {
+            noalloc = true;
+            noalloc_span = Some(self.cur_span());
+            self.bump();
+            self.skip_nls();
+        }
         let body = self.parse_block()?;
         let end = body.span.end;
         Some(FunDecl {
@@ -854,6 +866,41 @@ impl Parser {
             module: String::new(),
             is_pub,
             cfg: vec![],
+            noalloc,
+            noalloc_span,
+        })
+    }
+
+    fn parse_region(&mut self) -> Option<RegionDecl> {
+        let start = self.cur_span().start;
+        self.bump(); // `region`
+        self.skip_nls();
+        let (name, name_span) = self.expect_ident("region name")?;
+        let mut bytes = 1024 * 1024;
+        if matches!(self.cur(), Tok::LParen) {
+            self.bump();
+            self.skip_nls();
+            match self.cur().clone() {
+                Tok::IntLit(v) if v > 0 && v <= 64 * 1024 * 1024 => {
+                    bytes = v as usize;
+                    self.bump();
+                }
+                _ => {
+                    self.err("E0201", "expected positive byte size in `region Name(bytes)`");
+                    return None;
+                }
+            }
+            self.skip_nls();
+            self.expect(Tok::RParen, "expected `)` after region size")?;
+        }
+        let end = self.prev_span().end;
+        self.expect_semi("region declaration")?;
+        Some(RegionDecl {
+            id: self.fresh(),
+            name,
+            name_span,
+            bytes,
+            span: Span::new(start, end),
         })
     }
 
@@ -1126,6 +1173,28 @@ impl Parser {
         Some(rank)
     }
 
+    fn parse_bounded_cap(&mut self, kind: &str) -> Option<usize> {
+        let cap = match self.cur().clone() {
+            Tok::IntLit(v) if (1..=65536).contains(&v) => v as usize,
+            Tok::IntLit(v) => {
+                self.err(
+                    "E0201",
+                    format!("`{}` capacity must be between 1 and 65536, found {}", kind, v),
+                );
+                1
+            }
+            other => {
+                self.err(
+                    "E0005",
+                    format!("expected integer capacity for `{}`, found {}", kind, describe(&other)),
+                );
+                return None;
+            }
+        };
+        self.bump();
+        Some(cap)
+    }
+
     /// Parse the `::method(args)` tail of an associated call after the base
     /// and any type arguments have already been consumed.
     fn parse_assoc_tail(
@@ -1262,6 +1331,90 @@ impl Parser {
                     return Some(Ty::Generic {
                         base: format!("Array{}", rank),
                         args: vec![elem],
+                    });
+                }
+                if n == "Vec" && matches!(self.cur(), Tok::Lt) {
+                    self.bump();
+                    self.skip_nls();
+                    let elem = self.parse_type()?;
+                    self.skip_nls();
+                    if matches!(self.cur(), Tok::Gt) {
+                        self.bump();
+                        return Some(Ty::Generic {
+                            base: "Vec".to_string(),
+                            args: vec![elem],
+                        });
+                    }
+                    self.expect(Tok::Comma, "expected `,` or `>` in `Vec<...>`")?;
+                    self.skip_nls();
+                    let mut cap_opt: Option<usize> = None;
+                    let mut region_opt: Option<String> = None;
+                    if self.at_ident("Capacity") {
+                        self.bump();
+                        self.skip_nls();
+                        self.expect(Tok::Lt, "expected `<` after `Capacity`")?;
+                        self.skip_nls();
+                        let cap = self.parse_bounded_cap("Capacity")?;
+                        self.skip_nls();
+                        self.expect(Tok::Gt, "expected `>` after `Capacity`")?;
+                        cap_opt = Some(cap);
+                        self.skip_nls();
+                        if matches!(self.cur(), Tok::Comma) {
+                            self.bump();
+                            self.skip_nls();
+                            let (rname, _) = self.expect_ident("allocation region name")?;
+                            region_opt = Some(rname);
+                        }
+                    } else {
+                        let (rname, _) = self.expect_ident("`Capacity<N>` or allocation region name")?;
+                        region_opt = Some(rname);
+                    }
+                    self.skip_nls();
+                    self.expect(Tok::Gt, "expected `>` after `Vec` storage parameters")?;
+                    return Some(match (cap_opt, region_opt.as_deref()) {
+                        (Some(cap), None | Some("Stack")) => Ty::Generic {
+                            base: format!("BoundedVec{}", cap),
+                            args: vec![elem],
+                        },
+                        (Some(cap), Some(region)) => Ty::Generic {
+                            base: format!("BoundedRegionVec_{}_{}", cap, region),
+                            args: vec![elem],
+                        },
+                        (None, Some("Heap")) => Ty::Generic {
+                            base: "Vec".to_string(),
+                            args: vec![elem],
+                        },
+                        (None, Some(region)) => Ty::Generic {
+                            base: format!("ArenaVec_{}", region),
+                            args: vec![elem],
+                        },
+                        (None, None) => unreachable!(),
+                    });
+                }
+                if n == "BoundedVec" && matches!(self.cur(), Tok::Lt) {
+                    self.bump();
+                    self.skip_nls();
+                    let elem = self.parse_type()?;
+                    self.skip_nls();
+                    self.expect(Tok::Comma, "expected `,` between element type and capacity")?;
+                    self.skip_nls();
+                    let cap = self.parse_bounded_cap("BoundedVec")?;
+                    self.skip_nls();
+                    self.expect(Tok::Gt, "expected `>` after BoundedVec capacity")?;
+                    return Some(Ty::Generic {
+                        base: format!("BoundedVec{}", cap),
+                        args: vec![elem],
+                    });
+                }
+                if n == "BoundedString" && matches!(self.cur(), Tok::Lt) {
+                    self.bump();
+                    self.skip_nls();
+                    let cap = self.parse_bounded_cap("BoundedString")?;
+                    self.skip_nls();
+                    self.expect(Tok::Gt, "expected `>` after BoundedString capacity")?;
+                    return Some(Ty::Generic {
+                        base: format!("BoundedString{}", cap),
+                        args: vec![],
                     });
                 }
                 // Generic application `Name<T, ...>` (only Option/Result/Vec
@@ -4257,8 +4410,10 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                 // `Vec<T>::with_capacity(n)`, `ArrayD<T>::...`, and
                 // `Array<T, N>::...` associated constructors. Other associated
                 // calls remain parse errors until a real namespace exists.
-                if matches!(name.as_str(), "Vec" | "ArrayD" | "Array" | "Arena" | "Map")
-                    && matches!(self.cur(), Tok::Lt)
+                if matches!(
+                    name.as_str(),
+                    "Vec" | "ArrayD" | "Array" | "Arena" | "Map" | "BoundedVec" | "BoundedString"
+                ) && matches!(self.cur(), Tok::Lt)
                 {
                     self.bump();
                     let mut type_args = vec![];
@@ -4272,6 +4427,64 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                         self.skip_nls();
                         self.expect(Tok::Gt, "expected `>` after array rank")?;
                         format!("Array{}", rank)
+                    } else if name == "Vec" {
+                        self.skip_nls();
+                        type_args.push(self.parse_type()?);
+                        self.skip_nls();
+                        if matches!(self.cur(), Tok::Gt) {
+                            self.bump();
+                            "Vec".to_string()
+                        } else {
+                            self.expect(Tok::Comma, "expected `,` or `>` in `Vec<...>`")?;
+                            self.skip_nls();
+                            let mut cap_opt: Option<usize> = None;
+                            let mut region_opt: Option<String> = None;
+                            if self.at_ident("Capacity") {
+                                self.bump();
+                                self.skip_nls();
+                                self.expect(Tok::Lt, "expected `<` after `Capacity`")?;
+                                self.skip_nls();
+                                let cap = self.parse_bounded_cap("Capacity")?;
+                                self.skip_nls();
+                                self.expect(Tok::Gt, "expected `>` after `Capacity`")?;
+                                cap_opt = Some(cap);
+                                self.skip_nls();
+                                if matches!(self.cur(), Tok::Comma) {
+                                    self.bump();
+                                    self.skip_nls();
+                                    let (rname, _) = self.expect_ident("allocation region name")?;
+                                    region_opt = Some(rname);
+                                }
+                            } else {
+                                let (rname, _) = self.expect_ident("`Capacity<N>` or allocation region name")?;
+                                region_opt = Some(rname);
+                            }
+                            self.skip_nls();
+                            self.expect(Tok::Gt, "expected `>` after `Vec` storage parameters")?;
+                            match (cap_opt, region_opt.as_deref()) {
+                                (Some(cap), None | Some("Stack")) => format!("BoundedVec{}", cap),
+                                (Some(cap), Some(region)) => format!("BoundedRegionVec_{}_{}", cap, region),
+                                (None, Some("Heap")) => "Vec".to_string(),
+                                (None, Some(region)) => format!("ArenaVec_{}", region),
+                                (None, None) => unreachable!(),
+                            }
+                        }
+                    } else if name == "BoundedVec" {
+                        self.skip_nls();
+                        type_args.push(self.parse_type()?);
+                        self.skip_nls();
+                        self.expect(Tok::Comma, "expected `,` between element type and capacity")?;
+                        self.skip_nls();
+                        let cap = self.parse_bounded_cap("BoundedVec")?;
+                        self.skip_nls();
+                        self.expect(Tok::Gt, "expected `>` after BoundedVec capacity")?;
+                        format!("BoundedVec{}", cap)
+                    } else if name == "BoundedString" {
+                        self.skip_nls();
+                        let cap = self.parse_bounded_cap("BoundedString")?;
+                        self.skip_nls();
+                        self.expect(Tok::Gt, "expected `>` after BoundedString capacity")?;
+                        format!("BoundedString{}", cap)
                     } else {
                         loop {
                             self.skip_nls();
@@ -4485,7 +4698,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                     kind: ExprKind::Loop { body },
                 })
             }
-            Tok::LBracket => self.parse_comprehension(sp),
+            Tok::LBracket => self.parse_bracket_expr(sp),
             t => {
                 self.err(
                     "E0005",
@@ -4589,7 +4802,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                     _ => false,
                 }
             }
-            Tok::Ident(w) if w == "import" || w == "module" => true,
+            Tok::Ident(w) if w == "import" || w == "module" || w == "region" => true,
             Tok::Ident(w) if w == "global" => self.looks_like_global(),
             _ => false,
         }
@@ -4655,20 +4868,88 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
     /// desugars to a block that pushes into a hygienic accumulator. The
     /// accumulator needs an expected `Vec<T>` (same rule as `vec![]`),
     /// inherited from an annotated position via the ambient expectation.
-    fn parse_comprehension(&mut self, sp: Span) -> Option<Expr> {
+    /// Parse `[...]` in primary expression position:
+    /// - `[]` -> empty storage-neutral collection literal (`ExprKind::VecMacro { elems: [] }`)
+    /// - `[e for x in v (if c)?]` -> comprehension
+    /// - `[v; n]` -> repeat collection literal (`ExprKind::VecRepeat`)
+    /// - `[e1, e2, ...]` -> storage-neutral collection literal (`ExprKind::VecMacro`)
+    fn parse_bracket_expr(&mut self, sp: Span) -> Option<Expr> {
         let start = sp.start;
         self.bump(); // `[`
         self.skip_nls();
-        let elem = self.parse_expr()?;
-        self.skip_nls();
-        if !matches!(self.cur(), Tok::For) {
-            self.err(
-                "E0005",
-                "expected `for` in comprehension (`[e for x in v]`)",
-            );
-            return None;
+        if matches!(self.cur(), Tok::RBracket) {
+            self.bump();
+            let end = self.prev_span().end;
+            return Some(Expr {
+                id: self.fresh(),
+                span: Span::new(start, end),
+                kind: ExprKind::VecMacro { elems: vec![] },
+            });
         }
-        self.bump();
+        let first = self.parse_expr()?;
+        self.skip_nls();
+        match self.cur() {
+            Tok::For => self.parse_comprehension_rest(sp, first),
+            Tok::Semi => {
+                self.bump();
+                self.skip_nls();
+                let len = match self.cur().clone() {
+                    Tok::IntLit(v) if v >= 0 => {
+                        self.bump();
+                        v as usize
+                    }
+                    _ => {
+                        self.err(
+                            "E0005",
+                            "expected non-negative integer length after `;` in `[value; n]`",
+                        );
+                        return None;
+                    }
+                };
+                self.skip_nls();
+                self.expect(Tok::RBracket, "expected `]` after `[value; n]`")?;
+                let end = self.prev_span().end;
+                Some(Expr {
+                    id: self.fresh(),
+                    span: Span::new(start, end),
+                    kind: ExprKind::VecRepeat {
+                        value: Box::new(first),
+                        len,
+                    },
+                })
+            }
+            Tok::Comma | Tok::RBracket => {
+                let mut elems = vec![first];
+                while matches!(self.cur(), Tok::Comma) {
+                    self.bump();
+                    self.skip_nls();
+                    if matches!(self.cur(), Tok::RBracket) {
+                        break;
+                    }
+                    elems.push(self.parse_expr()?);
+                    self.skip_nls();
+                }
+                self.expect(Tok::RBracket, "expected `]` after collection literal")?;
+                let end = self.prev_span().end;
+                Some(Expr {
+                    id: self.fresh(),
+                    span: Span::new(start, end),
+                    kind: ExprKind::VecMacro { elems },
+                })
+            }
+            _ => {
+                self.err(
+                    "E0005",
+                    "expected `,`, `;`, `for`, or `]` in collection literal",
+                );
+                None
+            }
+        }
+    }
+
+    fn parse_comprehension_rest(&mut self, sp: Span, elem: Expr) -> Option<Expr> {
+        let start = sp.start;
+        self.bump(); // `for`
         self.skip_nls();
         let (var, var_span) = self.expect_ident("loop variable")?;
         self.skip_nls();

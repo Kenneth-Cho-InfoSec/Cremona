@@ -733,6 +733,14 @@ impl<'a> Cx<'a> {
     fn ufcs_hit(&self, method: &str, rt: &Ty, nargs: usize) -> bool {
         match rt {
             Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => false,
+            Ty::Generic { base, args } if bounded_vec_cap(base).is_some() && args.len() == 1 => false,
+            Ty::Generic { base, args } if bounded_str_cap(base).is_some() && args.is_empty() => false,
+            Ty::Generic { base, args }
+                if (bounded_region_vec_info(base).is_some() || arena_vec_region(base).is_some())
+                    && args.len() == 1 =>
+            {
+                false
+            }
             Ty::Generic { base, args } if base == "Mat" && args.is_empty() => false,
             Ty::Generic { base, args } if base == "Factor" && args.is_empty() => false,
             Ty::Generic { base, args } if base == "StringIndex" && args.is_empty() => false,

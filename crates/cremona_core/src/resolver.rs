@@ -72,6 +72,7 @@ impl Crate {
         let mut structs = vec![];
         let mut enums = vec![];
         let mut globals = vec![];
+        let mut regions = vec![];
         let mut foreign_decls = vec![];
         let mut foreign_items = vec![];
         let mut imports = vec![];
@@ -88,6 +89,7 @@ impl Crate {
             structs.extend(u.program.structs.iter().cloned());
             enums.extend(u.program.enums.iter().cloned());
             globals.extend(u.program.globals.iter().cloned());
+            regions.extend(u.program.regions.iter().cloned());
             foreign_decls.extend(u.program.foreign_decls.iter().cloned());
             foreign_items.extend(u.program.foreign_items.iter().cloned());
             imports.extend(u.program.imports.iter().cloned());
@@ -107,6 +109,7 @@ impl Crate {
             structs,
             enums,
             globals,
+            regions,
             foreign_decls,
             foreign_items,
             // Script synthesis already ran per unit in `load_unit`
@@ -966,6 +969,8 @@ pub fn apply_entry_script(
         module: String::new(),
         is_pub: false,
         cfg: vec![],
+        noalloc: false,
+        noalloc_span: None,
     });
     true
 }
@@ -1216,6 +1221,9 @@ pub fn renumber(prog: &mut Program) {
     }
     for d in &mut prog.enums {
         d.id = bump(&mut next);
+    }
+    for r in &mut prog.regions {
+        r.id = bump(&mut next);
     }
     for g in &mut prog.globals {
         g.id = bump(&mut next);

@@ -1,0 +1,46 @@
+mode imp
+
+region AudioArena(65536);
+
+func generate_sample(i: Int32, gain: Float64) -> Float64 noalloc {
+    gain * sin((i as Float64) * 0.25)
+}
+
+func process_audio(
+    buffer: MutableReference<Vec<Float64, Capacity<8>, AudioArena>>,
+    gain: Float64,
+) noalloc {
+    var scratch: Write<BoundedVec<Float64, 4>> = [0.0; 4]
+    var n = buffer.len()
+    for i in 0..<8 {
+        if (i as Int64) < n {
+            buffer[i] = generate_sample(i, gain)
+        }
+    }
+    var _r = scratch.push(buffer[0])
+}
+
+func main() {
+    // Preallocate an 8-sample audio buffer in AudioArena before entering noalloc DSP.
+    var samples: Write<Vec<Float64, Capacity<8>, AudioArena>> = [0.0; 8]
+    var ref_samples = borrow_mut(samples)
+    process_audio(ref_samples, 0.5)
+
+    println(samples.len())
+    println(samples.capacity())
+    println(samples.is_full())
+
+    // Dynamic capacity check: pushing past Capacity<8> returns Err without growing.
+    match (samples.push(1.0)) {
+        Ok(_) -> println("unexpected push"),
+        Err(msg) -> println(msg),
+    }
+
+    // Inline stack-allocated BoundedString<16> & nested TDM collections
+    var label: BoundedString<16> = "audio-ready"
+    var matrix: Vec<BoundedVec<Int32, 2>> = [[1, 2], [3, 4]]
+    var arr: Array<Int32, 1> = [10, 20, 30]
+    println(label)
+    println(matrix)
+    println(arr[0], arr[1], arr[2])
+}

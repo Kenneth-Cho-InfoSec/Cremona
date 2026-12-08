@@ -984,6 +984,10 @@ enum LNode {
     Struct(String),
     Enum(String),
     Vec(String),
+    BoundedVec(String),
+    BoundedString(String),
+    BoundedRegionVec(String),
+    ArenaVec(String),
     Mat(String),
     ArrayD(String),
     ArrayN(String),
@@ -1219,8 +1223,18 @@ impl<'a> Gen<'a> {
             idx_tmps.push(self.new_tmp_ty("int64_t", &i64_));
         }
         self.cur_move = saved;
+        let base_ty = match base_ty {
+            Ty::Reference { inner, .. } => inner.as_ref(),
+            other => other,
+        };
         match base_ty {
-            Ty::Generic { base: b, args } if b == "Vec" && args.len() == 1 => {
+            Ty::Generic { base: b, args }
+                if (b == "Vec"
+                    || bounded_vec_cap(b).is_some()
+                    || bounded_region_vec_info(b).is_some()
+                    || arena_vec_region(b).is_some())
+                    && args.len() == 1 =>
+            {
                 if idx_tmps.len() != 1 {
                     return Err(Ice("Vec index arity".into()));
                 }
@@ -1823,10 +1837,18 @@ impl<'a> Gen<'a> {
                     }
                 }
             }
-            Ty::Generic { base, args } if base == "Vec" => {
-                // Neutering a moved-from Vec: drop skips NULL buffers.
+            Ty::Generic { base, args }
+                if base == "Vec"
+                    || bounded_region_vec_info(base).is_some()
+                    || arena_vec_region(base).is_some() =>
+            {
+                // Neutering a moved-from Vec/RegionVec: drop skips NULL buffers.
                 let _ = args;
                 self.out.push_str(&format!("{}.data = NULL;\n", lval));
+                self.out.push_str(&format!("{}.len = 0;\n", lval));
+            }
+            Ty::Generic { base, .. } if bounded_vec_cap(base).is_some() => {
+                // Neutering a moved-from BoundedVec: drop loops 0..len.
                 self.out.push_str(&format!("{}.len = 0;\n", lval));
             }
             Ty::Generic { base, args } if base == "Mat" && args.is_empty() => {
@@ -2120,6 +2142,14 @@ impl<'a> Gen<'a> {
                     if let Some(key) = self.inst_key_for(base, args) {
                         if base == "Vec" {
                             out.push(LNode::Vec(key));
+                        } else if bounded_vec_cap(base).is_some() {
+                            out.push(LNode::BoundedVec(key));
+                        } else if bounded_str_cap(base).is_some() {
+                            out.push(LNode::BoundedString(key));
+                        } else if bounded_region_vec_info(base).is_some() {
+                            out.push(LNode::BoundedRegionVec(key));
+                        } else if arena_vec_region(base).is_some() {
+                            out.push(LNode::ArenaVec(key));
                         } else if base == "Mat" {
                             out.push(LNode::Mat(key));
                         } else if base == "ArrayD" {
@@ -2173,6 +2203,14 @@ impl<'a> Gen<'a> {
             }
             let node = if base == "Vec" {
                 LNode::Vec(key.clone())
+            } else if bounded_vec_cap(base).is_some() {
+                LNode::BoundedVec(key.clone())
+            } else if bounded_str_cap(base).is_some() {
+                LNode::BoundedString(key.clone())
+            } else if bounded_region_vec_info(base).is_some() {
+                LNode::BoundedRegionVec(key.clone())
+            } else if arena_vec_region(base).is_some() {
+                LNode::ArenaVec(key.clone())
             } else if base == "Mat" {
                 LNode::Mat(key.clone())
             } else if base == "ArrayD" {
@@ -2292,7 +2330,7 @@ impl<'a> Gen<'a> {
                 for (j, pt) in pts.iter().enumerate() {
                     self.out.push_str(&format!(
                         "{} {};\n",
-                        self.cty(pt),
+                        self.cty_val(pt),
                         cfield(&format!("_{}", j))
                     ));
                 }
@@ -2301,6 +2339,158 @@ impl<'a> Gen<'a> {
         }
         self.out
             .push_str(&format!("}} u;\n}} {};\n", ctype_name(n)));
+        Ok(())
+    }
+
+    /// One `Vec<T, Capacity<N>, Region>` or `Vec<T, Region>` layout (pointer to region buffer).
+    fn emit_region_vec_layout(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        if (bounded_region_vec_info(&base).is_none() && arena_vec_region(&base).is_none())
+            || args.len() != 1
+        {
+            return Ok(());
+        }
+        let ct = ctype_inst(&base, &args);
+        let et = self.cty(&args[0]);
+        self.out.push_str(&format!(
+            "typedef struct {{ {} *data; int64_t len; int64_t cap; }} {};\n",
+            et, ct
+        ));
+        Ok(())
+    }
+
+    /// Emit static bump-allocator slabs for every declared allocation region.
+    fn emit_region_slabs(&mut self) {
+        let mut rnames: Vec<(&String, &usize)> = self.checked.regions.iter().collect();
+        rnames.sort_by(|a, b| a.0.cmp(b.0));
+        for (name, &bytes) in rnames {
+            if name == "Stack" || name == "Heap" || bytes == 0 {
+                continue;
+            }
+            let r = dname(name);
+            self.out.push_str(&format!(
+                "static uint8_t vregion_{r}_buf[{bytes}];\n\
+                 static size_t vregion_{r}_off = 0;\n\
+                 static void *vregion_{r}_alloc(size_t sz, size_t align) {{\n\
+                 \tsize_t mask = align > 1 ? align - 1 : 0;\n\
+                 \tsize_t off = (vregion_{r}_off + mask) & ~mask;\n\
+                 \tif (sz > (size_t){bytes} || off > (size_t){bytes} - sz) {{\n\
+                 \t\tfprintf(stderr, \"allocation region `{name}` exhausted ({bytes} bytes)\\n\");\n\
+                 \t\tabort();\n\
+                 \t}}\n\
+                 \tvregion_{r}_off = off + sz;\n\
+                 \treturn (void *)(vregion_{r}_buf + off);\n\
+                 }}\n"
+            ));
+        }
+    }
+
+    fn emit_bounded_region_vec_fns(&mut self, base: &str, args: &[Ty]) -> Result<(), Ice> {
+        let (cap, region) = bounded_region_vec_info(base)
+            .ok_or_else(|| Ice("BoundedRegionVec info".into()))?;
+        let t = &args[0];
+        let ct = ctype_inst(base, args);
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let et = self.cty(t);
+        let r = dname(region);
+        let drop_elems = if self.type_needs_drop(t) {
+            let d = self.drop_call(t, "v->data[i]");
+            format!("if (v->data) {{ for (int64_t i = 0; i < v->len; ++i) {{ {d}; }} }}")
+        } else {
+            String::new()
+        };
+        let clone_elems = if self.type_needs_drop(t) {
+            let c = self.clone_call(t, "v.data[i]");
+            format!("for (int64_t i = 0; i < v.len; ++i) r.data[i] = {c};")
+        } else {
+            format!("if (v.len > 0) memcpy(r.data, v.data, (size_t)v.len * sizeof({et}));")
+        };
+        self.out.push_str(&format!(
+            "static void v_drop_{iname}({ct} *v) {{ {drop_elems} v->data = NULL; v->len = 0; v->cap = 0; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static {ct} v_clone_{iname}({ct} v) {{\n  {ct} r = {{ ({et} *)vregion_{r}_alloc((size_t){cap} * sizeof({et}), _Alignof({et})), v.len, {cap} }};\n  {clone_elems}\n  return r;\n}}\n"
+        ));
+        self.out.push_str(&format!(
+            "static {ct} vbrvec_{iname}_new(void) {{ {ct} v = {{ ({et} *)vregion_{r}_alloc((size_t){cap} * sizeof({et}), _Alignof({et})), 0, {cap} }}; return v; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int64_t vbrvec_{iname}_len({ct} *v) {{ return v->len; }}\n\
+             static int64_t vbrvec_{iname}_capacity({ct} *v) {{ (void)v; return {cap}; }}\n\
+             static int vbrvec_{iname}_is_empty({ct} *v) {{ return v->len == 0; }}\n\
+             static int vbrvec_{iname}_is_full({ct} *v) {{ return v->len == {cap}; }}\n\
+             static void vbrvec_{iname}_clear({ct} *v) {{ {drop_elems} v->len = 0; }}\n"
+        ));
+        if self.has_inst("Result", &[Ty::Unit, Ty::Str]) {
+            let rct = ctype_inst("Result", &[Ty::Unit, Ty::Str]);
+            let drop_x = if self.type_needs_drop(t) {
+                format!("{}; ", self.drop_call(t, "x"))
+            } else {
+                String::new()
+            };
+            self.out.push_str(&format!(
+                "static {rct} vbrvec_{iname}_push({ct} *v, {et} x) {{\n  if (v->len >= v->cap) {{ {drop_x}return ({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = vstr_from_c(\"BoundedVec capacity exceeded\") }} }} }}; }}\n  v->data[v->len++] = x;\n  return ({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = 0 }} }} }};\n}}\n"
+            ));
+        }
+        if self.has_inst("Option", std::slice::from_ref(t)) {
+            let oct = ctype_inst("Option", std::slice::from_ref(t));
+            let get_elem = if self.type_needs_drop(t) {
+                self.clone_call(t, "v->data[i]")
+            } else {
+                "v->data[i]".to_string()
+            };
+            self.out.push_str(&format!(
+                "static {oct} vbrvec_{iname}_pop({ct} *v) {{ if (v->len == 0) return ({oct}){{ .tag = 1 }}; --v->len; return ({oct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = v->data[v->len] }} }} }}; }}\n"
+            ));
+            self.out.push_str(&format!(
+                "static {oct} vbrvec_{iname}_get({ct} *v, int64_t i) {{ if (i < 0 || i >= v->len) return ({oct}){{ .tag = 1 }}; return ({oct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {get_elem} }} }} }}; }}\n"
+            ));
+        }
+        Ok(())
+    }
+
+    fn emit_arena_vec_fns(&mut self, base: &str, args: &[Ty]) -> Result<(), Ice> {
+        let region = arena_vec_region(base).ok_or_else(|| Ice("ArenaVec region".into()))?;
+        let t = &args[0];
+        let ct = ctype_inst(base, args);
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let et = self.cty(t);
+        let r = dname(region);
+        let drop_elems = if self.type_needs_drop(t) {
+            let d = self.drop_call(t, "v->data[i]");
+            format!("if (v->data) {{ for (int64_t i = 0; i < v->len; ++i) {{ {d}; }} }}")
+        } else {
+            String::new()
+        };
+        let clone_elems = if self.type_needs_drop(t) {
+            let c = self.clone_call(t, "v.data[i]");
+            format!("for (int64_t i = 0; i < v.len; ++i) r.data[i] = {c};")
+        } else {
+            format!("if (v.len > 0) memcpy(r.data, v.data, (size_t)v.len * sizeof({et}));")
+        };
+        self.out.push_str(&format!(
+            "static void v_drop_{iname}({ct} *v) {{ {drop_elems} v->data = NULL; v->len = 0; v->cap = 0; }}\n\
+             static {ct} v_clone_{iname}({ct} v) {{ if (v.len == 0) return ({ct}){{0}}; {ct} r = {{ ({et} *)vregion_{r}_alloc((size_t)v.len * sizeof({et}), _Alignof({et})), v.len, v.len }}; {clone_elems} return r; }}\n\
+             static {ct} vavec_{iname}_new(void) {{ {ct} v = {{ NULL, 0, 0 }}; return v; }}\n\
+             static {ct} vavec_{iname}_with_capacity(int64_t n) {{ if (n <= 0) return vavec_{iname}_new(); {ct} v = {{ ({et} *)vregion_{r}_alloc((size_t)n * sizeof({et}), _Alignof({et})), 0, n }}; return v; }}\n\
+             static int64_t vavec_{iname}_len({ct} *v) {{ return v->len; }}\n\
+             static int64_t vavec_{iname}_capacity({ct} *v) {{ return v->cap; }}\n\
+             static int vavec_{iname}_is_empty({ct} *v) {{ return v->len == 0; }}\n\
+             static void vavec_{iname}_clear({ct} *v) {{ {drop_elems} v->len = 0; }}\n\
+             static void vavec_{iname}_push({ct} *v, {et} x) {{\n  if (v->len == v->cap) {{\n    int64_t ncap = v->cap ? v->cap * 2 : 4;\n    {et} *nd = ({et} *)vregion_{r}_alloc((size_t)ncap * sizeof({et}), _Alignof({et}));\n    if (v->len > 0) memcpy(nd, v->data, (size_t)v->len * sizeof({et}));\n    v->data = nd; v->cap = ncap;\n  }}\n  v->data[v->len++] = x;\n}}\n"
+        ));
+        if self.has_inst("Option", std::slice::from_ref(t)) {
+            let oct = ctype_inst("Option", std::slice::from_ref(t));
+            let get_elem = if self.type_needs_drop(t) {
+                self.clone_call(t, "v->data[i]")
+            } else {
+                "v->data[i]".to_string()
+            };
+            self.out.push_str(&format!(
+                "static {oct} vavec_{iname}_pop({ct} *v) {{ if (v->len == 0) return ({oct}){{ .tag = 1 }}; --v->len; return ({oct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = v->data[v->len] }} }} }}; }}\n\
+                 static {oct} vavec_{iname}_get({ct} *v, int64_t i) {{ if (i < 0 || i >= v->len) return ({oct}){{ .tag = 1 }}; return ({oct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {get_elem} }} }} }}; }}\n"
+            ));
+        }
         Ok(())
     }
 
@@ -2315,6 +2505,42 @@ impl<'a> Gen<'a> {
         self.out.push_str(&format!(
             "typedef struct {{ {} *data; int64_t len; int64_t cap; }} {};\n",
             et, ct
+        ));
+        Ok(())
+    }
+
+    /// One `BoundedVec<T, N>` inline layout (by-value fixed buffer).
+    fn emit_bounded_vec_layout(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        let Some(cap) = bounded_vec_cap(&base) else {
+            return Ok(());
+        };
+        if args.len() != 1 {
+            return Ok(());
+        }
+        let ct = ctype_inst(&base, &args);
+        let et = self.cty(&args[0]);
+        self.out.push_str(&format!(
+            "typedef struct {{ int64_t len; {} data[{}]; }} {};\n",
+            et, cap, ct
+        ));
+        Ok(())
+    }
+
+    /// One `BoundedString<N>` inline layout (UTF-8 bytes + NUL terminator).
+    fn emit_bounded_str_layout(&mut self, key: &str) -> Result<(), Ice> {
+        let (base, args) = self.generic_insts.get(key).cloned().unwrap_or_default();
+        let Some(cap) = bounded_str_cap(&base) else {
+            return Ok(());
+        };
+        if !args.is_empty() {
+            return Ok(());
+        }
+        let ct = ctype_inst(&base, &args);
+        self.out.push_str(&format!(
+            "typedef struct {{ int64_t len; uint8_t data[{}]; }} {};\n",
+            cap + 1,
+            ct
         ));
         Ok(())
     }
@@ -2429,7 +2655,7 @@ impl<'a> Gen<'a> {
                 for (j, pt) in pts.iter().enumerate() {
                     self.out.push_str(&format!(
                         "{} {};\n",
-                        self.cty(pt),
+                        self.cty_val(pt),
                         cfield(&format!("_{}", j))
                     ));
                 }
@@ -2506,6 +2732,11 @@ impl<'a> Gen<'a> {
                 LNode::Struct(n) => self.emit_struct_layout(n)?,
                 LNode::Enum(n) => self.emit_enum_layout(n)?,
                 LNode::Vec(key) => self.emit_vec_layout(key)?,
+                LNode::BoundedVec(key) => self.emit_bounded_vec_layout(key)?,
+                LNode::BoundedString(key) => self.emit_bounded_str_layout(key)?,
+                LNode::BoundedRegionVec(key) | LNode::ArenaVec(key) => {
+                    self.emit_region_vec_layout(key)?
+                }
                 LNode::Mat(key) => self.emit_mat_layout(key)?,
                 LNode::ArrayD(key) => self.emit_arrayd_layout(key)?,
                 LNode::ArrayN(key) => self.emit_arrayn_layout(key)?,
@@ -2518,6 +2749,7 @@ impl<'a> Gen<'a> {
                 LNode::Union(key) => self.emit_union_layout(key)?,
             }
         }
+        self.emit_region_slabs();
         self.emit_simd_load_store();
 
         // Forward declarations: generated helpers call each other across
@@ -2712,6 +2944,22 @@ impl<'a> Gen<'a> {
                     self.emit_vec_drop(&args)?;
                     self.emit_vec_clone(&args)?;
                     self.emit_vec_get2pair(&args)?;
+                    continue;
+                }
+                if bounded_vec_cap(&base).is_some() && args.len() == 1 {
+                    self.emit_bounded_vec_fns(&base, &args)?;
+                    continue;
+                }
+                if bounded_str_cap(&base).is_some() && args.is_empty() {
+                    self.emit_bounded_str_fns(&base)?;
+                    continue;
+                }
+                if bounded_region_vec_info(&base).is_some() && args.len() == 1 {
+                    self.emit_bounded_region_vec_fns(&base, &args)?;
+                    continue;
+                }
+                if arena_vec_region(&base).is_some() && args.len() == 1 {
+                    self.emit_arena_vec_fns(&base, &args)?;
                     continue;
                 }
                 if base == "Mat" && args.is_empty() {
@@ -6109,7 +6357,9 @@ return varrayd_{diname}_zeros(shape);\n\
                 let f = args.get(1).ok_or_else(|| Ice("map arity".into()))?;
                 let t = self.functional_vec_elem(a.id)?;
                 let u = match self.ty_of(e.id) {
-                    Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
+                    Ty::Generic { base, args }
+                        if (base == "Vec" || bounded_vec_cap(&base).is_some()) && args.len() == 1 =>
+                    {
                         args[0].clone()
                     }
                     _ => return Err(Ice("map without Vec result".into())),
@@ -6257,6 +6507,125 @@ return varrayd_{diname}_zeros(shape);\n\
     /// (`vfmt` + newline, for top-level `println`) for one printed `Vec` /
     /// `Option` / `Result` instantiation. Sema guarantees printable args, so
     /// every element dispatches to an existing formatter.
+    fn emit_bounded_vec_fns(&mut self, base: &str, args: &[Ty]) -> Result<(), Ice> {
+        let cap = bounded_vec_cap(base).ok_or_else(|| Ice("BoundedVec cap".into()))?;
+        let t = &args[0];
+        let ct = ctype_inst(base, args);
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let et = self.cty(t);
+        let vt = Ty::Generic {
+            base: base.to_string(),
+            args: args.to_vec(),
+        };
+        if self.type_needs_drop(&vt) {
+            let d = self.drop_call(t, "v->data[i]");
+            let c = self.clone_call(t, "v.data[i]");
+            self.out.push_str(&format!(
+                "static void v_drop_{iname}({ct} *v) {{ for (int64_t i = 0; i < v->len; ++i) {{ {d}; }} v->len = 0; }}\n",
+            ));
+            self.out.push_str(&format!(
+                "static {ct} v_clone_{iname}({ct} v) {{ {ct} r = {{0}}; r.len = v.len; for (int64_t i = 0; i < v.len; ++i) r.data[i] = {c}; return r; }}\n",
+            ));
+        }
+        self.out.push_str(&format!(
+            "static {ct} vbvec_{iname}_new(void) {{ {ct} v = {{0}}; return v; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int64_t vbvec_{iname}_len({ct} *v) {{ return v->len; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int64_t vbvec_{iname}_capacity({ct} *v) {{ (void)v; return {cap}; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int vbvec_{iname}_is_empty({ct} *v) {{ return v->len == 0; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int vbvec_{iname}_is_full({ct} *v) {{ return v->len == {cap}; }}\n"
+        ));
+        let clear_body = if self.type_needs_drop(t) {
+            let d = self.drop_call(t, "v->data[i]");
+            format!("for (int64_t i = 0; i < v->len; ++i) {{ {d}; }} v->len = 0;")
+        } else {
+            "v->len = 0;".to_string()
+        };
+        self.out.push_str(&format!(
+            "static void vbvec_{iname}_clear({ct} *v) {{ {clear_body} }}\n"
+        ));
+        if self.has_inst("Result", &[Ty::Unit, Ty::Str]) {
+            let rct = ctype_inst("Result", &[Ty::Unit, Ty::Str]);
+            let drop_x = if self.type_needs_drop(t) {
+                format!("{}; ", self.drop_call(t, "x"))
+            } else {
+                String::new()
+            };
+            self.out.push_str(&format!(
+                "static {rct} vbvec_{iname}_push({ct} *v, {et} x) {{\n  if (v->len >= {cap}) {{ {drop_x}return ({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = vstr_from_c(\"BoundedVec capacity exceeded\") }} }} }}; }}\n  v->data[v->len++] = x;\n  return ({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = 0 }} }} }};\n}}\n"
+            ));
+        }
+        if self.has_inst("Option", std::slice::from_ref(t)) {
+            let oct = ctype_inst("Option", std::slice::from_ref(t));
+            let get_elem = if self.type_needs_drop(t) {
+                self.clone_call(t, "v->data[i]")
+            } else {
+                "v->data[i]".to_string()
+            };
+            self.out.push_str(&format!(
+                "static {oct} vbvec_{iname}_pop({ct} *v) {{\n  if (v->len == 0) return ({oct}){{ .tag = 1 }};\n  --v->len;\n  return ({oct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = v->data[v->len] }} }} }};\n}}\n"
+            ));
+            self.out.push_str(&format!(
+                "static {oct} vbvec_{iname}_get({ct} *v, int64_t i) {{\n  if (i < 0 || i >= v->len) return ({oct}){{ .tag = 1 }};\n  return ({oct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {get_elem} }} }} }};\n}}\n"
+            ));
+        }
+        Ok(())
+    }
+
+    fn emit_bounded_str_fns(&mut self, base: &str) -> Result<(), Ice> {
+        let cap = bounded_str_cap(base).ok_or_else(|| Ice("BoundedString cap".into()))?;
+        let ct = ctype_inst(base, &[]);
+        let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+        let bstr_ty = Ty::Generic {
+            base: base.to_string(),
+            args: vec![],
+        };
+        self.out.push_str(&format!(
+            "static {ct} vbstr_{iname}_new(void) {{ {ct} v = {{0}}; return v; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int64_t vbstr_{iname}_len({ct} *v) {{ return v->len; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int64_t vbstr_{iname}_capacity({ct} *v) {{ (void)v; return {cap}; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int vbstr_{iname}_is_empty({ct} *v) {{ return v->len == 0; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int vbstr_{iname}_is_full({ct} *v) {{ return v->len == {cap}; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static void vbstr_{iname}_clear({ct} *v) {{ v->len = 0; v->data[0] = 0; }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static VStr vbstr_{iname}_as_str({ct} *v) {{ return vstr_from_bytes((const char *)v->data, v->len); }}\n"
+        ));
+        self.out.push_str(&format!(
+            "static int vbstr_{iname}_eq({ct} a, {ct} b) {{ return a.len == b.len && (a.len == 0 || memcmp(a.data, b.data, (size_t)a.len) == 0); }}\n"
+        ));
+        if self.has_inst("Result", &[bstr_ty.clone(), Ty::Str]) {
+            let rct = ctype_inst("Result", &[bstr_ty, Ty::Str]);
+            self.out.push_str(&format!(
+                "static {rct} vbstr_{iname}_from_str(VStr s) {{\n  if (s.len > {cap}) return ({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = vstr_from_c(\"string exceeds BoundedString capacity\") }} }} }};\n  {ct} v = {{0}};\n  v.len = s.len;\n  if (s.len > 0 && s.s) memcpy(v.data, s.s, (size_t)s.len);\n  return ({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = v }} }} }};\n}}\n"
+            ));
+        }
+        if self.has_inst("Result", &[Ty::Unit, Ty::Str]) {
+            let rct = ctype_inst("Result", &[Ty::Unit, Ty::Str]);
+            self.out.push_str(&format!(
+                "static {rct} vbstr_{iname}_push_str({ct} *v, VStr s) {{\n  if (v->len + s.len > {cap}) return ({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = vstr_from_c(\"BoundedString capacity exceeded\") }} }} }};\n  if (s.len > 0 && s.s) memcpy(v->data + v->len, s.s, (size_t)s.len);\n  v->len += s.len;\n  v->data[v->len] = 0;\n  return ({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = 0 }} }} }};\n}}\n"
+            ));
+        }
+        Ok(())
+    }
+
     fn emit_print_fmt(&mut self, base: &str, args: &[Ty]) -> Result<(), Ice> {
         let ct = ctype_inst(base, args);
         let iname = iname_of(&ct);
@@ -6268,6 +6637,20 @@ return varrayd_{diname}_zeros(shape);\n\
                 body.push_str("for (int64_t i = 0; i < v.len; ++i) { if (i) printf(\", \");\n");
                 body.push_str(&format!("{};\n}}\n", el));
                 body.push_str("printf(\"]\");\n");
+            }
+            (b, [t])
+                if bounded_vec_cap(b).is_some()
+                    || bounded_region_vec_info(b).is_some()
+                    || arena_vec_region(b).is_some() =>
+            {
+                let el = self.fmt_call(t, "v.data[i]")?;
+                body.push_str("printf(\"[\");\n");
+                body.push_str("for (int64_t i = 0; i < v.len; ++i) { if (i) printf(\", \");\n");
+                body.push_str(&format!("{};\n}}\n", el));
+                body.push_str("printf(\"]\");\n");
+            }
+            (b, []) if bounded_str_cap(b).is_some() => {
+                body.push_str("vfmt_str((VStr){(char *)v.data, v.len});\n");
             }
             ("Mat", []) => {
                 body.push_str("printf(\"[\");\n");
@@ -6333,7 +6716,22 @@ return varrayd_{diname}_zeros(shape);\n\
             Ty::Bool => Ok(format!("vfmt_bool({})", path)),
             Ty::Str => Ok(format!("vfmt_str({})", path)),
             Ty::Generic { base, args }
-                if (base == "Vec" || base == "Option" || base == "Missing") && args.len() == 1 =>
+                if (base == "Vec"
+                    || base == "Option"
+                    || base == "Missing"
+                    || bounded_vec_cap(base).is_some()
+                    || bounded_region_vec_info(base).is_some()
+                    || arena_vec_region(base).is_some())
+                    && args.len() == 1 =>
+            {
+                Ok(format!(
+                    "vfmt_{}({})",
+                    iname_of(&ctype_inst(base, args)),
+                    path
+                ))
+            }
+            Ty::Generic { base, args }
+                if bounded_str_cap(base).is_some() && args.is_empty() =>
             {
                 Ok(format!(
                     "vfmt_{}({})",
@@ -6362,6 +6760,9 @@ return varrayd_{diname}_zeros(shape);\n\
 
     /// `v_drop_X(p)` / `v_clone_X(p)` expression for an owned payload type.
     fn drop_call(&self, ty: &Ty, path: &str) -> String {
+        if !self.type_needs_drop(ty) {
+            return String::new();
+        }
         match ty {
             Ty::Str => format!("vstr_free(&{})", path),
             Ty::Generic { base, .. } if base == "Bytes" => format!("vstr_free(&{})", path),
@@ -6377,6 +6778,9 @@ return varrayd_{diname}_zeros(shape);\n\
     }
 
     fn clone_call(&self, ty: &Ty, path: &str) -> String {
+        if !self.type_needs_drop(ty) {
+            return path.to_string();
+        }
         match ty {
             Ty::Str => format!("vstr_clone({})", path),
             Ty::Generic { base, .. } if base == "Bytes" => format!("vstr_clone({})", path),
@@ -7102,7 +7506,11 @@ return varrayd_{diname}_zeros(shape);\n\
                             let bt = self
                                 .place_ty(base)
                                 .ok_or_else(|| Ice("unknown indexed place type".into()))?;
-                            let bv = place_lvalue(base, self);
+                            let bv = if matches!(bt, Ty::Reference { .. }) {
+                                format!("(*{})", place_lvalue(base, self))
+                            } else {
+                                place_lvalue(base, self)
+                            };
                             let off = self.emit_index_offset(&bt, &bv, indices)?;
                             format!("{}.data[{}]", bv, off)
                         }
@@ -7560,7 +7968,24 @@ return varrayd_{diname}_zeros(shape);\n\
                 s
             }
             ExprKind::Bool(b) => (if *b { "1" } else { "0" }).to_string(),
-            ExprKind::Str(s) => format!("vstr_from_bytes(\"{}\", {})", c_escape(s), s.len()),
+            ExprKind::Str(s) => {
+                if let Ty::Generic { base, args } = self.ty_of(e.id) {
+                    if bounded_str_cap(&base).is_some() && args.is_empty() {
+                        let ct = ctype_inst(&base, &args);
+                        let tmp = self.new_tmp_ty(&ct, &format!("({}){{ .len = {} }}", ct, s.len()));
+                        if !s.is_empty() {
+                            self.out.push_str(&format!(
+                                "memcpy({}.data, \"{}\", {});\n",
+                                tmp,
+                                c_escape(s),
+                                s.len()
+                            ));
+                        }
+                        return Ok(tmp);
+                    }
+                }
+                format!("vstr_from_bytes(\"{}\", {})", c_escape(s), s.len())
+            }
             ExprKind::Var(name) => {
                 if self.is_global(name) {
                     return Ok(global_cname(name));
@@ -7634,8 +8059,18 @@ return varrayd_{diname}_zeros(shape);\n\
                 // `get`: the buffer is never aliased). Out-of-bounds is a
                 // defined trap, mirroring integer division by zero.
                 let bt = self.ty_of(base.id);
-                let et = match &bt {
-                    Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
+                let inner_bt = match &bt {
+                    Ty::Reference { inner, .. } => inner.as_ref(),
+                    other => other,
+                };
+                let et = match inner_bt {
+                    Ty::Generic { base, args }
+                        if (base == "Vec"
+                            || bounded_vec_cap(base).is_some()
+                            || bounded_region_vec_info(base).is_some()
+                            || arena_vec_region(base).is_some())
+                            && args.len() == 1 =>
+                    {
                         args[0].clone()
                     }
                     Ty::Generic { base, args } if base == "Mat" && args.is_empty() => Ty::Float64,
@@ -7648,8 +8083,12 @@ return varrayd_{diname}_zeros(shape);\n\
                 };
                 let saved = self.cur_move;
                 self.cur_move = false;
-                let b = self.mat_str(base)?;
-                let off = self.emit_index_offset(&bt, &b, indices)?;
+                let b = if matches!(bt, Ty::Reference { .. }) {
+                    format!("(*({}))", self.emit_expr(base)?)
+                } else {
+                    self.mat_str(base)?
+                };
+                let off = self.emit_index_offset(inner_bt, &b, indices)?;
                 self.cur_move = saved;
                 let slot = format!("{}.data[{}]", b, off);
                 if self.type_needs_drop(&et) {
@@ -7684,8 +8123,23 @@ return varrayd_{diname}_zeros(shape);\n\
                         // Composites (sema validated printability + recorded
                         // the instantiation for helper generation).
                         Ty::Generic { base, args }
-                            if (base == "Vec" || base == "Option" || base == "Missing")
+                            if (base == "Vec"
+                                || base == "Option"
+                                || base == "Missing"
+                                || bounded_vec_cap(&base).is_some()
+                                || bounded_region_vec_info(&base).is_some()
+                                || arena_vec_region(&base).is_some())
                                 && args.len() == 1 =>
+                        {
+                            format!(
+                                "{}_{}({})",
+                                prefix,
+                                iname_of(&ctype_inst(&base, &args)),
+                                inner
+                            )
+                        }
+                        Ty::Generic { base, args }
+                            if bounded_str_cap(&base).is_some() && args.is_empty() =>
                         {
                             format!(
                                 "{}_{}({})",
@@ -8254,6 +8708,77 @@ return varrayd_{diname}_zeros(shape);\n\
                     }
                     return Err(Ice("unsupported Bytes associated call".into()));
                 }
+                if bounded_vec_cap(base).is_some() {
+                    if method != "new" || !args.is_empty() {
+                        return Err(Ice("unsupported BoundedVec associated call".into()));
+                    }
+                    let elem = match self.ty_of(e.id) {
+                        Ty::Generic { args, .. } if args.len() == 1 => args[0].clone(),
+                        _ => return Err(Ice("BoundedVec::new result".into())),
+                    };
+                    let ct = ctype_inst(base, std::slice::from_ref(&elem));
+                    let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                    return Ok(format!("vbvec_{}_new()", iname));
+                }
+                if bounded_region_vec_info(base).is_some() {
+                    if method != "new" || !args.is_empty() {
+                        return Err(Ice("unsupported BoundedRegionVec associated call".into()));
+                    }
+                    let elem = match self.ty_of(e.id) {
+                        Ty::Generic { args, .. } if args.len() == 1 => args[0].clone(),
+                        _ => return Err(Ice("BoundedRegionVec::new result".into())),
+                    };
+                    let ct = ctype_inst(base, std::slice::from_ref(&elem));
+                    let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                    return Ok(format!("vbrvec_{}_new()", iname));
+                }
+                if arena_vec_region(base).is_some() {
+                    let elem = match self.ty_of(e.id) {
+                        Ty::Generic { args, .. } if args.len() == 1 => args[0].clone(),
+                        _ => return Err(Ice("ArenaVec assoc result".into())),
+                    };
+                    let ct = ctype_inst(base, std::slice::from_ref(&elem));
+                    let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                    if method == "new" && args.is_empty() {
+                        return Ok(format!("vavec_{}_new()", iname));
+                    }
+                    if method == "with_capacity" && args.len() == 1 {
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let n = self.emit_expr(&args[0])?;
+                        self.cur_move = saved;
+                        return Ok(format!("vavec_{}_with_capacity((int64_t)({}))", iname, n));
+                    }
+                    return Err(Ice("unsupported ArenaVec associated call".into()));
+                }
+                if bounded_str_cap(base).is_some() {
+                    let ct = ctype_inst(base, &[]);
+                    let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                    match method.as_str() {
+                        "new" => {
+                            if !args.is_empty() {
+                                return Err(Ice("BoundedString::new arity".into()));
+                            }
+                            return Ok(format!("vbstr_{}_new()", iname));
+                        }
+                        "from_str" => {
+                            if args.len() != 1 {
+                                return Err(Ice("BoundedString::from_str arity".into()));
+                            }
+                            let a = &args[0];
+                            let saved = self.cur_move;
+                            self.cur_move = false;
+                            let val = if matches!(self.ty_of(a.id), Ty::Reference { .. }) {
+                                format!("*({})", self.emit_expr(a)?)
+                            } else {
+                                self.mat_str(a)?
+                            };
+                            self.cur_move = saved;
+                            return Ok(format!("vbstr_{}_from_str({})", iname, val));
+                        }
+                        _ => return Err(Ice("unsupported BoundedString associated call".into())),
+                    }
+                }
                 if base == "String" {
                     if method != "from_bytes" || !type_args.is_empty() || args.len() != 1 {
                         return Err(Ice("unsupported String associated call".into()));
@@ -8373,6 +8898,25 @@ return varrayd_{diname}_zeros(shape);\n\
                         BinOp::Eq => format!("vstr_eq({}, {})", l, r),
                         BinOp::Ne => format!("(!vstr_eq({}, {}))", l, r),
                         _ => return Err(Ice("invalid string operator".into())),
+                    }
+                } else if matches!(op, BinOp::Eq | BinOp::Ne)
+                    && matches!(&lt, Ty::Generic { base, args } if bounded_str_cap(base).is_some() && args.is_empty())
+                {
+                    let (base, args) = match &lt {
+                        Ty::Generic { base, args } => (base.clone(), args.clone()),
+                        _ => unreachable!(),
+                    };
+                    let ct = ctype_inst(&base, &args);
+                    let iname = ct.strip_prefix('V').unwrap_or(&ct).to_string();
+                    self.cur_move = false;
+                    let l = self.mat_str(lhs)?;
+                    let r = self.mat_str(rhs)?;
+                    self.cur_move = saved;
+                    let eq = format!("vbstr_{}_eq({}, {})", iname, l, r);
+                    if matches!(op, BinOp::Ne) {
+                        format!("(!({}))", eq)
+                    } else {
+                        eq
                     }
                 } else if matches!(op, BinOp::Eq | BinOp::Ne)
                     && matches!(&lt, Ty::Generic { base, args } if base == "Missing" && args.len() == 1)
@@ -8887,22 +9431,90 @@ return varrayd_{diname}_zeros(shape);\n\
             }
             ExprKind::VecMacro { elems } => {
                 let vt = self.ty_of(e.id);
-                let (elem_ty, vct) = match &vt {
+                enum VecStorage<'a> {
+                    Heap,
+                    Inline,
+                    BoundedRegion(usize, &'a str),
+                    Arena(&'a str),
+                    Array1,
+                }
+                let (storage, elem_ty, vct) = match &vt {
                     Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
-                        (args[0].clone(), ctype_inst(base, args))
+                        (VecStorage::Heap, args[0].clone(), ctype_inst(base, args))
                     }
-                    _ => return Err(Ice("vec! with non-Vec type".into())),
+                    Ty::Generic { base, args }
+                        if bounded_vec_cap(base).is_some() && args.len() == 1 =>
+                    {
+                        (VecStorage::Inline, args[0].clone(), ctype_inst(base, args))
+                    }
+                    Ty::Generic { base, args }
+                        if bounded_region_vec_info(base).is_some() && args.len() == 1 =>
+                    {
+                        let (cap, reg) = bounded_region_vec_info(base).unwrap();
+                        (VecStorage::BoundedRegion(cap, reg), args[0].clone(), ctype_inst(base, args))
+                    }
+                    Ty::Generic { base, args }
+                        if arena_vec_region(base).is_some() && args.len() == 1 =>
+                    {
+                        let reg = arena_vec_region(base).unwrap();
+                        (VecStorage::Arena(reg), args[0].clone(), ctype_inst(base, args))
+                    }
+                    Ty::Generic { base, args } if base == "Array1" && args.len() == 1 => {
+                        (VecStorage::Array1, args[0].clone(), ctype_inst(base, args))
+                    }
+                    _ => return Err(Ice("collection literal with unsupported type".into())),
                 };
                 let ect = self.cty(&elem_ty);
                 let n = elems.len();
-                let tmp = if n == 0 {
-                    self.new_tmp_ty(&vct, &format!("({}){{0}}", vct))
-                } else {
-                    let init = format!(
-                        "({}){{ .data = ({}*)valloc_or_abort((size_t){} * sizeof({})), .len = {}, .cap = {} }}",
-                        vct, ect, n, ect, n, n
-                    );
-                    self.new_tmp_ty(&vct, &init)
+                let tmp = match storage {
+                    VecStorage::Inline => {
+                        self.new_tmp_ty(&vct, &format!("({}){{ .len = {} }}", vct, n))
+                    }
+                    VecStorage::BoundedRegion(cap, reg) => {
+                        let r = dname(reg);
+                        let init = format!(
+                            "({}){{ .data = ({}*)vregion_{}_alloc((size_t){} * sizeof({}), _Alignof({})), .len = {}, .cap = {} }}",
+                            vct, ect, r, cap, ect, ect, n, cap
+                        );
+                        self.new_tmp_ty(&vct, &init)
+                    }
+                    VecStorage::Arena(reg) => {
+                        if n == 0 {
+                            self.new_tmp_ty(&vct, &format!("({}){{0}}", vct))
+                        } else {
+                            let r = dname(reg);
+                            let init = format!(
+                                "({}){{ .data = ({}*)vregion_{}_alloc((size_t){} * sizeof({}), _Alignof({})), .len = {}, .cap = {} }}",
+                                vct, ect, r, n, ect, ect, n, n
+                            );
+                            self.new_tmp_ty(&vct, &init)
+                        }
+                    }
+                    VecStorage::Array1 => {
+                        let init = if n == 0 {
+                            format!(
+                                "({}){{ .data = NULL, .len = 0, .rank = 1, .shape = {{0}}, .strides = {{1}} }}",
+                                vct
+                            )
+                        } else {
+                            format!(
+                                "({}){{ .data = ({}*)valloc_or_abort((size_t){} * sizeof({})), .len = {}, .rank = 1, .shape = {{{}}}, .strides = {{1}} }}",
+                                vct, ect, n, ect, n, n
+                            )
+                        };
+                        self.new_tmp_ty(&vct, &init)
+                    }
+                    VecStorage::Heap => {
+                        if n == 0 {
+                            self.new_tmp_ty(&vct, &format!("({}){{0}}", vct))
+                        } else {
+                            let init = format!(
+                                "({}){{ .data = ({}*)valloc_or_abort((size_t){} * sizeof({})), .len = {}, .cap = {} }}",
+                                vct, ect, n, ect, n, n
+                            );
+                            self.new_tmp_ty(&vct, &init)
+                        }
+                    }
                 };
                 for (i, el) in elems.iter().enumerate() {
                     let saved = self.cur_move;
@@ -8918,22 +9530,90 @@ return varrayd_{diname}_zeros(shape);\n\
             }
             ExprKind::VecRepeat { value, len } => {
                 let vt = self.ty_of(e.id);
-                let (elem_ty, vct) = match &vt {
+                enum VecStorage<'a> {
+                    Heap,
+                    Inline,
+                    BoundedRegion(usize, &'a str),
+                    Arena(&'a str),
+                    Array1,
+                }
+                let (storage, elem_ty, vct) = match &vt {
                     Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
-                        (args[0].clone(), ctype_inst(base, args))
+                        (VecStorage::Heap, args[0].clone(), ctype_inst(base, args))
                     }
-                    _ => return Err(Ice("vec![value; n] with non-Vec type".into())),
+                    Ty::Generic { base, args }
+                        if bounded_vec_cap(base).is_some() && args.len() == 1 =>
+                    {
+                        (VecStorage::Inline, args[0].clone(), ctype_inst(base, args))
+                    }
+                    Ty::Generic { base, args }
+                        if bounded_region_vec_info(base).is_some() && args.len() == 1 =>
+                    {
+                        let (cap, reg) = bounded_region_vec_info(base).unwrap();
+                        (VecStorage::BoundedRegion(cap, reg), args[0].clone(), ctype_inst(base, args))
+                    }
+                    Ty::Generic { base, args }
+                        if arena_vec_region(base).is_some() && args.len() == 1 =>
+                    {
+                        let reg = arena_vec_region(base).unwrap();
+                        (VecStorage::Arena(reg), args[0].clone(), ctype_inst(base, args))
+                    }
+                    Ty::Generic { base, args } if base == "Array1" && args.len() == 1 => {
+                        (VecStorage::Array1, args[0].clone(), ctype_inst(base, args))
+                    }
+                    _ => return Err(Ice("`[value; n]` with unsupported type".into())),
                 };
                 let ect = self.cty(&elem_ty);
                 let n = *len;
-                let tmp = if n == 0 {
-                    self.new_tmp_ty(&vct, &format!("({}){{0}}", vct))
-                } else {
-                    let init = format!(
-                        "({}){{ .data = ({}*)valloc_or_abort((size_t){} * sizeof({})), .len = {}, .cap = {} }}",
-                        vct, ect, n, ect, n, n
-                    );
-                    self.new_tmp_ty(&vct, &init)
+                let tmp = match storage {
+                    VecStorage::Inline => {
+                        self.new_tmp_ty(&vct, &format!("({}){{ .len = {} }}", vct, n))
+                    }
+                    VecStorage::BoundedRegion(cap, reg) => {
+                        let r = dname(reg);
+                        let init = format!(
+                            "({}){{ .data = ({}*)vregion_{}_alloc((size_t){} * sizeof({}), _Alignof({})), .len = {}, .cap = {} }}",
+                            vct, ect, r, cap, ect, ect, n, cap
+                        );
+                        self.new_tmp_ty(&vct, &init)
+                    }
+                    VecStorage::Arena(reg) => {
+                        if n == 0 {
+                            self.new_tmp_ty(&vct, &format!("({}){{0}}", vct))
+                        } else {
+                            let r = dname(reg);
+                            let init = format!(
+                                "({}){{ .data = ({}*)vregion_{}_alloc((size_t){} * sizeof({}), _Alignof({})), .len = {}, .cap = {} }}",
+                                vct, ect, r, n, ect, ect, n, n
+                            );
+                            self.new_tmp_ty(&vct, &init)
+                        }
+                    }
+                    VecStorage::Array1 => {
+                        let init = if n == 0 {
+                            format!(
+                                "({}){{ .data = NULL, .len = 0, .rank = 1, .shape = {{0}}, .strides = {{1}} }}",
+                                vct
+                            )
+                        } else {
+                            format!(
+                                "({}){{ .data = ({}*)valloc_or_abort((size_t){} * sizeof({})), .len = {}, .rank = 1, .shape = {{{}}}, .strides = {{1}} }}",
+                                vct, ect, n, ect, n, n
+                            )
+                        };
+                        self.new_tmp_ty(&vct, &init)
+                    }
+                    VecStorage::Heap => {
+                        if n == 0 {
+                            self.new_tmp_ty(&vct, &format!("({}){{0}}", vct))
+                        } else {
+                            let init = format!(
+                                "({}){{ .data = ({}*)valloc_or_abort((size_t){} * sizeof({})), .len = {}, .cap = {} }}",
+                                vct, ect, n, ect, n, n
+                            );
+                            self.new_tmp_ty(&vct, &init)
+                        }
+                    }
                 };
                 if n > 0 {
                     let saved = self.cur_move;
@@ -8955,15 +9635,23 @@ return varrayd_{diname}_zeros(shape);\n\
                 args,
                 ..
             } => {
-                let rt = self.ty_of(receiver.id);
+                let raw_rt = self.ty_of(receiver.id);
+                let is_ref_recv = matches!(raw_rt, Ty::Reference { .. });
+                let rt = match raw_rt {
+                    Ty::Reference { inner, .. } => *inner,
+                    other => other,
+                };
                 // J5 `Rng` methods (receiver borrows like `Vec`, but the C
                 // kernel advances the caller's state through the pointer).
                 if matches!(&rt, Ty::Generic { base, args } if base == "Rng" && args.is_empty()) {
                     let saved = self.cur_move;
                     self.cur_move = false;
-                    let r = self.mat_str(receiver)?;
+                    let rptr = if is_ref_recv {
+                        self.emit_expr(receiver)?
+                    } else {
+                        format!("&{}", self.mat_str(receiver)?)
+                    };
                     self.cur_move = saved;
-                    let rptr = format!("&{}", r);
                     match method.as_str() {
                         "next_f64" => return Ok(format!("vrng_next_f64({})", rptr)),
                         "next_int" => {
@@ -8975,6 +9663,135 @@ return varrayd_{diname}_zeros(shape);\n\
                             return Ok(format!("vrng_next_int({}, (int64_t)({}))", rptr, v));
                         }
                         _ => return Err(Ice("unknown Rng method".into())),
+                    }
+                }
+                // BoundedVec<T, N>, BoundedRegionVec<T, N, R>, and ArenaVec<T, R> methods
+                if let Ty::Generic { base, args: targs } = &rt {
+                    if (bounded_vec_cap(base).is_some() || bounded_region_vec_info(base).is_some())
+                        && targs.len() == 1
+                    {
+                        let pfx = if bounded_region_vec_info(base).is_some() {
+                            "vbrvec"
+                        } else {
+                            "vbvec"
+                        };
+                        let elem = targs[0].clone();
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let rptr = if is_ref_recv {
+                            self.emit_expr(receiver)?
+                        } else {
+                            format!("&{}", self.mat_str(receiver)?)
+                        };
+                        self.cur_move = saved;
+                        let ct = ctype_inst(base, targs);
+                        let iname = ct.strip_prefix('V').unwrap_or(&ct);
+                        match method.as_str() {
+                            "len" | "capacity" | "is_empty" | "is_full" | "clear" | "pop" => {
+                                return Ok(format!("{}_{}_{}({})", pfx, iname, method, rptr));
+                            }
+                            "push" => {
+                                let a = args.first().ok_or_else(|| Ice("push arity".into()))?;
+                                let sv = self.cur_move;
+                                self.cur_move = self.moves(&elem);
+                                let v = self.mat_str(a)?;
+                                self.cur_move = sv;
+                                let res_ct = ctype_inst("Result", &[Ty::Unit, Ty::Str]);
+                                let tmp = self.new_tmp_ty(
+                                    &res_ct,
+                                    &format!("{}_{}_push({}, {})", pfx, iname, rptr, v),
+                                );
+                                self.consume(&v);
+                                self.flush_nulls();
+                                return Ok(tmp);
+                            }
+                            "get" => {
+                                let a = args.first().ok_or_else(|| Ice("get arity".into()))?;
+                                let sv = self.cur_move;
+                                self.cur_move = false;
+                                let idx = self.emit_expr(a)?;
+                                self.cur_move = sv;
+                                return Ok(format!(
+                                    "{}_{}_get({}, (int64_t)({}))",
+                                    pfx, iname, rptr, idx
+                                ));
+                            }
+                            _ => return Err(Ice(format!("unknown bounded vec method {}", method))),
+                        }
+                    }
+                    if arena_vec_region(base).is_some() && targs.len() == 1 {
+                        let elem = targs[0].clone();
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let rptr = if is_ref_recv {
+                            self.emit_expr(receiver)?
+                        } else {
+                            format!("&{}", self.mat_str(receiver)?)
+                        };
+                        self.cur_move = saved;
+                        let ct = ctype_inst(base, targs);
+                        let iname = ct.strip_prefix('V').unwrap_or(&ct);
+                        match method.as_str() {
+                            "len" | "capacity" | "is_empty" | "clear" | "pop" => {
+                                return Ok(format!("vavec_{}_{}({})", iname, method, rptr));
+                            }
+                            "push" => {
+                                let a = args.first().ok_or_else(|| Ice("push arity".into()))?;
+                                let sv = self.cur_move;
+                                self.cur_move = self.moves(&elem);
+                                let v = self.mat_str(a)?;
+                                self.cur_move = sv;
+                                self.out.push_str(&format!(
+                                    "vavec_{}_push({}, {});\n",
+                                    iname, rptr, v
+                                ));
+                                self.consume(&v);
+                                self.flush_nulls();
+                                return Ok("0".to_string());
+                            }
+                            "get" => {
+                                let a = args.first().ok_or_else(|| Ice("get arity".into()))?;
+                                let sv = self.cur_move;
+                                self.cur_move = false;
+                                let idx = self.emit_expr(a)?;
+                                self.cur_move = sv;
+                                return Ok(format!(
+                                    "vavec_{}_get({}, (int64_t)({}))",
+                                    iname, rptr, idx
+                                ));
+                            }
+                            _ => return Err(Ice(format!("unknown ArenaVec method {}", method))),
+                        }
+                    }
+                    if bounded_str_cap(base).is_some() && targs.is_empty() {
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let rptr = if is_ref_recv {
+                            self.emit_expr(receiver)?
+                        } else {
+                            format!("&{}", self.mat_str(receiver)?)
+                        };
+                        self.cur_move = saved;
+                        let ct = ctype_inst(base, targs);
+                        let iname = ct.strip_prefix('V').unwrap_or(&ct);
+                        match method.as_str() {
+                            "len" | "capacity" | "is_empty" | "is_full" | "clear" | "as_str" => {
+                                return Ok(format!("vbstr_{}_{}({})", iname, method, rptr));
+                            }
+                            "push_str" => {
+                                let a = args.first().ok_or_else(|| Ice("push_str arity".into()))?;
+                                let sv = self.cur_move;
+                                self.cur_move = false;
+                                let val = if matches!(self.ty_of(a.id), Ty::Reference { .. }) {
+                                    format!("*({})", self.emit_expr(a)?)
+                                } else {
+                                    self.mat_str(a)?
+                                };
+                                self.cur_move = sv;
+                                return Ok(format!("vbstr_{}_push_str({}, {})", iname, rptr, val));
+                            }
+                            _ => return Err(Ice(format!("unknown BoundedString method {}", method))),
+                        }
                     }
                 }
                 // J1 `String` methods (receiver borrows like `Vec`).
@@ -9816,7 +10633,11 @@ return varrayd_{diname}_zeros(shape);\n\
             ExprKind::Var(name) => mangle(name),
             _ => {
                 let inline = self.emit_expr(scrutinee)?;
-                self.new_tmp_ty(&self.cty_val(&st), &inline)
+                if self.tmp_ty(&inline).is_some() {
+                    inline
+                } else {
+                    self.new_tmp_ty(&self.cty_val(&st), &inline)
+                }
             }
         };
         self.cur_move = saved;
