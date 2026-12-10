@@ -2,6 +2,7 @@
 name = "cremona_core"
 version = "0.8.0"
 edition = "2021"
+license = "MPL-2.0"
 
 [lib]
 name = "cremona_core"

@@ -127,4 +127,4 @@ cargo build --release
 
 Commands: `check`, `build`, `run`, `run --watch`, `fmt`, `test`, `new`, `repl`, `-e`. Programs are scripts by default: top-level statements run directly, and `mode exp;` keeps the strict classic entry. See the [docs](docs.html) for the tour.
 
-Copyright 2026 Kenneth Cho. All rights reserved. Source: [GitHub](https://github.com/Kenneth-Cho-InfoSec/cremona).
+Copyright 2026 Kenneth Cho. Licensed under the Mozilla Public License, v. 2.0. Source: [GitHub](https://github.com/Kenneth-Cho-InfoSec/cremona).

@@ -909,4 +909,4 @@ The table covers every code the compiler emits. Warnings like `W1002` never fail
 - Nothing in earlier versions needs relearning: frames are owned values with borrowed views, missing data is explicit, and every fallible operation returns `Result`.
 - Deliberately absent: closures, traits, user generics, and methods beyond the builtins. Each is a tracked future phase, not an oversight, and E0800 marks the boundary at compile time.
 
-Copyright 2026 Kenneth Cho. All rights reserved. Source: [GitHub](https://github.com/Kenneth-Cho-InfoSec/cremona).
+Copyright 2026 Kenneth Cho. Licensed under the Mozilla Public License, v. 2.0. Source: [GitHub](https://github.com/Kenneth-Cho-InfoSec/cremona).

@@ -304,7 +304,7 @@ def footer() -> str:
     </div>
   </div>
   <div class="container footer-bottom">
-    <p>Copyright 2026 Kenneth Cho. All rights reserved.</p>
+    <p>Copyright 2026 Kenneth Cho. Licensed under the Mozilla Public License, v. 2.0.</p>
     <p class="footer-built">Compiled through C11. Shipped as one binary.</p>
   </div>
   <div class="footer-wordmark" aria-hidden="true">CREMONA</div>

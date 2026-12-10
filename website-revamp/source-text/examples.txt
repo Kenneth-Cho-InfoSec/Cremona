@@ -436,4 +436,4 @@ import argparse;
 import semver;
 ```
 
-Copyright 2026 Kenneth Cho. All rights reserved. Source: [GitHub](https://github.com/Kenneth-Cho-InfoSec/cremona).
+Copyright 2026 Kenneth Cho. Licensed under the Mozilla Public License, v. 2.0. Source: [GitHub](https://github.com/Kenneth-Cho-InfoSec/cremona).
