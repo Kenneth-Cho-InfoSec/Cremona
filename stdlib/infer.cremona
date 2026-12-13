@@ -24,7 +24,7 @@ fun nan_i(): Float64 {
 // log Gamma for x > 0: Stirling series (four Bernoulli corrections)
 // above 10, exact log recurrence below (no fitted constants).
 pub fun lgamma(x: Float64): Float64 {
-    if (x != x || x <= 0.0) {
+    if (x != x or x <= 0.0) {
         return nan_i();
     }
     var s: Write<Float64> = 0.0;
@@ -47,8 +47,8 @@ fun gamma_cf(a: Float64, x: Float64): Float64 {
         d = tiny;
     }
     var h: Write<Float64> = d;
-    var i: Write<Int64> = 1 as Int64;
-    while (i < (200 as Int64)) {
+    var i: Write<Int64> = 1;
+    while (i < (200)) {
         var fi: Write<Float64> = i as Float64;
         var an = 0.0 - fi * (fi - a);
         b = b + 2.0;
@@ -63,13 +63,13 @@ fun gamma_cf(a: Float64, x: Float64): Float64 {
         d = 1.0 / d;
         var cd = c * d;
         h = h * cd;
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return h;
 }
 
 pub fun gamma_p(a: Float64, x: Float64): Float64 {
-    if (a <= 0.0 || x != x || a != a) {
+    if (a <= 0.0 or x != x or a != a) {
         return nan_i();
     }
     if (x <= 0.0) {
@@ -79,12 +79,12 @@ pub fun gamma_p(a: Float64, x: Float64): Float64 {
     if (x < a + 1.0) {
         var term: Write<Float64> = 1.0 / a;
         var sum: Write<Float64> = term;
-        var n: Write<Int64> = 1 as Int64;
-        while (n < (300 as Int64)) {
+        var n: Write<Int64> = 1;
+        while (n < (300)) {
             var fn: Write<Float64> = n as Float64;
             term = term * x / (a + fn);
             sum = sum + term;
-            n = n + (1 as Int64);
+            n = n + (1);
         }
         return front * sum;
     }
@@ -106,8 +106,8 @@ fun beta_cf(a: Float64, b: Float64, x: Float64): Float64 {
     }
     d = 1.0 / d;
     var h: Write<Float64> = d;
-    var m: Write<Int64> = 1 as Int64;
-    while (m < (200 as Int64)) {
+    var m: Write<Int64> = 1;
+    while (m < (200)) {
         var fm: Write<Float64> = m as Float64;
         var aa: Write<Float64> = fm * (b - fm) * x / ((a + 2.0 * fm - 1.0) * (a + 2.0 * fm));
         d = 1.0 + aa * d;
@@ -131,7 +131,7 @@ fun beta_cf(a: Float64, b: Float64, x: Float64): Float64 {
         }
         d = 1.0 / d;
         h = h * d * c;
-        m = m + (1 as Int64);
+        m = m + (1);
     }
     return h;
 }
@@ -141,7 +141,7 @@ fun beta_front(a: Float64, b: Float64, x: Float64): Float64 {
 }
 
 pub fun beta_reg(a: Float64, b: Float64, x: Float64): Float64 {
-    if (a <= 0.0 || b <= 0.0 || x != x) {
+    if (a <= 0.0 or b <= 0.0 or x != x) {
         return nan_i();
     }
     if (x <= 0.0) {
@@ -157,7 +157,7 @@ pub fun beta_reg(a: Float64, b: Float64, x: Float64): Float64 {
 }
 
 pub fun t_cdf(t: Float64, df: Float64): Float64 {
-    if (df <= 0.0 || t != t || df != df) {
+    if (df <= 0.0 or t != t or df != df) {
         return nan_i();
     }
     if (t == 0.0) {
@@ -172,7 +172,7 @@ pub fun t_cdf(t: Float64, df: Float64): Float64 {
 }
 
 pub fun chisq_cdf(x: Float64, k: Float64): Float64 {
-    if (k <= 0.0 || x != x || k != k) {
+    if (k <= 0.0 or x != x or k != k) {
         return nan_i();
     }
     return gamma_p(k / 2.0, x / 2.0);
@@ -191,21 +191,21 @@ fun t_p_of(stat: Float64, df: Float64): Float64 {
 
 fun mean_i(v: Vec<Float64>): Float64 {
     var s: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         s = s + v[i];
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return s / (v.len() as Float64);
 }
 
 fun var_i(v: Vec<Float64>, m: Float64): Float64 {
     var s: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         var d = v[i] - m;
         s = s + d * d;
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return s / ((v.len() - (1 as Int64)) as Float64);
 }
@@ -216,7 +216,7 @@ fun bad_t(): TTest {
 
 pub fun t_onesample(x: Vec<Float64>, mu: Float64): TTest {
     var n = x.len();
-    if (n < (2 as Int64)) {
+    if (n < (2)) {
         return bad_t();
     }
     var m = mean_i(x.clone());
@@ -234,10 +234,10 @@ pub fun t_paired(a: Vec<Float64>, b: Vec<Float64>): TTest {
         return bad_t();
     }
     var d: Write<Vec<Float64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < a.len()) {
         d.push(a[i] - b[i]);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return t_onesample(d, 0.0);
 }
@@ -245,7 +245,7 @@ pub fun t_paired(a: Vec<Float64>, b: Vec<Float64>): TTest {
 pub fun t_student(a: Vec<Float64>, b: Vec<Float64>): TTest {
     var n1 = a.len();
     var n2 = b.len();
-    if (n1 < (2 as Int64) || n2 < (2 as Int64)) {
+    if (n1 < (2) or n2 < (2)) {
         return bad_t();
     }
     var m1 = mean_i(a.clone());
@@ -264,7 +264,7 @@ pub fun t_student(a: Vec<Float64>, b: Vec<Float64>): TTest {
 pub fun t_welch(a: Vec<Float64>, b: Vec<Float64>): TTest {
     var n1 = a.len();
     var n2 = b.len();
-    if (n1 < (2 as Int64) || n2 < (2 as Int64)) {
+    if (n1 < (2) or n2 < (2)) {
         return bad_t();
     }
     var m1 = mean_i(a.clone());
@@ -284,18 +284,18 @@ pub fun t_welch(a: Vec<Float64>, b: Vec<Float64>): TTest {
 pub struct ChisqTest { statistic: Float64, df: Float64, p: Float64 }
 
 pub fun chisq_gof(obs: Vec<Int64>, exp: Vec<Float64>): ChisqTest {
-    if (obs.len() != exp.len() || obs.len() < (2 as Int64)) {
+    if (obs.len() != exp.len() or obs.len() < (2)) {
         return ChisqTest { statistic: 0.0 / 0.0, df: 0.0 / 0.0, p: 0.0 / 0.0 };
     }
     var s: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < obs.len()) {
         if (exp[i] <= 0.0) {
             return ChisqTest { statistic: 0.0 / 0.0, df: 0.0 / 0.0, p: 0.0 / 0.0 };
         }
         var d = (obs[i] as Float64) - exp[i];
         s = s + d * d / exp[i];
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var df: Write<Float64> = (obs.len() - (1 as Int64)) as Float64;
     return ChisqTest { statistic: s, df: df, p: chisq_p(s, df) };
@@ -304,7 +304,7 @@ pub fun chisq_gof(obs: Vec<Int64>, exp: Vec<Float64>): ChisqTest {
 pub struct CorTest { r: Float64, statistic: Float64, df: Float64, p: Float64 }
 
 pub fun cor_test(x: Vec<Float64>, y: Vec<Float64>): CorTest {
-    if (x.len() != y.len() || x.len() < (3 as Int64)) {
+    if (x.len() != y.len() or x.len() < (3)) {
         return CorTest { r: 0.0 / 0.0, statistic: 0.0 / 0.0, df: 0.0 / 0.0, p: 0.0 / 0.0 };
     }
     var n = x.len();
@@ -313,16 +313,16 @@ pub fun cor_test(x: Vec<Float64>, y: Vec<Float64>): CorTest {
     var sxy: Write<Float64> = 0.0;
     var sxx: Write<Float64> = 0.0;
     var syy: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         var dx = x[i] - mx;
         var dy = y[i] - my;
         sxy = sxy + dx * dy;
         sxx = sxx + dx * dx;
         syy = syy + dy * dy;
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    if (sxx <= 0.0 || syy <= 0.0) {
+    if (sxx <= 0.0 or syy <= 0.0) {
         return CorTest { r: 0.0 / 0.0, statistic: 0.0 / 0.0, df: 0.0 / 0.0, p: 0.0 / 0.0 };
     }
     var r = sxy / sqrt(sxx * syy);
@@ -351,49 +351,49 @@ fun bad_mw(): MannWhitney {
 pub fun mann_whitney(a: Vec<Float64>, b: Vec<Float64>): MannWhitney {
     var n1 = a.len();
     var n2 = b.len();
-    if (n1 == (0 as Int64) || n2 == (0 as Int64)) {
+    if (n1 == (0) or n2 == (0)) {
         return bad_mw();
     }
     var all: Write<Vec<Float64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n1) {
         all.push(a[i]);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var j: Write<Int64> = 0 as Int64;
+    var j: Write<Int64> = 0;
     while (j < n2) {
         all.push(b[j]);
-        j = j + (1 as Int64);
+        j = j + (1);
     }
     var n = n1 + n2;
     var ord = all.clone().order();
     var ranks: Write<Vec<Float64>> = vec![];
-    var r0: Write<Int64> = 0 as Int64;
+    var r0: Write<Int64> = 0;
     while (r0 < n) {
         ranks.push(0.0);
-        r0 = r0 + (1 as Int64);
+        r0 = r0 + (1);
     }
     // Average ranks over tied runs (ord is a stable permutation).
-    var k: Write<Int64> = 0 as Int64;
+    var k: Write<Int64> = 0;
     while (k < n) {
         var e: Write<Int64> = k;
-        while (e + (1 as Int64) < n && all[ord[e + (1 as Int64)]] == all[ord[k]]) {
-            e = e + (1 as Int64);
+        while (e + (1 as Int64) < n and all[ord[e + (1 as Int64)]] == all[ord[k]]) {
+            e = e + (1);
         }
         var avg = ((k + e) as Float64) / 2.0 + 1.0;
         var t: Write<Int64> = k;
         while (t <= e) {
             var pos = ord[t];
             ranks[pos] = avg;
-            t = t + (1 as Int64);
+            t = t + (1);
         }
-        k = e + (1 as Int64);
+        k = e + (1);
     }
     var r1: Write<Float64> = 0.0;
-    var q: Write<Int64> = 0 as Int64;
+    var q: Write<Int64> = 0;
     while (q < n1) {
         r1 = r1 + ranks[q];
-        q = q + (1 as Int64);
+        q = q + (1);
     }
     var f1 = (n1 as Float64);
     var f2 = (n2 as Float64);
@@ -401,15 +401,15 @@ pub fun mann_whitney(a: Vec<Float64>, b: Vec<Float64>): MannWhitney {
     var mu = f1 * f2 / 2.0;
     // Tie correction: sum of (t^3 - t) over tied runs.
     var tie: Write<Float64> = 0.0;
-    var k2: Write<Int64> = 0 as Int64;
+    var k2: Write<Int64> = 0;
     while (k2 < n) {
         var e: Write<Int64> = k2;
-        while (e + (1 as Int64) < n && all[ord[e + (1 as Int64)]] == all[ord[k2]]) {
-            e = e + (1 as Int64);
+        while (e + (1 as Int64) < n and all[ord[e + (1 as Int64)]] == all[ord[k2]]) {
+            e = e + (1);
         }
         var tlen = ((e - k2 + (1 as Int64)) as Float64);
         tie = tie + tlen * tlen * tlen - tlen;
-        k2 = e + (1 as Int64);
+        k2 = e + (1);
     }
     var fn = (n as Float64);
     var sig2 = f1 * f2 / 12.0 * ((fn + 1.0) - tie / (fn * (fn - 1.0)));
@@ -422,7 +422,7 @@ pub fun mann_whitney(a: Vec<Float64>, b: Vec<Float64>): MannWhitney {
 }
 
 pub fun f_cdf(x: Float64, d1: Float64, d2: Float64): Float64 {
-    if (d1 <= 0.0 || d2 <= 0.0 || x != x || d1 != d1 || d2 != d2) {
+    if (d1 <= 0.0 or d2 <= 0.0 or x != x or d1 != d1 or d2 != d2) {
         return nan_i();
     }
     if (x <= 0.0) {
@@ -445,59 +445,59 @@ pub struct AnovaOneWay {
 }
 
 fun anova_mean(v: Vec<Float64>): Float64 {
-    if (v.len() == (0 as Int64)) {
+    if (v.len() == (0)) {
         return 0.0 / 0.0;
     }
     var s: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         s = s + v[i];
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return s / (v.len() as Float64);
 }
 
 pub fun anova_oneway(groups: Vec<Vec<Float64>>): Option<AnovaOneWay> {
-    var ng: Write<Int64> = 0 as Int64;
-    var n: Write<Int64> = 0 as Int64;
-    var g: Write<Int64> = 0 as Int64;
+    var ng: Write<Int64> = 0;
+    var n: Write<Int64> = 0;
+    var g: Write<Int64> = 0;
     while (g < groups.len()) {
-        if (groups[g].len() > (0 as Int64)) {
-            ng = ng + (1 as Int64);
+        if (groups[g].len() > (0)) {
+            ng = ng + (1);
             n = n + groups[g].len();
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
-    if (ng < (2 as Int64) || n <= ng) {
+    if (ng < (2) or n <= ng) {
         return None;
     }
     var grand: Write<Float64> = 0.0;
-    var k: Write<Int64> = 0 as Int64;
+    var k: Write<Int64> = 0;
     while (k < groups.len()) {
-        var j: Write<Int64> = 0 as Int64;
+        var j: Write<Int64> = 0;
         while (j < groups[k].len()) {
             grand = grand + groups[k][j];
-            j = j + (1 as Int64);
+            j = j + (1);
         }
-        k = k + (1 as Int64);
+        k = k + (1);
     }
     grand = grand / (n as Float64);
     var ssb: Write<Float64> = 0.0;
     var ssw: Write<Float64> = 0.0;
-    var m: Write<Int64> = 0 as Int64;
+    var m: Write<Int64> = 0;
     while (m < groups.len()) {
-        if (groups[m].len() > (0 as Int64)) {
+        if (groups[m].len() > (0)) {
             var mu = anova_mean(groups[m].clone());
             var d = mu - grand;
             ssb = ssb + (groups[m].len() as Float64) * d * d;
-            var q: Write<Int64> = 0 as Int64;
+            var q: Write<Int64> = 0;
             while (q < groups[m].len()) {
                 var r = groups[m][q] - mu;
                 ssw = ssw + r * r;
-                q = q + (1 as Int64);
+                q = q + (1);
             }
         }
-        m = m + (1 as Int64);
+        m = m + (1);
     }
     var df1 = ((ng - (1 as Int64)) as Float64);
     var df2 = ((n - ng) as Float64);
@@ -518,13 +518,13 @@ pub fun fisher_exact(a: Int64, b: Int64, c: Int64, d: Int64): Float64 {
     var n = n1 + n2;
     var obs = hypergeom_pmf(a, n, k1, n1);
     var p: Write<Float64> = 0.0;
-    var k: Write<Int64> = 0 as Int64;
-    while (k <= n1 && k <= k1) {
+    var k: Write<Int64> = 0;
+    while (k <= n1 and k <= k1) {
         var q = hypergeom_pmf(k, n, k1, n1);
         if (q <= obs + 1e-12) {
             p = p + q;
         }
-        k = k + (1 as Int64);
+        k = k + (1);
     }
     return p;
 }

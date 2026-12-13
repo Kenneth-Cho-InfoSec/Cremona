@@ -13,13 +13,13 @@ struct Acc { sum: Float64, n: Int64, bad: Bool }
 fun scan(col: Vec<Missing<Float64>>, skip_na: Bool): Acc {
     var sum: Write<Float64> = 0.0
     var c: Write<Float64> = 0.0
-    var n: Write<Int64> = 0 as Int64
+    var n: Write<Int64> = 0
     var bad: Write<Bool> = false
     for (m in col) {
         var isna = match (m) { Missing::Present(x) -> false, Missing -> true, };
         var x = match (m) { Missing::Present(v) -> v, Missing -> 0.0, };
         if (isna) {
-            if (!skip_na) {
+            if (not skip_na) {
                 bad = true;
             }
         } else {
@@ -34,7 +34,7 @@ fun scan(col: Vec<Missing<Float64>>, skip_na: Bool): Acc {
 }
 
 pub fun n_missing(col: Vec<Missing<Float64>>): Int64 {
-    var n: Write<Int64> = 0 as Int64
+    var n: Write<Int64> = 0
     for (m in col) {
         var isna = match (m) { Missing::Present(x) -> false, Missing -> true, };
         if (isna) {
@@ -49,7 +49,7 @@ pub fun mean(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64>
     if (a.bad) {
         return None;
     }
-    if (a.n == (0 as Int64)) {
+    if (a.n == (0)) {
         return None;
     }
     return Some(a.sum / (a.n as Float64));
@@ -60,7 +60,7 @@ pub fun sum_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
     if (a.bad) {
         return None;
     }
-    if (a.n == (0 as Int64)) {
+    if (a.n == (0)) {
         return None;
     }
     return Some(a.sum);
@@ -68,10 +68,10 @@ pub fun sum_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
 
 fun sort_asc(v: Vec<Float64>): Vec<Float64> {
     var a: Write<Vec<Float64>> = v;
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < a.len()) {
         var m: Write<Int64> = i
-        var j: Write<Int64> = i + (1 as Int64)
+        var j: Write<Int64> = i + (1)
         while (j < a.len()) {
             if (a[j] < a[m]) {
                 m = j;
@@ -91,7 +91,7 @@ fun present_vec(col: Vec<Missing<Float64>>): Vec<Float64> {
     for (m in col) {
         var x = match (m) { Missing::Present(v) -> v, Missing -> 0.0, };
         var isna = match (m) { Missing::Present(v) -> false, Missing -> true, };
-        if (!isna) {
+        if (not isna) {
             out.push(x);
         }
     }
@@ -99,38 +99,38 @@ fun present_vec(col: Vec<Missing<Float64>>): Vec<Float64> {
 }
 
 fun all_present(col: Vec<Missing<Float64>>): Bool {
-    n_missing(col) == (0 as Int64)
+    n_missing(col) == (0)
 }
 
 pub fun median(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     var skip = skip_of(policy);
-    if (!skip && !all_present(col.clone())) {
+    if (not skip and not all_present(col.clone())) {
         return None;
     }
     var vals = present_vec(col);
     var n = vals.len()
-    if (n == (0 as Int64)) {
+    if (n == (0)) {
         return None;
     }
     var s = sort_asc(vals);
     var h = (n as Float64) / 2.0
     var lo = h as Int64
-    if (n % (2 as Int64) == (0 as Int64)) {
+    if (n % (2 as Int64) == (0)) {
         return Some((s[lo - (1 as Int64)] + s[lo]) / 2.0);
     }
     return Some(s[lo]);
 }
 
 pub fun min_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
-    if (!skip_of(policy) && !all_present(col.clone())) {
+    if (not skip_of(policy) and not all_present(col.clone())) {
         return None;
     }
     var vals = present_vec(col);
-    if (vals.len() == (0 as Int64)) {
+    if (vals.len() == (0)) {
         return None;
     }
     var best: Write<Float64> = vals[0]
-    var i: Write<Int64> = 1 as Int64
+    var i: Write<Int64> = 1
     while (i < vals.len()) {
         if (vals[i] < best) {
             best = vals[i];
@@ -141,15 +141,15 @@ pub fun min_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
 }
 
 pub fun max_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
-    if (!skip_of(policy) && !all_present(col.clone())) {
+    if (not skip_of(policy) and not all_present(col.clone())) {
         return None;
     }
     var vals = present_vec(col);
-    if (vals.len() == (0 as Int64)) {
+    if (vals.len() == (0)) {
         return None;
     }
     var best: Write<Float64> = vals[0]
-    var i: Write<Int64> = 1 as Int64
+    var i: Write<Int64> = 1
     while (i < vals.len()) {
         if (vals[i] > best) {
             best = vals[i];
@@ -162,17 +162,17 @@ pub fun max_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
 pub fun var_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     var m = mean(col.clone(), policy);
     var have = match (m) { Some(x) -> true, None -> false, };
-    if (!have) {
+    if (not have) {
         return None;
     }
     var mu = match (m) { Some(x) -> x, None -> 0.0, };
     var ssd: Write<Float64> = 0.0
     var c: Write<Float64> = 0.0
-    var n: Write<Int64> = 0 as Int64
+    var n: Write<Int64> = 0
     for (e in col) {
         var isna = match (e) { Missing::Present(v) -> false, Missing -> true, };
         var x = match (e) { Missing::Present(v) -> v, Missing -> 0.0, };
-        if (!isna) {
+        if (not isna) {
             var d = x - mu
             var y = d * d - c
             var t = ssd + y
@@ -181,7 +181,7 @@ pub fun var_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
             n += 1 as Int64
         }
     }
-    if (n < (2 as Int64)) {
+    if (n < (2)) {
         return None;
     }
     return Some(ssd / ((n - (1 as Int64)) as Float64));
@@ -190,7 +190,7 @@ pub fun var_v(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64
 pub fun sd(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
     var v = var_v(col, policy);
     var have = match (v) { Some(x) -> true, None -> false, };
-    if (!have) {
+    if (not have) {
         return None;
     }
     var x = match (v) { Some(y) -> y, None -> 0.0, };
@@ -198,15 +198,15 @@ pub fun sd(col: Vec<Missing<Float64>>, policy: MissingPolicy): Option<Float64> {
 }
 
 pub fun quantile(col: Vec<Missing<Float64>>, policy: MissingPolicy, q: Float64): Option<Float64> {
-    if (q < 0.0 || q > 1.0) {
+    if (q < 0.0 or q > 1.0) {
         return None;
     }
-    if (!skip_of(policy) && !all_present(col.clone())) {
+    if (not skip_of(policy) and not all_present(col.clone())) {
         return None;
     }
     var vals = present_vec(col);
     var n = vals.len()
-    if (n == (0 as Int64)) {
+    if (n == (0)) {
         return None;
     }
     var s = sort_asc(vals);
@@ -225,9 +225,9 @@ fun pair_sums(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, skip_na: Bool)
     var sxx: Write<Float64> = 0.0
     var syy: Write<Float64> = 0.0
     var sxy: Write<Float64> = 0.0
-    var n: Write<Int64> = 0 as Int64
+    var n: Write<Int64> = 0
     var bad: Write<Bool> = false
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     var nx = x.len()
     var ny = y.len()
     var nloc = if (nx < ny) { nx } else { ny }
@@ -238,8 +238,8 @@ fun pair_sums(x: Vec<Missing<Float64>>, y: Vec<Missing<Float64>>, skip_na: Bool)
         var nb = match (b) { Missing::Present(v) -> false, Missing -> true, };
         var av = match (a) { Missing::Present(v) -> v, Missing -> 0.0, };
         var bv = match (b) { Missing::Present(v) -> v, Missing -> 0.0, };
-        if (na || nb) {
-            if (!skip_na) {
+        if (na or nb) {
+            if (not skip_na) {
                 bad = true;
             }
         } else {

@@ -28,12 +28,12 @@ fun is_float_str(s: String): Bool {
 }
 
 fun is_bool_str(s: String): Bool {
-    return s == "true" || s == "false";
+    return s == "true" or s == "false";
 }
 
-pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>): ValidReport {
+pub fun validate(f: Reference<DynamicFrame>, specs: Vec<Check>, allowed: Vec<Vec<String>>): ValidReport {
     var errs: Write<Vec<String>> = vec![];
-    var si: Write<Int64> = 0 as Int64;
+    var si: Write<Int64> = 0;
     while (si < specs.len()) {
         var sp_col = specs[si].col.clone();
         var sp_kind = specs[si].kind.clone();
@@ -43,85 +43,85 @@ pub fun validate(f: &DynamicFrame, specs: Vec<Check>, allowed: Vec<Vec<String>>)
         var sp_unique = specs[si].unique;
         var empty_col: Write<Vec<String>> = vec![];
         var col = match (frame_col(f, sp_col.clone())) { Some(v) -> v, None -> empty_col, };
-        if (col.len() == (0 as Int64)) {
+        if (col.len() == (0)) {
             errs.push("missing column: " + sp_col.clone());
         } else {
             var seen: Write<Vec<String>> = vec![];
-            var i: Write<Int64> = 0 as Int64;
+            var i: Write<Int64> = 0;
             while (i < col.len()) {
                 var cell = col[i].clone();
-                var missing = is_na(&cell);
-                if (missing && sp_nomissing) {
+                var missing = is_na(borrow(cell));
+                if (missing and sp_nomissing) {
                     errs.push(sp_col.clone() + " row " + to_string(i) + " missing");
                 }
-                if (!missing) {
-                    if (sp_kind == "int" && !is_int_str(cell.clone())) {
+                if (not missing) {
+                    if (sp_kind == "int" and not is_int_str(cell.clone())) {
                         errs.push(sp_col.clone() + " row " + to_string(i) + " not int");
                     }
-                    if (sp_kind == "float" && !is_float_str(cell.clone())) {
+                    if (sp_kind == "float" and not is_float_str(cell.clone())) {
                         errs.push(sp_col.clone() + " row " + to_string(i) + " not float");
                     }
-                    if (sp_kind == "bool" && !is_bool_str(cell.clone())) {
+                    if (sp_kind == "bool" and not is_bool_str(cell.clone())) {
                         errs.push(sp_col.clone() + " row " + to_string(i) + " not bool");
                     }
-                    if (sp_kind == "float" || sp_kind == "int") {
+                    if (sp_kind == "float" or sp_kind == "int") {
                         var v = match (cell.parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
                         if (v == v) {
-                            if (sp_lo == sp_lo && v < sp_lo) {
+                            if (sp_lo == sp_lo and v < sp_lo) {
                                 errs.push(sp_col.clone() + " row " + to_string(i) + " below lo");
                             }
-                            if (sp_hi == sp_hi && v > sp_hi) {
+                            if (sp_hi == sp_hi and v > sp_hi) {
                                 errs.push(sp_col.clone() + " row " + to_string(i) + " above hi");
                             }
                         }
                     }
                     if (si < allowed.len()) {
                         var al = allowed[si].clone();
-                        if (al.len() > (0 as Int64)) {
+                        if (al.len() > (0)) {
                             var found: Write<Bool> = false;
-                            var a: Write<Int64> = 0 as Int64;
+                            var a: Write<Int64> = 0;
                             while (a < al.len()) {
                                 if (al[a] == cell) {
                                     found = true;
                                 }
-                                a = a + (1 as Int64);
+                                a = a + (1);
                             }
-                            if (!found) {
+                            if (not found) {
                                 errs.push(sp_col.clone() + " row " + to_string(i) + " not allowed");
                             }
                         }
                     }
                     if (sp_unique) {
-                        var d: Write<Int64> = 0 as Int64;
+                        var d: Write<Int64> = 0;
                         while (d < seen.len()) {
                             if (seen[d] == cell) {
                                 errs.push(sp_col.clone() + " row " + to_string(i) + " duplicate");
                             }
-                            d = d + (1 as Int64);
+                            d = d + (1);
                         }
                         seen.push(cell);
                     }
                 }
-                i = i + (1 as Int64);
+                i = i + (1);
             }
         }
-        si = si + (1 as Int64);
+        si = si + (1);
     }
-    return ValidReport { ok: errs.len() == (0 as Int64), errors: errs };
+    return ValidReport { ok: errs.len() == (0), errors: errs };
 }
 
-pub fun report_string(r: &ValidReport): String {
+pub fun report_string(r: Reference<ValidReport>): String {
     if (r.ok) {
         return "valid";
     }
     var out: Write<String> = "invalid(" + to_string(r.errors.len()) + "): ";
-    var i: Write<Int64> = 0 as Int64;
-    while (i < r.errors.len() && i < (5 as Int64)) {
-        if (i > (0 as Int64)) {
+    var i: Write<Int64> = 0;
+    while (i < r.errors.len() and i < (5)) {
+        if (i > (0)) {
             out = out + "; ";
         }
         out = out + r.errors[i].clone();
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }

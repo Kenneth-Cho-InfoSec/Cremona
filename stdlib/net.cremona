@@ -1,4 +1,6 @@
 // std::net: minimal TCP networking primitives (denied under `--hermetic`).
+// Wasm: gated E0801 on wasm32-wasi (p1); supported on wasm32-wasip2
+// (wasmtime: -Sinherit-network -Sallow-ip-name-lookup).
 module std.net;
 
 pub struct TcpStream {
@@ -19,31 +21,107 @@ pub fun tcp_listen(host: String, port: Int64): Result<TcpListener, String> {
     return Ok(TcpListener { fd: fd });
 }
 
-pub fun tcp_accept(listener: &TcpListener): Result<TcpStream, String> {
+pub fun tcp_accept(listener: Reference<TcpListener>): Result<TcpStream, String> {
     var fd = net_tcp_accept(listener.fd)?;
     return Ok(TcpStream { fd: fd });
 }
 
-pub fun tcp_local_port(listener: &TcpListener): Result<Int64, String> {
+pub fun tcp_local_port(listener: Reference<TcpListener>): Result<Int64, String> {
     return net_tcp_local_port(listener.fd);
 }
 
-pub fun tcp_read(stream: &TcpStream, max_bytes: Int64): Result<String, String> {
+pub fun tcp_read(stream: Reference<TcpStream>, max_bytes: Int64): Result<String, String> {
     return net_tcp_read(stream.fd, max_bytes);
 }
 
-pub fun tcp_write(stream: &TcpStream, data: String): Result<Int64, String> {
+pub fun tcp_write(stream: Reference<TcpStream>, data: String): Result<Int64, String> {
     return net_tcp_write(stream.fd, data);
 }
 
-pub fun tcp_write_str(stream: &TcpStream, text: String): Result<Int64, String> {
+pub fun tcp_write_str(stream: Reference<TcpStream>, text: String): Result<Int64, String> {
     return net_tcp_write(stream.fd, text);
 }
 
+pub fun destroy(s: Reference<TcpStream>) {
+    if (s.fd >= 0) {
+        net_close(s.fd);
+    }
+}
+
 pub fun tcp_close(stream: TcpStream): Int64 {
+    // The by-value param's destroy hook re-checks at fn exit (EBADF
+    // ignored); the caller's moved-from slot is poisoned (fd = -1).
     return net_close(stream.fd);
+}
+
+pub fun destroy(l: Reference<TcpListener>) {
+    if (l.fd >= 0) {
+        net_close(l.fd);
+    }
 }
 
 pub fun listener_close(listener: TcpListener): Int64 {
     return net_close(listener.fd);
+}
+
+// --- Line reader over a TcpStream (chunked refills, like std.fs) ---
+
+pub struct TcpLineReader {
+    stream: TcpStream,
+    buffer: String,
+    eof: Bool,
+}
+
+pub fun tcp_lines_new(stream: TcpStream): TcpLineReader {
+    return TcpLineReader { stream: stream, buffer: "".clone(), eof: false };
+}
+
+pub fun tcp_lines_into_stream(r: TcpLineReader): TcpStream {
+    return r.stream;
+}
+
+fun tcp_find_newline(s: Reference<String>): Int64 {
+    var i: Write<Int64> = 0;
+    while (i < (s.value).len()) {
+        if ((s.value).slice(i, i + 1) == "\n") {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+/// Next line without its terminator (`\n`, optional `\r` stripped),
+/// or `None` at EOF. A final unterminated line is returned once.
+/// Read errors surface as EOF (buffered partial line first).
+pub fun tcp_lines_next(r: MutableReference<TcpLineReader>): Option<String> {
+    while (true) {
+        var nl = tcp_find_newline(&(r.value).buffer);
+        if (nl >= 0) {
+            var line: Write<String> = (r.value).buffer.slice(0, nl);
+            if (line.len() > 0 and line.slice(line.len() - 1, line.len()) == "\r") {
+                line = line.slice(0, line.len() - 1);
+            }
+            (r.value).buffer = (r.value).buffer.slice(nl + 1, (r.value).buffer.len());
+            return Some(line);
+        }
+        if ((r.value).eof) {
+            if ((r.value).buffer.len() == 0) {
+                return None;
+            }
+            var rest = (r.value).buffer.clone();
+            (r.value).buffer = "".clone();
+            return Some(rest);
+        }
+        match (tcp_read(&(r.value).stream, 8192)) {
+            Ok(chunk) -> {
+                if (chunk.len() == 0) {
+                    (r.value).eof = true;
+                }
+                (r.value).buffer = (r.value).buffer + chunk.clone();
+            },
+            Err(_) -> { (r.value).eof = true; },
+        }
+    }
+    return None;
 }

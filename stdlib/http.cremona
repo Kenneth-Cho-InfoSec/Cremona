@@ -1,0 +1,275 @@
+// std.http: minimal HTTP/1.0 client over `std.net` (no TLS -
+// `https://` URLs are rejected; Cremona has no TLS connect builtin).
+// Follows redirects (301/302/303/307/308, absolute and
+// path-absolute `Location`, max 5) and dechunks
+// `Transfer-Encoding: chunked` bodies.
+module std.http;
+import std::net::TcpStream;
+import std::net::tcp_connect;
+import std::net::tcp_read;
+import std::net::tcp_write_str;
+
+pub struct HttpResponse {
+    status: Int64,
+    headers: Vec<String>,
+    body: String,
+}
+
+fun find_sub(h: Reference<String>, needle: String, from: Int64): Int64 {
+    var hn = (h.value).len();
+    var i: Write<Int64> = from;
+    if (i < 0) {
+        i = 0;
+    }
+    while (i + needle.len() <= hn) {
+        var j: Write<Int64> = 0;
+        var ok: Write<Bool> = true;
+        while (j < needle.len()) {
+            var hb = (h.value).byte_at(i + j);
+            if (hb != needle.byte_at(j)) {
+                ok = false;
+            }
+            j = j + 1;
+        }
+        if (ok) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fun lower_ascii(s: Reference<String>): String {
+    var sn = (s.value).len();
+    var out: Write<String> = "".clone();
+    var alphabet = "abcdefghijklmnopqrstuvwxyz".clone();
+    var i: Write<Int64> = 0;
+    while (i < sn) {
+        var b = (s.value).byte_at(i);
+        if (b >= 65 and b <= 90) {
+            out = out + alphabet.slice(b - 65, b - 64);
+        } else {
+            var ch = (s.value).slice(i, i + 1);
+            out = out + ch;
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+fun parse_hex(s: String): Int64 {
+    var v: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
+    while (i < s.len()) {
+        var b = s.byte_at(i);
+        var d: Write<Int64> = -1;
+        if (b >= 48 and b <= 57) {
+            d = b - 48;
+        }
+        if (b >= 97 and b <= 102) {
+            d = b - 87;
+        }
+        if (b >= 65 and b <= 70) {
+            d = b - 55;
+        }
+        if (d < 0) {
+            return -1;
+        }
+        v = v * 16 + d;
+        i = i + 1;
+    }
+    return v;
+}
+
+/// Decode a chunked transfer body. Malformed input decodes what it
+/// can and stops (never traps); exposed for testing and reuse.
+pub fun http_dechunk(body: Reference<String>): String {
+    var out: Write<String> = "".clone();
+    var pos: Write<Int64> = 0;
+    var n = (body.value).len();
+    while (pos < n) {
+        var eol = find_sub(body, "\r\n", pos);
+        var size_end: Write<Int64> = eol;
+        if (size_end < 0) {
+            return out;
+        }
+        var semi = find_sub(body, ";", pos);
+        if (semi >= 0 and semi < size_end) {
+            size_end = semi;
+        }
+        var size = parse_hex((body.value).slice(pos, size_end));
+        if (size < 0) {
+            return out;
+        }
+        pos = eol + 2;
+        if (size == 0) {
+            return out;
+        }
+        if (pos + size > n) {
+            return out;
+        }
+        var piece = (body.value).slice(pos, pos + size);
+        out = out + piece;
+        pos = pos + size + 2;
+    }
+    return out;
+}
+
+fun resolve_location(current: String, loc: String): String {
+    if (loc.slice(0, 7) == "http://") {
+        return loc.clone();
+    }
+    var rest = current.slice(7, current.len());
+    var slash = find_sub(borrow(rest), "/", 0);
+    var hostport: Write<String> = rest.clone();
+    var path: Write<String> = "/".clone();
+    if (slash >= 0) {
+        hostport = rest.slice(0, slash);
+        path = rest.slice(slash, rest.len());
+    }
+    if (loc.slice(0, 1) == "/") {
+        return "http://" + hostport + loc.clone();
+    }
+    var base: Write<String> = path.clone();
+    var last: Write<Int64> = path.len() - 1;
+    while (last > 0 and path.slice(last, last + 1) != "/") {
+        last = last - 1;
+    }
+    base = path.slice(0, last + 1);
+    return "http://" + hostport + base + loc.clone();
+}
+
+fun header_lines(block: String): Vec<String> {
+    var out: Vec<String> = vec![];
+    var start: Write<Int64> = 0;
+    var idx: Write<Int64> = find_sub(borrow(block), "\r\n", start);
+    while (idx >= 0) {
+        out.push(block.slice(start, idx));
+        start = idx + 2;
+        idx = find_sub(borrow(block), "\r\n", start);
+    }
+    if (start < block.len()) {
+        out.push(block.slice(start, block.len()));
+    }
+    return out;
+}
+
+fun find_header(headers: Reference<Vec<String>>, name: String): String {
+    var lower_name = lower_ascii(borrow(name)) + ":";
+    var hn = (headers.value).len();
+    var i: Write<Int64> = 0;
+    while (i < hn) {
+        var line = (headers.value)[i].clone();
+        var lowered = lower_ascii(borrow(line));
+        if (lowered.slice(0, lower_name.len()) == lower_name) {
+            var vstart: Write<Int64> = lower_name.len();
+            while (vstart < line.len() and line.slice(vstart, vstart + 1) == " ") {
+                vstart = vstart + 1;
+            }
+            return line.slice(vstart, line.len());
+        }
+        i = i + 1;
+    }
+    return "".clone();
+}
+
+fun fetch_once(url: String): Result<HttpResponse, String> {
+    if (url.slice(0, 7) != "http://") {
+        return Err("http: only http:// URLs are supported (no TLS connect builtin)");
+    }
+    var rest = url.slice(7, url.len());
+    if (rest.len() == 0) {
+        return Err("http: empty host");
+    }
+    var slash = find_sub(borrow(rest), "/", 0);
+    var hostport: Write<String> = rest.clone();
+    var path: Write<String> = "/".clone();
+    if (slash >= 0) {
+        hostport = rest.slice(0, slash);
+        path = rest.slice(slash, rest.len());
+    }
+    var host: Write<String> = hostport.clone();
+    var port: Write<Int64> = 80;
+    var colon = find_sub(borrow(hostport), ":", 0);
+    if (colon >= 0) {
+        host = hostport.slice(0, colon);
+        var port_opt = hostport.slice(colon + 1, hostport.len()).parse_int();
+        let Some(p) = port_opt else {
+            return Err("http: bad port");
+        };
+        port = p;
+    }
+    var stream = tcp_connect(host.clone(), port)?;
+    var request = "GET " + path + " HTTP/1.0\r\nHost: " + host.clone() + "\r\nUser-Agent: cremona-http/0.9\r\nAccept: */*\r\nConnection: close\r\n\r\n";
+    tcp_write_str(borrow(stream), request)?;
+    var raw: Write<String> = "".clone();
+    while (true) {
+        match (tcp_read(borrow(stream), 8192)) {
+            Ok(chunk) -> {
+                if (chunk.len() == 0) {
+                    break;
+                }
+                raw = raw + chunk.clone();
+            },
+            Err(_) -> { break; },
+        }
+    }
+    // stream drops here: TcpStream destroy hook closes the fd.
+    var header_end = find_sub(borrow(raw), "\r\n\r\n", 0);
+    var body_start: Write<Int64> = 0;
+    var head_block: Write<String> = raw.clone();
+    if (header_end >= 0) {
+        head_block = raw.slice(0, header_end);
+        body_start = header_end + 4;
+    }
+    var body: Write<String> = raw.slice(body_start, raw.len());
+    var lines = header_lines(head_block.clone());
+    var status: Write<Int64> = 0;
+    if (lines.len() > 0) {
+        var first = lines[0].clone();
+        var sp1 = find_sub(borrow(first), " ", 0);
+        if (sp1 >= 0) {
+            var rest_line = first.slice(sp1 + 1, first.len());
+            var sp2 = find_sub(borrow(rest_line), " ", 0);
+            var code_str: Write<String> = rest_line.clone();
+            if (sp2 >= 0) {
+                code_str = rest_line.slice(0, sp2);
+            }
+            var code_opt = code_str.parse_int();
+            match (code_opt) {
+                Some(c) -> { status = c; },
+                None -> {},
+            }
+        }
+    }
+    var lowered_head = lower_ascii(borrow(head_block));
+    if (find_sub(borrow(lowered_head), "chunked", 0) >= 0) {
+        var dechunked = http_dechunk(borrow(body));
+        body = dechunked;
+    }
+    return Ok(HttpResponse { status: status, headers: lines, body: body });
+}
+
+/// GET with redirect following (301/302/303/307/308, max 5).
+pub fun http_get(url: String): Result<HttpResponse, String> {
+    var current: Write<String> = url.clone();
+    var redirects: Write<Int64> = 0;
+    while (true) {
+        var resp = fetch_once(current.clone())?;
+        var is_redirect = resp.status == 301 or resp.status == 302 or resp.status == 303 or resp.status == 307 or resp.status == 308;
+        if (not is_redirect) {
+            return Ok(resp);
+        }
+        var loc = find_header(borrow(resp.headers), "Location");
+        if (loc.len() == 0) {
+            return Ok(resp);
+        }
+        if (redirects >= 5) {
+            return Err("http: too many redirects");
+        }
+        redirects = redirects + 1;
+        var next_url = resolve_location(current.clone(), loc.clone());
+        current = next_url;
+    }
+    return Err("http: unreachable");
+}

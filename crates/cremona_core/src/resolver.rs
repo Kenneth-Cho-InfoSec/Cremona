@@ -526,7 +526,7 @@ impl Loader {
             );
             return Err(());
         }
-        // Diamond: already loaded off-stack — reuse, no error.
+        // Diamond: already loaded off-stack - reuse, no error.
         if self.index.contains_key(&norm) {
             return Ok(());
         }
@@ -619,7 +619,7 @@ impl Loader {
         // Script mode is entry-only. Imported files hold items; a mode
         // header or top-level statements there is E0604. The entry's
         // top-level statements become a synthesized `fun main` (dummy
-        // ids — `renumber` reassigns every id before sema). Hermetic
+        // ids - `renumber` reassigns every id before sema). Hermetic
         // runs force strict entry: an explicit `mode imp` header errors.
         if expected.is_empty() && hermetic() && program.mode == crate::ast::Mode::Imp {
             self.errs.push(
@@ -867,7 +867,7 @@ pub fn inject_prelude(program: &mut Program, display: &str, errs: &mut Vec<Diagn
     }
     true
 }
-/// from its top-level statements (dummy ids — the caller runs `renumber`
+/// from its top-level statements (dummy ids - the caller runs `renumber`
 /// before sema). Returns false with an `E0604` diagnostic when statements
 /// meet a user `main`.
 pub fn apply_entry_script(

@@ -1,0 +1,671 @@
+// std::audio: offline audio analysis over plain buffers.
+//
+// WAV decode/encode over `std::cursor`, an `AnalyserNode`-shaped FFT
+// analyser (Web Audio API style functions, no node graph), STFT,
+// RBJ biquad filters, metering, a single-threaded SPSC ring buffer,
+// and linear resampling. Everything is free functions over owned
+// values; realtime-shaped kernels (`biquad_process`, ring buffer
+// ops) allocate nothing after setup and can be marked `noalloc`.
+module std.audio;
+import std::cursor::Cursor;
+import std::cursor::cursor_from_bytes;
+import std::cursor::cursor_new;
+import std::cursor::cursor_len;
+import std::cursor::cursor_tell;
+import std::cursor::cursor_seek;
+import std::cursor::cursor_read_exact;
+import std::cursor::cursor_read_u16_le;
+import std::cursor::cursor_read_u32_le;
+import std::cursor::cursor_read_f32_le;
+import std::math::sqrt;
+import std::math::pow;
+
+fun pi(): Float64 noalloc {
+    return 3.141592653589793;
+}
+
+fun is_pow2(n: Int64): Bool {
+    if (n <= 0) {
+        return false;
+    }
+    var x: Write<Int64> = n;
+    while (x > 1) {
+        if ((x % 2) == 1) {
+            return false;
+        }
+        x = x / 2;
+    }
+    return true;
+}
+
+// --- WAV (PCM16 and float32; anything else is Err, never a trap) ---
+
+pub struct WavData {
+    samples: Vec<Float64>,
+    sample_rate: Int64,
+    channels: Int64,
+}
+
+fun bytes_eq(xs: Reference<Vec<Int64>>, a: Int64, b: Int64, c: Int64, d: Int64): Bool {
+    if ((xs.value).len() != 4) {
+        return false;
+    }
+    return (xs.value)[0] == a and (xs.value)[1] == b and (xs.value)[2] == c and (xs.value)[3] == d;
+}
+
+pub fun wav_read_cursor(input: Cursor): Result<WavData, String> {
+    var cur: Write<Cursor> = input;
+    let Some(riff) = cursor_read_exact(&mut cur, 4) else {
+        return Err("wav: too short for RIFF header");
+    };
+    if (!bytes_eq(&riff, 82, 73, 70, 70)) {
+        return Err("wav: missing RIFF chunk");
+    }
+    let Some(_riff_size) = cursor_read_u32_le(&mut cur) else {
+        return Err("wav: truncated RIFF header");
+    };
+    let Some(wave) = cursor_read_exact(&mut cur, 4) else {
+        return Err("wav: truncated RIFF header");
+    };
+    if (!bytes_eq(&wave, 87, 65, 86, 69)) {
+        return Err("wav: missing WAVE chunk");
+    }
+    var have_fmt: Write<Bool> = false;
+    var have_data: Write<Bool> = false;
+    var format: Write<Int64> = 0;
+    var channels: Write<Int64> = 0;
+    var sample_rate: Write<Int64> = 0;
+    var bits: Write<Int64> = 0;
+    var inter: Vec<Float64> = vec![];
+    while ((cur.pos + 8) <= cur.data.len()) {
+        let Some(id) = cursor_read_exact(&mut cur, 4) else {
+            return Err("wav: truncated chunk header");
+        };
+        let Some(size) = cursor_read_u32_le(&mut cur) else {
+            return Err("wav: truncated chunk header");
+        };
+        var chunk_start = cur.pos;
+        if (bytes_eq(&id, 102, 109, 116, 32)) {
+            let Some(f) = cursor_read_u16_le(&mut cur) else {
+                return Err("wav: truncated fmt chunk");
+            };
+            let Some(ch) = cursor_read_u16_le(&mut cur) else {
+                return Err("wav: truncated fmt chunk");
+            };
+            let Some(sr) = cursor_read_u32_le(&mut cur) else {
+                return Err("wav: truncated fmt chunk");
+            };
+            let Some(_byte_rate) = cursor_read_u32_le(&mut cur) else {
+                return Err("wav: truncated fmt chunk");
+            };
+            let Some(_align) = cursor_read_u16_le(&mut cur) else {
+                return Err("wav: truncated fmt chunk");
+            };
+            let Some(b) = cursor_read_u16_le(&mut cur) else {
+                return Err("wav: truncated fmt chunk");
+            };
+            format = f;
+            channels = ch;
+            sample_rate = sr;
+            bits = b;
+            have_fmt = true;
+            match (cursor_seek(&mut cur, chunk_start + size)) {
+                Ok(_) -> {},
+                Err(e) -> { return Err(e); },
+            }
+        } else if (bytes_eq(&id, 100, 97, 116, 97)) {
+            if (channels <= 0) {
+                return Err("wav: data before fmt");
+            }
+            var end: Write<Int64> = chunk_start + size;
+            if (end > cur.data.len()) {
+                end = cur.data.len();
+            }
+            if (format == 1 and bits == 16) {
+                while ((cur.pos + 2) <= end) {
+                    let Some(u) = cursor_read_u16_le(&mut cur) else {
+                        return Err("wav: truncated data chunk");
+                    };
+                    var v: Write<Float64> = (u as Float64) / 32768.0;
+                    if (u >= 32768) {
+                        v = ((u - 65536) as Float64) / 32768.0;
+                    }
+                    inter.push(v);
+                }
+            } else if (format == 3 and bits == 32) {
+                while ((cur.pos + 4) <= end) {
+                    let Some(v) = cursor_read_f32_le(&mut cur) else {
+                        return Err("wav: truncated data chunk");
+                    };
+                    inter.push(v);
+                }
+            } else {
+                return Err("wav: unsupported format (need PCM16 or float32)");
+            }
+            have_data = true;
+            match (cursor_seek(&mut cur, chunk_start + size)) {
+                Ok(_) -> {},
+                Err(e) -> { return Err(e); },
+            }
+        } else {
+            match (cursor_seek(&mut cur, chunk_start + size)) {
+                Ok(_) -> {},
+                Err(e) -> { return Err(e); },
+            }
+        }
+    }
+    if (!have_fmt) {
+        return Err("wav: missing fmt chunk");
+    }
+    if (!have_data) {
+        return Err("wav: missing data chunk");
+    }
+    if (channels <= 0) {
+        return Err("wav: zero channels");
+    }
+    var frames = inter.len() / channels;
+    var out: Vec<Float64> = vec![];
+    var ch: Write<Int64> = 0;
+    while (ch < channels) {
+        var fr: Write<Int64> = 0;
+        while (fr < frames) {
+            out.push(inter[fr * channels + ch]);
+            fr = fr + 1;
+        }
+        ch = ch + 1;
+    }
+    return Ok(WavData { samples: out, sample_rate: sample_rate, channels: channels });
+}
+
+pub fun wav_read_bytes(b: Reference<Bytes>): Result<WavData, String> {
+    return wav_read_cursor(cursor_from_bytes(b));
+}
+
+pub fun wav_read_file(path: String): Result<WavData, String> {
+    var data = read_file(path)?;
+    var b = Bytes::from_string(data);
+    return wav_read_bytes(borrow(b));
+}
+
+fun push_u16_le(out: MutableReference<Vec<Int64>>, v: Int64) {
+    var m: Int64 = 256;
+    var lo = ((v % m) + m) % m;
+    var hi_raw = (v - lo) / 256;
+    var hi = ((hi_raw % m) + m) % m;
+    (out.value).push(lo);
+    (out.value).push(hi);
+}
+
+fun push_u32_le(out: MutableReference<Vec<Int64>>, v: Int64) {
+    var m32: Int64 = 4294967296;
+    var x: Write<Int64> = ((v % m32) + m32) % m32;
+    var i: Write<Int64> = 0;
+    while (i < 4) {
+        (out.value).push(x % 256);
+        x = x / 256;
+        i = i + 1;
+    }
+}
+
+fun push_tag(out: MutableReference<Vec<Int64>>, a: Int64, b: Int64, c: Int64, d: Int64) {
+    (out.value).push(a);
+    (out.value).push(b);
+    (out.value).push(c);
+    (out.value).push(d);
+}
+
+pub fun wav_write_bytes(w: Reference<WavData>): Vec<Int64> {
+    var channels: Write<Int64> = (w.value).channels;
+    if (channels <= 0) {
+        channels = 1;
+    }
+    var frames = (w.value).samples.len() / channels;
+    var data_bytes: Write<Vec<Int64>> = vec![];
+    var fr: Write<Int64> = 0;
+    while (fr < frames) {
+        var ch: Write<Int64> = 0;
+        while (ch < channels) {
+            var x = (w.value).samples[ch * frames + fr] * 32767.0;
+            var iv: Write<Int64> = x as Int64;
+            if (iv > 32767) {
+                iv = 32767;
+            }
+            if (iv < -32768) {
+                iv = -32768;
+            }
+            push_u16_le(borrow_mut(data_bytes), iv);
+            ch = ch + 1;
+        }
+        fr = fr + 1;
+    }
+    var out: Write<Vec<Int64>> = vec![];
+    push_tag(borrow_mut(out), 82, 73, 70, 70);
+    push_u32_le(borrow_mut(out), 36 + data_bytes.len());
+    push_tag(borrow_mut(out), 87, 65, 86, 69);
+    push_tag(borrow_mut(out), 102, 109, 116, 32);
+    push_u32_le(borrow_mut(out), 16);
+    push_u16_le(borrow_mut(out), 1);
+    push_u16_le(borrow_mut(out), channels);
+    push_u32_le(borrow_mut(out), (w.value).sample_rate);
+    push_u32_le(borrow_mut(out), (w.value).sample_rate * channels * 2);
+    push_u16_le(borrow_mut(out), channels * 2);
+    push_u16_le(borrow_mut(out), 16);
+    push_tag(borrow_mut(out), 100, 97, 116, 97);
+    push_u32_le(borrow_mut(out), data_bytes.len());
+    var i: Write<Int64> = 0;
+    while (i < data_bytes.len()) {
+        out.push(data_bytes[i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun wav_write_file(path: String, w: Reference<WavData>): Result<Int64, String> {
+    var bytes = wav_write_bytes(w);
+    var s = bytes_to_string(bytes)?;
+    return write_file(path, s);
+}
+
+// --- FFT analyser (AnalyserNode-shaped functions, no node graph) ---
+
+fun window_gain(code: Int64, n: Int64, total: Int64): Float64 {
+    if (total <= 1) {
+        return 1.0;
+    }
+    var phase = 2.0 * pi() * (n as Float64) / ((total - 1) as Float64);
+    if (code == 1) {
+        return 0.5 - 0.5 * cos(phase);
+    }
+    if (code == 2) {
+        return 0.54 - 0.46 * cos(phase);
+    }
+    return 1.0;
+}
+
+fun fft_in_place(re: MutableReference<Vec<Float64>>, im: MutableReference<Vec<Float64>>) {
+    var n = (re.value).len();
+    var levels: Write<Int64> = 0;
+    var t: Write<Int64> = n;
+    while (t > 1) {
+        t = t / 2;
+        levels = levels + 1;
+    }
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        var j: Write<Int64> = 0;
+        var bit: Write<Int64> = n / 2;
+        var x: Write<Int64> = i;
+        while (bit >= 1) {
+            if ((x % 2) == 1) {
+                j = j + bit;
+            }
+            x = x / 2;
+            bit = bit / 2;
+        }
+        if (j > i) {
+            var tr = (re.value)[i];
+            (re.value)[i] = (re.value)[j];
+            (re.value)[j] = tr;
+            var ti = (im.value)[i];
+            (im.value)[i] = (im.value)[j];
+            (im.value)[j] = ti;
+        }
+        i = i + 1;
+    }
+    var size: Write<Int64> = 2;
+    while (size <= n) {
+        var ang = -2.0 * pi() / (size as Float64);
+        var wlen_re = cos(ang);
+        var wlen_im = sin(ang);
+        var base: Write<Int64> = 0;
+        while (base < n) {
+            var w_re: Write<Float64> = 1.0;
+            var w_im: Write<Float64> = 0.0;
+            var k: Write<Int64> = 0;
+            while (k < size / 2) {
+                var a = base + k;
+                var bb = base + k + size / 2;
+                var u_re = (re.value)[a];
+                var u_im = (im.value)[a];
+                var v_re = (re.value)[bb] * w_re - (im.value)[bb] * w_im;
+                var v_im = (re.value)[bb] * w_im + (im.value)[bb] * w_re;
+                (re.value)[a] = u_re + v_re;
+                (im.value)[a] = u_im + v_im;
+                (re.value)[bb] = u_re - v_re;
+                (im.value)[bb] = u_im - v_im;
+                var nw_re = w_re * wlen_re - w_im * wlen_im;
+                w_im = w_re * wlen_im + w_im * wlen_re;
+                w_re = nw_re;
+                k = k + 1;
+            }
+            base = base + size;
+        }
+        size = size * 2;
+    }
+}
+
+/// Magnitude spectrum, bins `0..fft_size/2`. Input is zero-padded or
+/// truncated to `fft_size`; non-power-of-two sizes return `vec![]`.
+/// `window`: 0 = rectangular, 1 = Hann, 2 = Hamming.
+pub fun analyser_fft(samples: Reference<Vec<Float64>>, fft_size: Int64, window: Int64): Vec<Float64> {
+    if (not is_pow2(fft_size)) {
+        return vec![];
+    }
+    var re: Write<Vec<Float64>> = vec![];
+    var im: Write<Vec<Float64>> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < fft_size) {
+        var x: Write<Float64> = 0.0;
+        if (i < (samples.value).len()) {
+            x = (samples.value)[i] * window_gain(window, i, fft_size);
+        }
+        re.push(x);
+        im.push(0.0);
+        i = i + 1;
+    }
+    fft_in_place(borrow_mut(re), borrow_mut(im));
+    var out: Vec<Float64> = vec![];
+    var k: Write<Int64> = 0;
+    while (k < fft_size / 2) {
+        out.push(sqrt(re[k] * re[k] + im[k] * im[k]));
+        k = k + 1;
+    }
+    return out;
+}
+
+pub fun analyser_time_domain(samples: Reference<Vec<Float64>>, n: Int64): Vec<Float64> {
+    var out: Vec<Float64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        if (i < (samples.value).len()) {
+            out.push((samples.value)[i]);
+        } else {
+            out.push(0.0);
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+/// Sliding-window FFT magnitudes as a `Mat` (rows = frames).
+/// Frame count is `1 + (len - fft_size) / hop` (0 frames -> 1x1 zero).
+pub fun stft(samples: Reference<Vec<Float64>>, fft_size: Int64, hop: Int64, window: Int64): Mat {
+    var rows: Vec<Vec<Float64>> = vec![];
+    if (fft_size > 0 and hop > 0 and (samples.value).len() >= fft_size) {
+        var start: Write<Int64> = 0;
+        while (start + fft_size) <= (samples.value).len() {
+            var frame: Vec<Float64> = vec![];
+            var i: Write<Int64> = 0;
+            while (i < fft_size) {
+                frame.push((samples.value)[start + i]);
+                i = i + 1;
+            }
+            rows.push(analyser_fft(borrow(frame), fft_size, window));
+            start = start + hop;
+        }
+    }
+    match (mat_from_rows(rows)) {
+        Ok(m) -> m,
+        Err(_) -> mat_identity(1),
+    }
+}
+
+// --- Biquad filters (RBJ audio-EQ cookbook) ---
+
+pub struct Biquad {
+    b0: Float64,
+    b1: Float64,
+    b2: Float64,
+    a1: Float64,
+    a2: Float64,
+    x1: Float64,
+    x2: Float64,
+    y1: Float64,
+    y2: Float64,
+}
+
+fun biquad_finish(b0: Float64, b1: Float64, b2: Float64, a0: Float64, a1: Float64, a2: Float64): Biquad noalloc {
+    return Biquad {
+        b0: b0 / a0, b1: b1 / a0, b2: b2 / a0,
+        a1: a1 / a0, a2: a2 / a0,
+        x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0,
+    };
+}
+
+pub fun biquad_lowpass(cutoff_hz: Float64, sample_rate: Float64, q: Float64): Biquad noalloc {
+    var w0 = 2.0 * pi() * cutoff_hz / sample_rate;
+    var cw = cos(w0);
+    var alpha = sin(w0) / (2.0 * q);
+    return biquad_finish((1.0 - cw) / 2.0, 1.0 - cw, (1.0 - cw) / 2.0, 1.0 + alpha, -2.0 * cw, 1.0 - alpha);
+}
+
+pub fun biquad_highpass(cutoff_hz: Float64, sample_rate: Float64, q: Float64): Biquad noalloc {
+    var w0 = 2.0 * pi() * cutoff_hz / sample_rate;
+    var cw = cos(w0);
+    var alpha = sin(w0) / (2.0 * q);
+    return biquad_finish((1.0 + cw) / 2.0, -(1.0 + cw), (1.0 + cw) / 2.0, 1.0 + alpha, -2.0 * cw, 1.0 - alpha);
+}
+
+pub fun biquad_bandpass(cutoff_hz: Float64, sample_rate: Float64, q: Float64): Biquad noalloc {
+    var w0 = 2.0 * pi() * cutoff_hz / sample_rate;
+    var cw = cos(w0);
+    var alpha = sin(w0) / (2.0 * q);
+    return biquad_finish(alpha, 0.0, -alpha, 1.0, -2.0 * cw, 1.0 + alpha);
+}
+
+pub fun biquad_notch(cutoff_hz: Float64, sample_rate: Float64, q: Float64): Biquad noalloc {
+    var w0 = 2.0 * pi() * cutoff_hz / sample_rate;
+    var cw = cos(w0);
+    var alpha = sin(w0) / (2.0 * q);
+    return biquad_finish(1.0, -2.0 * cw, 1.0, 1.0 + alpha, -2.0 * cw, 1.0 - alpha);
+}
+
+pub fun biquad_peaking(cutoff_hz: Float64, sample_rate: Float64, q: Float64, gain_db: Float64): Biquad {
+    var w0 = 2.0 * pi() * cutoff_hz / sample_rate;
+    var cw = cos(w0);
+    var alpha = sin(w0) / (2.0 * q);
+    var big_a = pow(10.0, gain_db / 40.0);
+    return biquad_finish(1.0 + alpha * big_a, -2.0 * cw, 1.0 - alpha * big_a, 1.0 + alpha / big_a, -2.0 * cw, 1.0 - alpha / big_a);
+}
+
+pub fun biquad_process(f: MutableReference<Biquad>, x: Float64): Float64 noalloc {
+    var y = (f.value).b0 * x + (f.value).b1 * (f.value).x1 + (f.value).b2 * (f.value).x2 - (f.value).a1 * (f.value).y1 - (f.value).a2 * (f.value).y2;
+    (f.value).x2 = (f.value).x1;
+    (f.value).x1 = x;
+    (f.value).y2 = (f.value).y1;
+    (f.value).y1 = y;
+    return y;
+}
+
+pub fun envelope_follow(state: Float64, x: Float64, attack: Float64, release: Float64): Float64 {
+    var mag: Write<Float64> = x;
+    if (mag < 0.0) {
+        mag = 0.0 - mag;
+    }
+    var coeff: Write<Float64> = release;
+    if (mag > state) {
+        coeff = attack;
+    }
+    return state + coeff * (mag - state);
+}
+
+// --- Metering ---
+
+pub fun rms(samples: Reference<Vec<Float64>>): Float64 {
+    if ((samples.value).len() == 0) {
+        return 0.0;
+    }
+    var acc: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0;
+    while (i < (samples.value).len()) {
+        acc = acc + (samples.value)[i] * (samples.value)[i];
+        i = i + 1;
+    }
+    return sqrt(acc / ((samples.value).len() as Float64));
+}
+
+pub fun peak(samples: Reference<Vec<Float64>>): Float64 {
+    var m: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0;
+    while (i < (samples.value).len()) {
+        var x: Write<Float64> = (samples.value)[i];
+        if (x < 0.0) {
+            x = 0.0 - x;
+        }
+        if (x > m) {
+            m = x;
+        }
+        i = i + 1;
+    }
+    return m;
+}
+
+pub fun crest_factor(samples: Reference<Vec<Float64>>): Float64 {
+    var r = rms(samples);
+    if (r == 0.0) {
+        return 0.0;
+    }
+    return peak(samples) / r;
+}
+
+pub fun dc_offset(samples: Reference<Vec<Float64>>): Float64 {
+    if ((samples.value).len() == 0) {
+        return 0.0;
+    }
+    var acc: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0;
+    while (i < (samples.value).len()) {
+        acc = acc + (samples.value)[i];
+        i = i + 1;
+    }
+    return acc / ((samples.value).len() as Float64);
+}
+
+pub fun zero_crossing_rate(samples: Reference<Vec<Float64>>): Float64 {
+    if ((samples.value).len() == 0) {
+        return 0.0;
+    }
+    var crossings: Write<Int64> = 0;
+    var i: Write<Int64> = 1;
+    while (i < (samples.value).len()) {
+        var a = (samples.value)[i - 1];
+        var b = (samples.value)[i];
+        if ((a < 0.0 and b >= 0.0) or (a >= 0.0 and b < 0.0)) {
+            crossings = crossings + 1;
+        }
+        i = i + 1;
+    }
+    return (crossings as Float64) / ((samples.value).len() as Float64);
+}
+
+pub fun spectral_centroid(mags: Reference<Vec<Float64>>, sample_rate: Float64, fft_size: Int64): Float64 {
+    var num: Write<Float64> = 0.0;
+    var den: Write<Float64> = 0.0;
+    var k: Write<Int64> = 0;
+    while (k < (mags.value).len()) {
+        var f = (k as Float64) * sample_rate / (fft_size as Float64);
+        num = num + f * (mags.value)[k];
+        den = den + (mags.value)[k];
+        k = k + 1;
+    }
+    if (den == 0.0) {
+        return 0.0;
+    }
+    return num / den;
+}
+
+// --- Single-threaded SPSC ring buffer (offline block decoupling) ---
+
+pub struct RingBuffer {
+    buf: Vec<Float64>,
+    head: Int64,
+    tail: Int64,
+    len: Int64,
+}
+
+pub fun ring_new(capacity: Int64): RingBuffer {
+    var buf: Vec<Float64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < capacity) {
+        buf.push(0.0);
+        i = i + 1;
+    }
+    return RingBuffer { buf: buf, head: 0, tail: 0, len: 0 };
+}
+
+pub fun ring_available(r: Reference<RingBuffer>): Int64 {
+    return (r.value).len;
+}
+
+pub fun ring_free(r: Reference<RingBuffer>): Int64 {
+    return (r.value).buf.len() - (r.value).len;
+}
+
+/// Push as many as fit (never overwrites); returns the accepted count.
+pub fun ring_push_slice(r: MutableReference<RingBuffer>, xs: Reference<Vec<Float64>>): Int64 {
+    var cap = (r.value).buf.len();
+    var n: Write<Int64> = (xs.value).len();
+    var room = cap - (r.value).len;
+    if (n > room) {
+        n = room;
+    }
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        (r.value).buf[(r.value).head] = (xs.value)[i];
+        (r.value).head = (r.value).head + 1;
+        if ((r.value).head >= cap) {
+            (r.value).head = 0;
+        }
+        i = i + 1;
+    }
+    (r.value).len = (r.value).len + n;
+    return n;
+}
+
+/// Pop up to `n` samples in FIFO order (fewer at end of stream).
+pub fun ring_pop_slice(r: MutableReference<RingBuffer>, n: Int64): Vec<Float64> {
+    var take: Write<Int64> = n;
+    if (take > (r.value).len) {
+        take = (r.value).len;
+    }
+    if (take < 0) {
+        take = 0;
+    }
+    var out: Vec<Float64> = vec![];
+    var cap = (r.value).buf.len();
+    var i: Write<Int64> = 0;
+    while (i < take) {
+        out.push((r.value).buf[(r.value).tail]);
+        (r.value).tail = (r.value).tail + 1;
+        if ((r.value).tail >= cap) {
+            (r.value).tail = 0;
+        }
+        i = i + 1;
+    }
+    (r.value).len = (r.value).len - take;
+    return out;
+}
+
+// --- Resampling (linear interpolation) ---
+
+pub fun resample_linear(xs: Reference<Vec<Float64>>, in_rate: Int64, out_rate: Int64): Vec<Float64> {
+    var out: Vec<Float64> = vec![];
+    if ((xs.value).len() == 0 or in_rate <= 0 or out_rate <= 0) {
+        return out;
+    }
+    var out_len = (((xs.value).len() - 1) * out_rate) / in_rate + 1;
+    var ratio = (in_rate as Float64) / (out_rate as Float64);
+    var i: Write<Int64> = 0;
+    while (i < out_len) {
+        var src = (i as Float64) * ratio;
+        var lo: Int64 = src as Int64;
+        if (lo >= (xs.value).len() - 1) {
+            out.push((xs.value)[(xs.value).len() - 1]);
+        } else {
+            var frac = src - (lo as Float64);
+            out.push((xs.value)[lo] * (1.0 - frac) + (xs.value)[lo + 1] * frac);
+        }
+        i = i + 1;
+    }
+    return out;
+}

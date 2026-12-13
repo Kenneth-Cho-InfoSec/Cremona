@@ -6,12 +6,12 @@ module std.str;
 
 fun str_match_at(h: String, at: Int64, n: String): Bool {
     var nl = n.len();
-    var j: Write<Int64> = 0 as Int64;
+    var j: Write<Int64> = 0;
     while (j < nl) {
         if (h.byte_at(at + j) != n.byte_at(j)) {
             return false;
         }
-        j = j + (1 as Int64);
+        j = j + (1);
     }
     return true;
 }
@@ -19,18 +19,18 @@ fun str_match_at(h: String, at: Int64, n: String): Bool {
 pub fun str_contains(h: String, n: String): Bool {
     var hl = h.len();
     var nl = n.len();
-    if (nl == (0 as Int64)) {
+    if (nl == (0)) {
         return true;
     }
     if (nl > hl) {
         return false;
     }
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i + nl <= hl) {
         if (str_match_at(h.clone(), i, n.clone())) {
             return true;
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
@@ -39,7 +39,7 @@ pub fun str_starts_with(h: String, pre: String): Bool {
     if (pre.len() > h.len()) {
         return false;
     }
-    return str_match_at(h, 0 as Int64, pre);
+    return str_match_at(h, 0, pre);
 }
 
 pub fun str_ends_with(h: String, suf: String): Bool {
@@ -54,26 +54,26 @@ pub fun str_ends_with(h: String, suf: String): Bool {
 pub fun str_replace(h: String, from: String, to: String): String {
     var fl = from.len();
     var hl = h.len();
-    if (fl == (0 as Int64)) {
+    if (fl == (0)) {
         // Empty needle interleaves (Python/R semantics): to + c + to ...
         var out: Write<String> = to.clone();
-        var k: Write<Int64> = 0 as Int64;
+        var k: Write<Int64> = 0;
         while (k < hl) {
             out = out + h.slice(k, k + (1 as Int64));
             out = out + to.clone();
-            k = k + (1 as Int64);
+            k = k + (1);
         }
         return out;
     }
     var out: Write<String> = "";
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < hl) {
-        if (i + fl <= hl && str_match_at(h.clone(), i, from.clone())) {
+        if (i + fl <= hl and str_match_at(h.clone(), i, from.clone())) {
             out = out + to.clone();
             i = i + fl;
         } else {
             out = out + h.slice(i, i + (1 as Int64));
-            i = i + (1 as Int64);
+            i = i + (1);
         }
     }
     return out;
@@ -81,4 +81,68 @@ pub fun str_replace(h: String, from: String, to: String): String {
 
 pub fun str_substring(s: String, start: Int64, stop: Int64): String {
     return s.slice(start, stop);
+}
+
+pub struct StrSplit {
+    head: String,
+    tail: String,
+}
+
+/// First index of `n` in `h` at or after `from`, or -1. Bytewise,
+/// like the rest of this module. Empty needle matches at `from`
+/// when `0 <= from <= h.len()`.
+pub fun str_find_from(h: String, n: String, from: Int64): Int64 {
+    var hl = h.len();
+    var nl = n.len();
+    if (nl == 0) {
+        if (from >= 0 and from <= hl) {
+            return from;
+        }
+        return -1;
+    }
+    var i: Write<Int64> = from;
+    if (i < 0) {
+        i = 0;
+    }
+    while (i + nl <= hl) {
+        if (str_match_at(h.clone(), i, n.clone())) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fun str_find(h: String, n: String): Int64 {
+    return str_find_from(h, n, 0);
+}
+
+/// Split at the first `sep`: `Some(head, tail)` or `None`.
+pub fun str_split_once(h: String, sep: String): Option<StrSplit> {
+    var idx = str_find(h.clone(), sep.clone());
+    if (idx < 0) {
+        return None;
+    }
+    var sl = sep.len();
+    return Some(StrSplit { head: h.slice(0, idx), tail: h.slice(idx + sl, h.len()) });
+}
+
+/// Split on every `sep` (Python-style: empty fields kept, so a
+/// trailing separator yields a trailing empty field; an empty
+/// separator returns the whole string once).
+pub fun str_split(h: String, sep: String): Vec<String> {
+    var out: Vec<String> = vec![];
+    if (sep.len() == 0) {
+        out.push(h.clone());
+        return out;
+    }
+    var start: Write<Int64> = 0;
+    var idx: Write<Int64> = str_find_from(h.clone(), sep.clone(), start);
+    while (idx >= 0) {
+        out.push(h.slice(start, idx));
+        start = idx + sep.len();
+        idx = str_find_from(h.clone(), sep.clone(), start);
+    }
+    out.push(h.slice(start, h.len()));
+    return out;
 }

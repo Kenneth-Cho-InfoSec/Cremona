@@ -1,0 +1,12 @@
+import std::http::http_dechunk;
+
+fun main() {
+    var chunked = "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n".clone();
+    println(http_dechunk(&chunked));
+    var with_ext = "4;foo=bar\r\nWiki\r\n0\r\nX-Trailer: x\r\n\r\n".clone();
+    println(http_dechunk(&with_ext));
+    var plain = "hello".clone();
+    println(http_dechunk(&plain));
+    var bad = "zz\r\nhello".clone();
+    println(http_dechunk(&bad).len());
+}

@@ -1,0 +1,30 @@
+import std::audio::Biquad;
+import std::audio::biquad_lowpass;
+import std::audio::biquad_notch;
+import std::audio::biquad_process;
+import std::audio::envelope_follow;
+
+fun main() {
+    var lp: Write<Biquad> = biquad_lowpass(100.0, 8000.0, 0.7071);
+    var y: Write<Float64> = 0.0;
+    var i: Write<Int64> = 0;
+    while (i < 4000) {
+        y = biquad_process(&mut lp, 1.0);
+        i = i + 1;
+    }
+    println(y > 0.99 && y < 1.01);
+    var notch: Write<Biquad> = biquad_notch(1000.0, 8000.0, 30.0);
+    var yn: Write<Float64> = 0.0;
+    var j: Write<Int64> = 0;
+    while (j < 4000) {
+        var x = sin(2.0 * 3.141592653589793 * 1000.0 * (j as Float64) / 8000.0);
+        yn = biquad_process(&mut notch, x);
+        j = j + 1;
+    }
+    println(yn > -0.01 && yn < 0.01);
+    var env: Write<Float64> = 0.0;
+    env = envelope_follow(env, 1.0, 0.5, 0.1);
+    println(env);
+    env = envelope_follow(env, 0.0, 0.5, 0.1);
+    println(env > 0.44 && env < 0.46);
+}

@@ -70,9 +70,11 @@ fn type_mismatch_rejected() {
 
 
 #[test]
-fn val_reassignment_rejected() {
-    let codes = check_codes("fun main() { var x = 1\n x = 2 }\n");
-    assert!(codes.contains(&"E0205"), "{:?}", codes);
+fn unannotated_local_reassign_infers_write() {
+    // Boundary inference: an unannotated local upgraded by assignment
+    // (explicit Read<> bindings and params still reject - see
+    // permission_qualifiers_refs_aliases_and_no_legacy_val).
+    check_ok("fun main() { var x = 1\n x = 2; println(x) }\n");
 }
 
 #[test]
@@ -2076,11 +2078,9 @@ fn bytes_to_string_builtin_arity_and_types() {
 
 #[test]
 fn permission_mode_imp_and_exp_rules() {
-    // mode imp: default Read<T> rejects mutation & &mut borrow
-    assert_eq!(
-        check_codes("mode imp;\nfun main() { var x = 10; x = 20 }\n"),
-        vec!["E0205"]
-    );
+    // mode imp: unannotated locals infer Write on assignment
+    // (boundary inference); &mut borrow still requires explicit Write<T>
+    check_ok("mode imp;\nfun main() { var x = 10; x = 20; println(x) }\n");
     assert_eq!(
         check_codes("mode imp;\nfun main() { var x = 10; var r = &mut x; *r = 20 }\n"),
         vec!["E0205"]
@@ -2138,7 +2138,7 @@ fn permission_qualifiers_refs_aliases_and_no_legacy_val() {
 fn swift_inspired_syntax_func_control_flow_and_operators() {
     check_ok(
         "mode exp;\n\
-         func step(acc: Write<Int32>, limit: Read<Int32>) -> Int32 {\n\
+         fun step(acc: Write<Int32>, limit: Read<Int32>): Int32 {\n\
              for i in 0..<limit {\n\
                  acc = acc + i\n\
              }\n\
@@ -2147,7 +2147,7 @@ fn swift_inspired_syntax_func_control_flow_and_operators() {
              }\n\
              return acc\n\
          }\n\
-         func classify(n: Read<Int32>) -> String {\n\
+         fun classify(n: Read<Int32>): String {\n\
              guard n >= 0 else {\n\
                  return \"negative\"\n\
              }\n\
@@ -2160,7 +2160,7 @@ fn swift_inspired_syntax_func_control_flow_and_operators() {
                      \"small\"\n\
              }\n\
          }\n\
-         func main() {\n\
+         fun main() {\n\
              var total: Write<Int32> = 0\n\
              var lim: Read<Int32> = 4\n\
              var res: Read<Int32> = step(total, lim)\n\
@@ -2174,29 +2174,29 @@ fn swift_inspired_syntax_func_control_flow_and_operators() {
     );
     // guard let binds into outer scope and rejects non-diverging else
     check_ok(
-        "func unwrap_or_zero(o: Option<Int32>) -> Int32 {\n\
+        "fun unwrap_or_zero(o: Option<Int32>): Int32 {\n\
              guard let Some(v) = o else {\n\
                  return 0\n\
              }\n\
              return v\n\
          }\n\
-         func main() {\n\
+         fun main() {\n\
              println(unwrap_or_zero(Some(42)))\n\
          }\n",
     );
     assert!(check_codes(
-        "func bad(o: Option<Int32>) -> Int32 {\n\
+        "fun bad(o: Option<Int32>): Int32 {\n\
              guard let Some(v) = o else {\n\
                  var x = 1\n\
              }\n\
              return v\n\
          }\n\
-         func main() { println(bad(None)) }\n",
+         fun main() { println(bad(None)) }\n",
     )
     .contains(&"E0201"));
     // switch exhaustiveness is enforced just like match
     assert!(check_codes(
-        "func main() {\n\
+        "fun main() {\n\
              var o: Option<Int32> = Some(1)\n\
              var x = switch o {\n\
                  case Some(v): v\n\
@@ -2211,13 +2211,13 @@ fn swift_inspired_syntax_func_control_flow_and_operators() {
 fn swift_inspired_borrow_inout_and_dot_paths() {
     // borrow T / inout T and borrow expr / inout expr
     check_ok(
-        "func inc(target: inout Int32) {\n\
+        "fun inc(target: inout Int32) {\n\
              *target = *target + 1\n\
          }\n\
-         func read_val(src: borrow Int32) -> Int32 {\n\
+         fun read_val(src: borrow Int32): Int32 {\n\
              *src\n\
          }\n\
-         func main() {\n\
+         fun main() {\n\
              var x: Write<Int32> = 10\n\
              inc(inout x)\n\
              println(read_val(borrow x))\n\
@@ -2230,22 +2230,22 @@ fn swift_inspired_borrow_inout_and_dot_paths() {
     // `inout` on a Read<T> binding is rejected with E0205
     assert_eq!(
         check_codes(
-            "func inc(t: inout Int32) { *t = *t + 1 }\n\
-             func main() { var x = 10; inc(inout x) }\n",
+            "fun inc(t: inout Int32) { *t = *t + 1 }\n\
+             fun main() { var x = 10; inc(inout x) }\n",
         ),
         vec!["E0205"]
     );
     // `borrow` remains usable as an ordinary variable identifier
-    check_ok("func main() { var borrow: Write<Int32> = 0; borrow = borrow + 1; println(borrow) }\n");
+    check_ok("fun main() { var borrow: Write<Int32> = 0; borrow = borrow + 1; println(borrow) }\n");
 }
 
 #[test]
 fn descriptive_pointers_references_and_symbolic_equivalence() {
     // Primary descriptive syntax (no `*` or `&`)
     let primary = "mode exp;\n\
-        func read_ref(r: Reference<Int32>) -> Int32 { r.value }\n\
-        func write_ref(r: MutableReference<Int32>, v: Read<Int32>) { r.value = v }\n\
-        func main() {\n\
+        fun read_ref(r: Reference<Int32>): Int32 { r.value }\n\
+        fun write_ref(r: MutableReference<Int32>, v: Read<Int32>) { r.value = v }\n\
+        fun main() {\n\
             var x: Write<Int32> = 10\n\
             var r: Read<Reference<Int32>> = borrow(x)\n\
             var a: Read<Int32> = read_ref(r)\n\
@@ -2260,9 +2260,9 @@ fn descriptive_pointers_references_and_symbolic_equivalence() {
 
     // Secondary symbolic shorthand (`*` and `&`) produces identical semantics
     let symbolic = "mode exp;\n\
-        func read_ref(r: &Int32) -> Int32 { *r }\n\
-        func write_ref(r: &mut Int32, v: Read<Int32>) { *r = v }\n\
-        func main() {\n\
+        fun read_ref(r: &Int32): Int32 { *r }\n\
+        fun write_ref(r: &mut Int32, v: Read<Int32>) { *r = v }\n\
+        fun main() {\n\
             var x: Write<Int32> = 10\n\
             var r: Read<&Int32> = &x\n\
             var a: Read<Int32> = read_ref(r)\n\
@@ -2277,24 +2277,24 @@ fn descriptive_pointers_references_and_symbolic_equivalence() {
 
     // Raw Pointer<T> is distinct from Reference<T> / MutableReference<T>
     assert!(check_codes(
-        "func take_ref(r: Reference<Int32>) -> Int32 { r.value }\n\
-         func main() { var x = 1; var p: Pointer<Int32> = address(of: x); println(take_ref(p)) }\n",
+        "fun take_ref(r: Reference<Int32>): Int32 { r.value }\n\
+         fun main() { var x = 1; var p: Pointer<Int32> = address(of: x); println(take_ref(p)) }\n",
     )
     .contains(&"E0201"));
 
     // Read-only Reference<T> cannot be written through `.value`
     assert!(check_codes(
-        "func main() { var x = 1; var r: Reference<Int32> = borrow(x); r.value = 2 }\n",
+        "fun main() { var x = 1; var r: Reference<Int32> = borrow(x); r.value = 2 }\n",
     )
     .contains(&"E0205"));
 
     // MutableReference<T> (`borrow_mut`) enforces Write<T> and exclusivity (`E0205` / `E0302`)
     assert_eq!(
-        check_codes("func main() { var x = 1; var m = borrow_mut(x); m.value = 2 }\n"),
+        check_codes("fun main() { var x = 1; var m = borrow_mut(x); m.value = 2 }\n"),
         vec!["E0205"]
     );
     assert_eq!(
-        check_codes("func main() { var x: Write<Int32> = 1; var m = borrow_mut(x); println(x); m.value = 2 }\n"),
+        check_codes("fun main() { var x: Write<Int32> = 1; var m = borrow_mut(x); println(x); m.value = 2 }\n"),
         vec!["E0302"]
     );
 }
@@ -2304,17 +2304,17 @@ fn type_directed_materialization_and_bounded_storage() {
     // Direct materialization of string literals, vec![] / vec![...] / vec![v; n],
     // and propagation through if/else, block tails, match arms, and ==/!=.
     let ok_src = "mode imp;\n\
-        func make_tag(flag: Bool) -> BoundedString<8> {\n\
+        fun make_tag(flag: Bool): BoundedString<8> {\n\
             if flag { \"alpha\" } else { var _tmp = 1; \"beta\" }\n\
         }\n\
-        func pick_vec(n: Int32) -> BoundedVec<Int64, 4> {\n\
+        fun pick_vec(n: Int32): BoundedVec<Int64, 4> {\n\
             match (n) {\n\
                 0 -> vec![],\n\
                 1 -> vec![10, 20],\n\
                 _ -> vec![7; 3],\n\
             }\n\
         }\n\
-        func main() {\n\
+        fun main() {\n\
             var s: Write<BoundedString<8>> = \"hi\"\n\
             var _eq = s == \"hi\"\n\
             var _r1 = s.push_str(\"!\")\n\
@@ -2334,17 +2334,17 @@ fn type_directed_materialization_and_bounded_storage() {
 
     // Compile-time capacity overflow diagnostics (E0201)
     assert!(check_codes(
-        "func main() { var s: BoundedString<4> = \"toolong\"; println(s) }\n",
+        "fun main() { var s: BoundedString<4> = \"toolong\"; println(s) }\n",
     )
     .contains(&"E0201"));
 
     assert!(check_codes(
-        "func main() { var v: BoundedVec<Int64, 2> = vec![1, 2, 3]; println(v) }\n",
+        "fun main() { var v: BoundedVec<Int64, 2> = vec![1, 2, 3]; println(v) }\n",
     )
     .contains(&"E0201"));
 
     assert!(check_codes(
-        "func main() { var v: BoundedVec<Int64, 3> = vec![0; 4]; println(v) }\n",
+        "fun main() { var v: BoundedVec<Int64, 3> = vec![0; 4]; println(v) }\n",
     )
     .contains(&"E0201"));
 }
@@ -2353,7 +2353,7 @@ fn type_directed_materialization_and_bounded_storage() {
 fn tdm_storage_neutral_literals_and_regions() {
     let ok = "mode imp;\n\
         region AudioArena(65536);\n\
-        func main() {\n\
+        fun main() {\n\
             var inferred = [1, 2, 3]\n\
             var heap_vec: Write<Vec<Int32>> = [10, 20, 30]\n\
             var arr1: Write<Array<Int32, 1>> = [10, 20, 30]\n\
@@ -2374,20 +2374,20 @@ fn tdm_storage_neutral_literals_and_regions() {
 
     // Element type mismatch in TDM literal
     assert!(check_codes(
-        "func main() { var v: Vec<Int32> = [1, \"bad\"]; println(v) }\n",
+        "fun main() { var v: Vec<Int32> = [1, \"bad\"]; println(v) }\n",
     )
     .contains(&"E0201"));
 
     // Capacity overflow on unified `Vec<T, Capacity<N>, Region>`
     assert!(check_codes(
         "region AudioArena;\n\
-         func main() { var v: Vec<Int32, Capacity<2>, AudioArena> = [1, 2, 3]; println(v) }\n",
+         fun main() { var v: Vec<Int32, Capacity<2>, AudioArena> = [1, 2, 3]; println(v) }\n",
     )
     .contains(&"E0201"));
 
     // Unknown allocation region rejected
     assert!(check_codes(
-        "func main() { var v: Vec<Int32, Capacity<2>, MissingRegion> = [1, 2]; println(v) }\n",
+        "fun main() { var v: Vec<Int32, Capacity<2>, MissingRegion> = [1, 2]; println(v) }\n",
     )
     .contains(&"E0201"));
 }
@@ -2397,10 +2397,10 @@ fn allocation_effect_noalloc_checking() {
     // Valid `noalloc` audio DSP callback mutating preallocated region buffer & stack storage
     let valid = "mode imp;\n\
         region AudioArena(65536);\n\
-        func generate_sample(idx: Int32) -> Float64 noalloc {\n\
+        fun generate_sample(idx: Int32): Float64 noalloc {\n\
             sin((idx as Float64) * 0.01)\n\
         }\n\
-        func process_audio(buffer: MutableReference<Vec<Float64, Capacity<16>, AudioArena>>) noalloc {\n\
+        fun process_audio(buffer: MutableReference<Vec<Float64, Capacity<16>, AudioArena>>) noalloc {\n\
             var scratch: Write<BoundedVec<Float64, 4>> = [0.0; 4]\n\
             var tag: BoundedString<8> = \"dsp\"\n\
             for i in 0..<16 {\n\
@@ -2409,7 +2409,7 @@ fn allocation_effect_noalloc_checking() {
             var _ok = scratch.push(buffer[0])\n\
             var _ok2 = tag == \"dsp\"\n\
         }\n\
-        func main() {\n\
+        fun main() {\n\
             var samples: Write<Vec<Float64, Capacity<16>, AudioArena>> = [0.0; 16]\n\
             var m = borrow_mut(samples)\n\
             process_audio(m)\n\
@@ -2419,42 +2419,69 @@ fn allocation_effect_noalloc_checking() {
 
     // Direct heap allocation rejected in `noalloc`
     assert!(check_codes(
-        "func bad() noalloc { var v: Vec<Int32> = [1, 2, 3]; println(v) }\nfunc main() { bad() }\n",
+        "fun bad() noalloc { var v: Vec<Int32> = [1, 2, 3]; println(v) }\nfun main() { bad() }\n",
     )
     .contains(&"E0703"));
 
     // Direct region allocation rejected in `noalloc`
     assert!(check_codes(
-        "region AudioArena;\nfunc bad() noalloc { var v: Vec<Int32, Capacity<4>, AudioArena> = [1]; println(v) }\nfunc main() { bad() }\n",
+        "region AudioArena;\nfun bad() noalloc { var v: Vec<Int32, Capacity<4>, AudioArena> = [1]; println(v) }\nfun main() { bad() }\n",
     )
     .contains(&"E0703"));
 
     // String concatenation rejected in `noalloc`
     assert!(check_codes(
-        "func bad(a: String, b: String) -> String noalloc { a + b }\nfunc main() { println(bad(\"a\", \"b\")) }\n",
+        "fun bad(a: String, b: String): String noalloc { a + b }\nfun main() { println(bad(\"a\", \"b\")) }\n",
     )
     .contains(&"E0703"));
 
     // Indirect call to non-`noalloc` function rejected in `noalloc`
     assert!(check_codes(
-        "func helper() { var v = [1, 2]; println(v) }\n\
-         func bad() noalloc { helper() }\n\
-         func main() { bad() }\n",
+        "fun helper() { var v = [1, 2]; println(v) }\n\
+         fun bad() noalloc { helper() }\n\
+         fun main() { bad() }\n",
     )
     .contains(&"E0703"));
 
     // Calling `noalloc` function that allocates via `Vec.push` rejected at definition
     assert!(check_codes(
-        "func bad(v: MutableReference<Vec<Int32>>) noalloc { v.push(1) }\n\
-         func main() { var v: Write<Vec<Int32>> = []; bad(borrow_mut(v)) }\n",
+        "fun bad(v: MutableReference<Vec<Int32>>) noalloc { v.push(1) }\n\
+         fun main() { var v: Write<Vec<Int32>> = []; bad(borrow_mut(v)) }\n",
     )
     .contains(&"E0703"));
 
     // Mutating through read-only `Reference` is rejected (`E0205`)
     assert!(check_codes(
         "region AudioArena;\n\
-         func bad(r: Reference<Vec<Float64, Capacity<4>, AudioArena>>) noalloc { r[0] = 1.0 }\n\
-         func main() { var v: Vec<Float64, Capacity<4>, AudioArena> = [0.0; 4]; bad(borrow(v)) }\n",
+         fun bad(r: Reference<Vec<Float64, Capacity<4>, AudioArena>>) noalloc { r[0] = 1.0 }\n\
+         fun main() { var v: Vec<Float64, Capacity<4>, AudioArena> = [0.0; 4]; bad(borrow(v)) }\n",
     )
     .contains(&"E0205"));
+}
+#[test]
+fn inferred_effect_grades() {
+    let s = src(
+        "fun pure(x: Int64): Int64 { x + 1 }\n\
+         fun ioey(p: String): Int64 { match (read_file(p.clone())) { Ok(_) -> 1, Err(_) -> 0, } }\n\
+         fun netty(): Int64 { match (net_tcp_connect(\"127.0.0.1\".clone(), 9)) { Ok(_) -> 1, Err(_) -> 0, } }\n\
+         fun main() { println(pure(1) + ioey(\"x\".clone()) + netty()) }\n",
+    );
+    let checked = pipeline::front_end(&s).expect("well-formed");
+    let eff_of = |name: &str| {
+        let f = checked
+            .program
+            .funs
+            .iter()
+            .find(|f| f.name == name)
+            .expect("fun exists");
+        checked.fn_effects.get(&f.id).copied().unwrap_or_default()
+    };
+    let pure = eff_of("pure");
+    assert!(!pure.io && !pure.net && !pure.alloc, "pure: {:?}", pure);
+    let ioey = eff_of("ioey");
+    assert!(ioey.io && !ioey.net, "ioey: {:?}", ioey);
+    let netty = eff_of("netty");
+    assert!(netty.net && !netty.io, "netty: {:?}", netty);
+    let main_eff = eff_of("main");
+    assert!(main_eff.io && main_eff.net, "main inherits io+net: {:?}", main_eff);
 }

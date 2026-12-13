@@ -1,6 +1,6 @@
 # PLAN-STAT-01: ANOVA, model summary, regression diagnostics
 
-Goal: make `lm`/`glm` credible end-to-end — an F distribution, ANOVA tables,
+Goal: make `lm`/`glm` credible end-to-end - an F distribution, ANOVA tables,
 human-readable summaries, and the standard diagnostic battery. All stdlib
 (pure Cremona over existing Mat/dist kernels); no core changes. R oracle
 (`anova.lm`, `summary.lm`, `cooks.distance`, `vif`, `durbinWatsonTest`,
@@ -39,10 +39,10 @@ Gap: `infer.cremona` has `t_cdf` (`:158`, via `beta_reg`, `:142`), `chisq_cdf`,
    `anova(lm(...))` on a 3-group CSV at 1e-12; degenerate fixture
    (one group → `None`, assert via `if let`).
 5. EBNF/README: none (stdlib only). README tour: one line under a new
-   "Modeling" bullet if the tour has one — check during implementation,
+   "Modeling" bullet if the tour has one - check during implementation,
    keep to ≤5 lines.
 
-Risks: `beta_reg` edge behavior at x=0/1 — probe `f_cdf(0.0, ...)` and
+Risks: `beta_reg` edge behavior at x=0/1 - probe `f_cdf(0.0, ...)` and
 `f_cdf(huge, ...)` against R before locking the fixture (same discipline
 as the Laplace/Stirling verifications: no fitted constants, oracles decide).
 
@@ -63,24 +63,24 @@ carries everything except a variance decomposition and a rendering.
      `df_reg = coef.len() - 1`, `df_res = n - coef.len()` with `n =
      resid.len()`; guard `df_res <= 0` or `ss_res == 0` → `f = NaN`
      (`0.0/0.0`, the file's idiom) and `p = NaN`, documented.
-   - `p` via `std::infer::f_p` — needs `import std::infer::f_p;` at the
+   - `p` via `std::infer::f_p` - needs `import std::infer::f_p;` at the
      top of `model.cremona` (check current imports during implementation;
      `normal_cdf` is already imported from `std::dist`, same pattern).
 2. `pub fun summary_lm(fit: &LmFit): String`: fixed-width table
-   (`to_string` per value; check float rendering width — `%.17g` may need
+   (`to_string` per value; check float rendering width - `%.17g` may need
    trimming for alignment; document as-is, do not round values, only pad):
    header with `n`, `r2`, `sigma`; per-coefficient rows
    `name, coef, se, z, p` reusing `lm_p`-style z-approximation
    (`model.cremona: lm_p`); footer notes the z (not t) approximation,
    matching the file header's existing honesty note.
 3. Fixtures: `model_anova.cremona` (R `anova.lm` agreement), `summary`
-   golden `.stdout` (exact-text match — regenerate deliberately, never
+   golden `.stdout` (exact-text match - regenerate deliberately, never
    blindly), degenerate (p >= n → NaN fields, assert `!=` self).
 4. No core changes.
 
-Risks: `import` cycles (model → infer; infer must not import model —
+Risks: `import` cycles (model → infer; infer must not import model -
 verify; it currently doesn't). Golden stdout brittleness across float
-formatting — acceptable, owned by us.
+formatting - acceptable, owned by us.
 
 ---
 
@@ -113,19 +113,19 @@ diagnostics. All four reduce to existing kernels.
 4. `pub fun breusch_pagan(mf: &ModelFrame, fit: &LmFit): Result<BpTest, String>`
    with `pub struct BpTest { statistic, df, p }`: auxiliary regression of
    squared residuals on the design (reuse `lm` on a synthesized frame?
-   cleaner: inline the normal equations exactly like `lm` does — do NOT
+   cleaner: inline the normal equations exactly like `lm` does - do NOT
    call `lm` to avoid rebuilding ModelFrame plumbing; ~25 lines mirroring
    `lm`'s solve chain); statistic `n·R²`, `df = p − 1`, `p = chisq_p`
-   (exists in infer.cremona — import it).
+   (exists in infer.cremona - import it).
 5. Fixtures, one per diagnostic, vs R (`cooks.distance`, `vif`, `durbinWatsonTest`,
    `ncvTest`) at 1e-12 relative (p at 1e-10 absolute).
 6. No core changes.
 
 Risks: O(n·p²) clarity over speed (document; thin-kernel fast paths are a
 later optimization, never a semantics change). `lm`'s solve chain
-duplicated in BP — comment the mirror explicitly so future `lm` changes
+duplicated in BP - comment the mirror explicitly so future `lm` changes
 propagate (or factor a private `ols_solve(x: &Mat, y: &Vec<Float64>)`
-helper used by both; preferred — small refactor inside the same file,
+helper used by both; preferred - small refactor inside the same file,
 covered by existing `model_lm` fixtures).
 
 ---

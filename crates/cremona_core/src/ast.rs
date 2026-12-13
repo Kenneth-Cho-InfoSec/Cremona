@@ -13,7 +13,7 @@ pub struct Program {
     pub warnings: Vec<Diagnostic>,
     /// `import` declarations in source order (Phase H). In file mode the
     /// resolver stamps `from` with the importing module; single-source mode
-    /// rejects non-empty imports (E0701 — imports need file compilation).
+    /// rejects non-empty imports (E0701 - imports need file compilation).
     pub imports: Vec<ImportDecl>,
     pub funs: Vec<FunDecl>,
     pub structs: Vec<StructDecl>,
@@ -357,6 +357,12 @@ pub enum Ty {
     Pointer {
         inner: Box<Ty>,
     },
+    /// Named-function value type (`(A, B) -> R`), written only in
+    /// parameter position; arguments pass bare `fun` names.
+    Fn {
+        params: Vec<Ty>,
+        ret: Box<Ty>,
+    },
     /// Poison from an already-reported error (stops cascade diagnostics;
     /// never user-visible when suppression works, never reaches codegen
     /// since any error aborts compilation). Behaves like `Unit` (Copy)
@@ -394,6 +400,11 @@ impl Ty {
                 }
             }
             Ty::Pointer { inner } => format!("Pointer<{}>", inner.name()),
+            Ty::Fn { params, ret } => format!(
+                "({}) -> {}",
+                params.iter().map(|t| t.name()).collect::<Vec<_>>().join(", "),
+                ret.name()
+            ),
             Ty::Generic { base, args } => {
                 if base == "StringIndex" && args.is_empty() {
                     return "StringIndex".to_string();
@@ -615,7 +626,7 @@ pub enum Pat {
         span: Span,
         sub: Vec<Pat>,
     },
-    /// `Point { x, y: b }` — each entry binds or nests; `x` means `x: x`.
+    /// `Point { x, y: b }` - each entry binds or nests; `x` means `x: x`.
     Struct {
         name: String,
         fields: Vec<(String, Option<Pat>)>,
@@ -690,7 +701,7 @@ pub enum ExprKind {
     /// Desugared statement sequence (`println(a, b)`, chained comparisons):
     /// parser-only sugar; our desugars never carry a tail.
     Block(Block),
-    /// `expr?` — Result/Option error propagation (T-Prop).
+    /// `expr?` - Result/Option error propagation (T-Prop).
     Try {
         expr: Box<Expr>,
     },
@@ -700,10 +711,10 @@ pub enum ExprKind {
         target_span: Span,
         /// True when the cast came from numeric-suffix sugar (`1i64`), not
         /// from an explicit `as`. Suppresses the needless-cast lint (W1003)
-        /// — the suffix itself is reported as deprecated (W1006) instead.
+        /// - the suffix itself is reported as deprecated (W1006) instead.
         from_suffix: bool,
     },
-    /// `expr as @unit` — assert/convert dimension, keeping the type.
+    /// `expr as @unit` - assert/convert dimension, keeping the type.
     AsUnit {
         expr: Box<Expr>,
         unit: Box<UnitExpr>,
@@ -714,54 +725,54 @@ pub enum ExprKind {
         name_span: Span,
         fields: Vec<(String, Span, Expr)>,
     },
-    /// `&expr` / `&mut expr` / `borrow(expr)` / `borrow_mut(expr)` — safe borrow (place expressions only).
+    /// `&expr` / `&mut expr` / `borrow(expr)` / `borrow_mut(expr)` - safe borrow (place expressions only).
     AddrOf {
         expr: Box<Expr>,
         mutable: bool,
     },
-    /// `address(of: expr)` — raw pointer acquisition (place expressions only).
+    /// `address(of: expr)` - raw pointer acquisition (place expressions only).
     RawAddrOf {
         expr: Box<Expr>,
     },
-    /// `expr.field` — struct field access (methods stay E0800 until Phase F).
+    /// `expr.field` - struct field access (methods stay E0800 until Phase F).
     Field {
         base: Box<Expr>,
         field: String,
         field_span: Span,
     },
-    /// `base?.field` — optional payload field access; evaluates to
+    /// `base?.field` - optional payload field access; evaluates to
     /// `Option<FieldTy>` (`None` short-circuits).
     OptField {
         base: Box<Expr>,
         field: String,
         field_span: Span,
     },
-    /// `vec![a, b, c]` — the sole builtin macro (homogeneous elements).
+    /// `vec![a, b, c]` - the sole builtin macro (homogeneous elements).
     VecMacro {
         elems: Vec<Expr>,
     },
-    /// `vec![value; n]` — repeat a copyable value exactly `n` times.
+    /// `vec![value; n]` - repeat a copyable value exactly `n` times.
     VecRepeat {
         value: Box<Expr>,
         len: usize,
     },
-    /// `Vec<T>::with_capacity(n)` — associated constructor for a vector.
+    /// `Vec<T>::with_capacity(n)` - associated constructor for a vector.
     AssocCall(Box<AssocCall>),
-    /// `recv.method(args)` — method call (J1: `Vec` and `String` methods).
+    /// `recv.method(args)` - method call (J1: `Vec` and `String` methods).
     Method {
         receiver: Box<Expr>,
         method: String,
         method_span: Span,
         args: Vec<Expr>,
     },
-    /// `v[i]` or `m[i, j]` — element read. The base must be a `Vec` (one
+    /// `v[i]` or `m[i, j]` - element read. The base must be a `Vec` (one
     /// index) or a `Mat` (two indices). Reads copy out; they never alias the
     /// buffer. The list form leaves room for N-dimensional arrays later.
     Index {
         base: Box<Expr>,
         indices: Vec<Expr>,
     },
-    /// `Shape::Circle(args)` — enum variant construction.
+    /// `Shape::Circle(args)` - enum variant construction.
     Variant {
         ty: String,
         ty_span: Span,
@@ -822,7 +833,7 @@ pub enum Place {
         inner: Box<Place>,
         span: Span,
     },
-    /// `v[i]` or `m[i, j]` — element slot. Bounds are a runtime trap. Index
+    /// `v[i]` or `m[i, j]` - element slot. Bounds are a runtime trap. Index
     /// count is checked against the base type in sema.
     Index {
         base: Box<Place>,

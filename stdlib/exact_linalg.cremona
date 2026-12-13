@@ -18,7 +18,7 @@ import std::rational::rational_neg;
 pub struct ExactMatrix { rows: Int64, cols: Int64, data: Vec<Rational> }
 
 pub fun exact_matrix_new(rows: Int64, cols: Int64, data: Vec<Rational>): Option<ExactMatrix> {
-    if (rows < 0 || cols < 0) {
+    if (rows < 0 or cols < 0) {
         return None;
     }
     let Some(count) = mul_i64(rows, cols) else {
@@ -31,7 +31,7 @@ pub fun exact_matrix_new(rows: Int64, cols: Int64, data: Vec<Rational>): Option<
 }
 
 pub fun exact_matrix_zeros(rows: Int64, cols: Int64): Option<ExactMatrix> {
-    if (rows < 0 || cols < 0) {
+    if (rows < 0 or cols < 0) {
         return None;
     }
     let Some(count) = mul_i64(rows, cols) else {
@@ -47,43 +47,43 @@ pub fun exact_matrix_zeros(rows: Int64, cols: Int64): Option<ExactMatrix> {
     return Some(ExactMatrix { rows: rows, cols: cols, data: data });
 }
 
-pub fun exact_matrix_rows(m: &ExactMatrix): Int64 {
+pub fun exact_matrix_rows(m: Reference<ExactMatrix>): Int64 {
     return m.rows;
 }
 
-pub fun exact_matrix_cols(m: &ExactMatrix): Int64 {
+pub fun exact_matrix_cols(m: Reference<ExactMatrix>): Int64 {
     return m.cols;
 }
 
-pub fun exact_matrix_get(m: &ExactMatrix, row: Int64, col: Int64): Option<Rational> {
-    if (row < 0 || row >= m.rows || col < 0 || col >= m.cols) {
+pub fun exact_matrix_get(m: Reference<ExactMatrix>, row: Int64, col: Int64): Option<Rational> {
+    if (row < 0 or row >= m.rows or col < 0 or col >= m.cols) {
         return None;
     }
     var item = m.data[row * m.cols + col];
-    return Some(rational_clone(&item));
+    return Some(rational_clone(borrow(item)));
 }
 
-pub fun exact_matrix_set(m: &mut ExactMatrix, row: Int64, col: Int64, value: Rational): Bool {
-    if (row < 0 || row >= m.rows || col < 0 || col >= m.cols) {
+pub fun exact_matrix_set(m: MutableReference<ExactMatrix>, row: Int64, col: Int64, value: Rational): Bool {
+    if (row < 0 or row >= m.rows or col < 0 or col >= m.cols) {
         return false;
     }
     m.data[row * m.cols + col] = value;
     return true;
 }
 
-pub fun exact_matrix_clone(m: &ExactMatrix): ExactMatrix {
+pub fun exact_matrix_clone(m: Reference<ExactMatrix>): ExactMatrix {
     var data: Write<Vec<Rational>> = vec![];
     data.reserve(m.data.len());
     var i: Write<Int64> = 0;
     while (i < m.data.len()) {
         var item = m.data[i];
-        data.push(rational_clone(&item));
+        data.push(rational_clone(borrow(item)));
         i = i + 1;
     }
     return ExactMatrix { rows: m.rows, cols: m.cols, data: data };
 }
 
-pub fun exact_matrix_transpose(m: &ExactMatrix): ExactMatrix {
+pub fun exact_matrix_transpose(m: Reference<ExactMatrix>): ExactMatrix {
     var out: Write<Vec<Rational>> = vec![];
     out.reserve(m.data.len());
     var row: Write<Int64> = 0;
@@ -91,7 +91,7 @@ pub fun exact_matrix_transpose(m: &ExactMatrix): ExactMatrix {
         var col: Write<Int64> = 0;
         while (col < m.rows) {
             var item = m.data[col * m.cols + row];
-            out.push(rational_clone(&item));
+            out.push(rational_clone(borrow(item)));
             col = col + 1;
         }
         row = row + 1;
@@ -99,7 +99,7 @@ pub fun exact_matrix_transpose(m: &ExactMatrix): ExactMatrix {
     return ExactMatrix { rows: m.cols, cols: m.rows, data: out };
 }
 
-pub fun exact_matrix_mul(a: &ExactMatrix, b: &ExactMatrix): Option<ExactMatrix> {
+pub fun exact_matrix_mul(a: Reference<ExactMatrix>, b: Reference<ExactMatrix>): Option<ExactMatrix> {
     if (a.cols != b.rows) {
         return None;
     }
@@ -116,8 +116,8 @@ pub fun exact_matrix_mul(a: &ExactMatrix, b: &ExactMatrix): Option<ExactMatrix> 
             while (k < a.cols) {
                 var av = a.data[row * a.cols + k];
                 var bv = b.data[k * b.cols + col];
-                var product = rational_mul(&av, &bv);
-                var next_sum = rational_add(&sum, &product);
+                var product = rational_mul(borrow(av), borrow(bv));
+                var next_sum = rational_add(borrow(sum), borrow(product));
                 sum = next_sum;
                 k = k + 1;
             }
@@ -129,7 +129,7 @@ pub fun exact_matrix_mul(a: &ExactMatrix, b: &ExactMatrix): Option<ExactMatrix> 
     return Some(out);
 }
 
-fun exact_matrix_swap_rows(m: &mut ExactMatrix, a: Int64, b: Int64) {
+fun exact_matrix_swap_rows(m: MutableReference<ExactMatrix>, a: Int64, b: Int64) {
     if (a == b) {
         return;
     }
@@ -147,7 +147,7 @@ fun exact_matrix_swap_rows(m: &mut ExactMatrix, a: Int64, b: Int64) {
 
 // Exact determinant by rational Gaussian elimination.
 // Returns None for a nonsquare matrix.
-pub fun exact_determinant(a: &ExactMatrix): Option<Rational> {
+pub fun exact_determinant(a: Reference<ExactMatrix>): Option<Rational> {
     if (a.rows != a.cols) {
         return None;
     }
@@ -158,36 +158,36 @@ pub fun exact_determinant(a: &ExactMatrix): Option<Rational> {
     while (pivot_col < a.cols) {
         var pivot_row: Write<Int64> = pivot_col;
         var found_pivot: Write<Bool> = false;
-        while (pivot_row < a.rows && !found_pivot) {
+        while (pivot_row < a.rows and not found_pivot) {
             var candidate = work.data[pivot_row * work.cols + pivot_col];
-            if (!rational_is_zero(&candidate)) {
+            if (not rational_is_zero(borrow(candidate))) {
                 found_pivot = true;
             } else {
                 pivot_row = pivot_row + 1;
             }
         }
-        if (!found_pivot) {
+        if (not found_pivot) {
             return Some(rational_zero());
         }
         if (pivot_row != pivot_col) {
-            exact_matrix_swap_rows(&mut work, pivot_col, pivot_row);
+            exact_matrix_swap_rows(borrow_mut(work), pivot_col, pivot_row);
             sign = 0 - sign;
         }
         var pivot = work.data[pivot_col * work.cols + pivot_col];
-        var next_determinant = rational_mul(&determinant, &pivot);
+        var next_determinant = rational_mul(borrow(determinant), borrow(pivot));
         determinant = next_determinant;
         var row: Write<Int64> = pivot_col + 1;
         while (row < a.rows) {
             var leading = work.data[row * work.cols + pivot_col];
-            let Some(factor) = rational_div(&leading, &pivot) else {
+            let Some(factor) = rational_div(borrow(leading), borrow(pivot)) else {
                 return None;
             };
             var col: Write<Int64> = pivot_col + 1;
             while (col < a.cols) {
                 var pivot_value = work.data[pivot_col * work.cols + col];
-                var product = rational_mul(&factor, &pivot_value);
+                var product = rational_mul(borrow(factor), borrow(pivot_value));
                 var current = work.data[row * work.cols + col];
-                var next = rational_sub(&current, &product);
+                var next = rational_sub(borrow(current), borrow(product));
                 work.data[row * work.cols + col] = next;
                 col = col + 1;
             }
@@ -197,15 +197,15 @@ pub fun exact_determinant(a: &ExactMatrix): Option<Rational> {
         pivot_col = pivot_col + 1;
     }
     if (sign < 0) {
-        return Some(rational_neg(&determinant));
+        return Some(rational_neg(borrow(determinant)));
     }
     return Some(determinant);
 }
 
 // Returns None for a nonsquare, dimension mismatch, or singular matrix.
 // Otherwise returns the unique exact solution of A*x=b.
-pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
-    if (a.rows != a.cols || (*b).len() != a.rows) {
+pub fun exact_solve(a: Reference<ExactMatrix>, b: Reference<Vec<Rational>>): Option<Vec<Rational>> {
+    if (a.rows != a.cols or (b.value).len() != a.rows) {
         return None;
     }
     let Some(augmented_cols) = add_i64(a.cols, 1) else {
@@ -220,11 +220,11 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
         var col: Write<Int64> = 0;
         while (col < a.cols) {
             var item = a.data[row * a.cols + col];
-            aug.data[row * augmented_cols + col] = rational_clone(&item);
+            aug.data[row * augmented_cols + col] = rational_clone(borrow(item));
             col = col + 1;
         }
-        var rhs = (*b)[row];
-        aug.data[row * augmented_cols + a.cols] = rational_clone(&rhs);
+        var rhs = (b.value)[row];
+        aug.data[row * augmented_cols + a.cols] = rational_clone(borrow(rhs));
         row = row + 1;
     }
 
@@ -232,9 +232,9 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
     while (pivot_col < a.cols) {
         var pivot_row: Write<Int64> = pivot_col;
         var found_pivot: Write<Bool> = false;
-        while (pivot_row < a.rows && !found_pivot) {
+        while (pivot_row < a.rows and not found_pivot) {
             var candidate = aug.data[pivot_row * augmented_cols + pivot_col];
-            if (!rational_is_zero(&candidate)) {
+            if (not rational_is_zero(borrow(candidate))) {
                 found_pivot = true;
             } else {
                 pivot_row = pivot_row + 1;
@@ -243,12 +243,12 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
         if (pivot_row == a.rows) {
             return None;
         }
-        exact_matrix_swap_rows(&mut aug, pivot_col, pivot_row);
+        exact_matrix_swap_rows(borrow_mut(aug), pivot_col, pivot_row);
         var pivot = aug.data[pivot_col * augmented_cols + pivot_col];
         var col: Write<Int64> = pivot_col;
         while (col < augmented_cols) {
             var current = aug.data[pivot_col * augmented_cols + col];
-            let Some(normalized) = rational_div(&current, &pivot) else {
+            let Some(normalized) = rational_div(borrow(current), borrow(pivot)) else {
                 return None;
             };
             aug.data[pivot_col * augmented_cols + col] = normalized;
@@ -258,13 +258,13 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
         while (row < a.rows) {
             if (row != pivot_col) {
                 var factor = aug.data[row * augmented_cols + pivot_col];
-                if (!rational_is_zero(&factor)) {
+                if (not rational_is_zero(borrow(factor))) {
                     col = pivot_col;
                     while (col < augmented_cols) {
                         var pivot_value = aug.data[pivot_col * augmented_cols + col];
-                        var product = rational_mul(&factor, &pivot_value);
+                        var product = rational_mul(borrow(factor), borrow(pivot_value));
                         var current = aug.data[row * augmented_cols + col];
-                        var next = rational_sub(&current, &product);
+                        var next = rational_sub(borrow(current), borrow(product));
                         aug.data[row * augmented_cols + col] = next;
                         col = col + 1;
                     }
@@ -280,7 +280,7 @@ pub fun exact_solve(a: &ExactMatrix, b: &Vec<Rational>): Option<Vec<Rational>> {
     row = 0;
     while (row < a.rows) {
         var item = aug.data[row * augmented_cols + a.cols];
-        solution.push(rational_clone(&item));
+        solution.push(rational_clone(borrow(item)));
         row = row + 1;
     }
     return Some(solution);

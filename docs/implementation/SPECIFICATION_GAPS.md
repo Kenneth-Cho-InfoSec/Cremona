@@ -1,6 +1,6 @@
 # Specification Gaps (audited 2026-10-10)
 
-Source: `cremona-design/grammar/cremona.ebnf` + D2/D3/D4/D5/D9 + `revision/01-contradiction-register.md` (all 26 VR items already resolved by repair pass — no open contradictions affecting MVP).
+Source: `cremona-design/grammar/cremona.ebnf` + D2/D3/D4/D5/D9 + `revision/01-contradiction-register.md` (all 26 VR items already resolved by repair pass - no open contradictions affecting MVP).
 
 ## Gaps requiring implementation decisions
 1. **Val-reassignment code**: D9 table has no dedicated code. Adopt **E0205** `assignment to immutable binding`. Routine; no designer approval needed.
@@ -12,4 +12,4 @@ Source: `cremona-design/grammar/cremona.ebnf` + D2/D3/D4/D5/D9 + `revision/01-co
 7. **Missing `;` recovery**: sync to next newline/brace (D5 §5g). Implemented.
 
 ## Deferred without gaps
-when/defer/generics/closures/unsafe/FFI/frames — EBNF productions exist; rejected with controlled diagnostics (E0800 at item level; `defer` in statement position reports E0005 with position — same no-silent-acceptance guarantee). `match`/`for`/`loop`/lifetimes shipped in 0.1.0 (struck from this list).
+when/defer/generics/closures/unsafe/FFI/frames - EBNF productions exist; rejected with controlled diagnostics (E0800 at item level; `defer` in statement position reports E0005 with position - same no-silent-acceptance guarantee). `match`/`for`/`loop`/lifetimes shipped in 0.1.0 (struck from this list).

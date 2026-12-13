@@ -1,0 +1,24 @@
+fun double(x: Int64): Int64 {
+    return x * 2;
+}
+
+fun inc(x: Int64): Int64 {
+    return x + 1;
+}
+
+fun apply(f: (Int64) -> Int64, x: Int64): Int64 {
+    return f(x);
+}
+
+fun twice(f: (Int64) -> Int64, x: Int64): Int64 {
+    return f(f(x));
+}
+
+fun main() {
+    println(apply(double, 21));
+    println(apply(inc, 41));
+    println(twice(double, 5));
+    println(twice(inc, 0));
+    var g: (Int64) -> Int64 = double;
+    println(g(10));
+}

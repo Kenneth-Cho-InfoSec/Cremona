@@ -1,0 +1,14 @@
+import std::bit::lshift32;
+import std::bit::rshift32;
+import std::bit::lshift;
+import std::bit::rshift;
+
+fun main() {
+    println(lshift32(1, 31));
+    println(lshift32(1, 32));
+    println(lshift32(305419896, 4));
+    println(rshift32(-1, 4));
+    println(rshift32(305419896, 8));
+    println(lshift(1, 40));
+    println(rshift(1099511627776, 20));
+}

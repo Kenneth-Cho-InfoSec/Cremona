@@ -19,20 +19,36 @@ const PRELUDE: &str = r#"
 #include <string.h>
 #include <inttypes.h>
 #include <math.h>
+#if !defined(CREMONA_WASM) || defined(CREMONA_WASITHREADS)
 #include <pthread.h>
+#endif
 #include <unistd.h>
 #include <limits.h>
+#ifndef CREMONA_WASM
 #include <sys/wait.h>
+#endif
 #include <time.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#ifndef CREMONA_WASM
+#include <sys/mman.h>
+#endif
+#include <sys/random.h>
 #include <sys/socket.h>
+#if !defined(CREMONA_WASM) || defined(CREMONA_WASP2)
 #include <netdb.h>
+#endif
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <poll.h>
+#ifdef CREMONA_WASM_OPENSSL
+#include <openssl/ssl.h>
+#endif
+#ifndef CREMONA_WASM
 #include <dlfcn.h>
+#endif
 
 static int32_t v_f2i32(double v) {
     if (isnan(v)) return 0;
@@ -140,13 +156,22 @@ static VStr vstr_from_bool(int v) {
 /// inherits stdio and returns the exit status; `vsys_capture` returns
 /// stdout up to 1MB (stderr inherits); missing env names are `None`.
 static int64_t vsys_run(VStr cmd) {
+#ifdef CREMONA_WASM
+    (void)cmd;
+    return -1;
+#else
     if (!cmd.s) return 127;
     int rc = system(cmd.s);
     if (rc == -1) return 127;
     if (WIFEXITED(rc)) return (int64_t)WEXITSTATUS(rc);
     return 125;
+#endif
 }
 static VStr vsys_capture(VStr cmd) {
+#ifdef CREMONA_WASM
+    (void)cmd;
+    return (VStr){NULL, 0};
+#else
     if (!cmd.s) return (VStr){NULL, 0};
     FILE *p = popen(cmd.s, "r");
     if (!p) return (VStr){NULL, 0};
@@ -161,6 +186,7 @@ static VStr vsys_capture(VStr cmd) {
     pclose(p);
     buf[n] = '\0';
     return (VStr){buf, (int64_t)n};
+#endif
 }
 static VStr vsys_cwd(void) {
     char buf[4096];
@@ -189,6 +215,28 @@ static int64_t v_net_close(int64_t fd) {
     if (fd < 0) return -1;
     return (int64_t)close((int)fd);
 }
+/* TLS close: the handle is a raw SSL* (the SSL_CTX is intentionally
+   leaked per connection - one-shot CLI programs, documented). */
+static int64_t v_tls_close(int64_t ssl) {
+#if defined(CREMONA_WASM_OPENSSL)
+    if (ssl <= 0) return -1;
+    SSL_shutdown((SSL *)(intptr_t)ssl);
+    SSL_free((SSL *)(intptr_t)ssl);
+    return 0;
+#elif defined(CREMONA_WASM)
+    (void)ssl;
+    return -1;
+#else
+    if (ssl <= 0) return -1;
+    void *lib = dlopen("libssl.so.3", RTLD_LAZY);
+    if (!lib) return -1;
+    void (*fn_sh)(void *) = (void (*)(void *))dlsym(lib, "SSL_shutdown");
+    void (*fn_fr)(void *) = (void (*)(void *))dlsym(lib, "SSL_free");
+    if (fn_sh) fn_sh((void *)(intptr_t)ssl);
+    if (fn_fr) fn_fr((void *)(intptr_t)ssl);
+    return 0;
+#endif
+}
 static int v_sys_isatty(int64_t fd) {
     return isatty((int)fd) ? 1 : 0;
 }
@@ -211,6 +259,10 @@ static int64_t v_bit_rotr64(int64_t a, int64_t n) {
     uint64_t x = (uint64_t)a; uint64_t s = (uint64_t)n & 63ULL;
     return (int64_t)(s ? ((x >> s) | (x << (64ULL - s))) : x);
 }
+#ifdef CREMONA_WASM
+static int64_t v_sqlite_close_db(int64_t db) { (void)db; return -1; }
+static int64_t v_sqlite_last_rowid(int64_t db) { (void)db; return 0; }
+#else
 static int64_t v_sqlite_close_db(int64_t db) {
     if (!db) return 0;
     void *lib = dlopen("libsqlite3.so.0", RTLD_LAZY);
@@ -225,6 +277,7 @@ static int64_t v_sqlite_last_rowid(int64_t db) {
     int64_t (*fn)(void *) = (int64_t (*)(void *))dlsym(lib, "sqlite3_last_insert_rowid");
     return fn ? fn((void *)db) : 0;
 }
+#endif
 
 static int64_t vsys_time_unix(void) {
     return (int64_t)time(NULL);
@@ -251,7 +304,9 @@ static void vsys_sleep_ms(int64_t ms) {
 }
 
 static VStr vsys_os_name(void) {
-#if defined(__APPLE__)
+#if defined(CREMONA_WASM)
+    return vstr_from_c("wasi");
+#elif defined(__APPLE__)
     return vstr_from_c("macos");
 #elif defined(_WIN32)
     return vstr_from_c("windows");
@@ -263,7 +318,11 @@ static VStr vsys_os_name(void) {
 }
 
 static VStr vsys_os_arch(void) {
-#if defined(__aarch64__) || defined(_M_ARM64)
+#if defined(CREMONA_WASP2)
+    return vstr_from_c("wasm32-wasip2");
+#elif defined(CREMONA_WASM)
+    return vstr_from_c("wasm32-wasi");
+#elif defined(__aarch64__) || defined(_M_ARM64)
     return vstr_from_c("aarch64");
 #elif defined(__x86_64__) || defined(_M_X64)
     return vstr_from_c("x86_64");
@@ -277,7 +336,9 @@ static VStr vsys_os_arch(void) {
 }
 
 static int64_t vsys_cpu_count(void) {
-#if defined(_SC_NPROCESSORS_ONLN)
+#if defined(CREMONA_WASM)
+    return 1;
+#elif defined(_SC_NPROCESSORS_ONLN)
     long n = sysconf(_SC_NPROCESSORS_ONLN);
     if (n > 0) return (int64_t)n;
 #endif
@@ -465,6 +526,180 @@ static VFileOut v_read_file_limit(VStr path, int64_t max_bytes) {
     char *p = (char *)malloc((size_t)n + 1);
     if (!p) { fclose(f); fprintf(stderr, "alloc error\n"); abort(); }
     size_t got = fread(p, 1, (size_t)n, f);
+    fclose(f);
+    p[got] = '\0';
+    o.text = (VStr){p, (int64_t)got};
+    return o;
+}
+typedef struct { int64_t handle; VStr err; int64_t has_err; } VHandleOut;
+typedef struct { int64_t val; VStr err; int64_t has_err; } VIntOut;
+static void v_drop_FileHandle(int64_t *v) { if (*v > 0) { close((int)(*v - 1)); *v = 0; } }
+static int64_t v_clone_FileHandle(int64_t v) { if (v <= 0) return 0; int fd = dup((int)(v - 1)); return fd < 0 ? 0 : (int64_t)fd + 1; }
+static VHandleOut v_sys_open(VStr path) {
+    VHandleOut o; o.handle = 0; o.err = (VStr){NULL, 0}; o.has_err = 0;
+    if (!path.s || path.len == 0) { o.err = vstr_from_c("empty path"); o.has_err = 1; return o; }
+    int fd = open(path.s, O_RDWR);
+    if (fd < 0) fd = open(path.s, O_RDONLY);
+    if (fd < 0) {
+        VStr pre = vstr_from_c("cannot open file: ");
+        o.err = vstr_concat(pre, path);
+        vstr_free(&pre);
+        o.has_err = 1;
+        return o;
+    }
+    o.handle = (int64_t)fd + 1;
+    return o;
+}
+static VFileOut v_file_read_at(int64_t h, int64_t lo, int64_t len) {
+    VFileOut o = {{NULL, 0}, {NULL, 0}, 0};
+    if (h <= 0) { o.err = vstr_from_c("file not open"); o.has_err = 1; return o; }
+    if (lo < 0 || len < 0) { o.err = vstr_from_c("negative range"); o.has_err = 1; return o; }
+    char *p = (char *)malloc((size_t)len + 1);
+    if (!p) { fprintf(stderr, "alloc error\n"); abort(); }
+    ssize_t got = pread((int)(h - 1), p, (size_t)len, (off_t)lo);
+    if (got < 0) { free(p); o.err = vstr_from_c("read failed"); o.has_err = 1; return o; }
+    p[got] = '\0';
+    o.text = (VStr){p, (int64_t)got};
+    return o;
+}
+static VIntOut v_file_write_at(int64_t h, int64_t lo, VStr data) {
+    VIntOut o; o.val = 0; o.err = (VStr){NULL, 0}; o.has_err = 0;
+    if (h <= 0) { o.err = vstr_from_c("file not open"); o.has_err = 1; return o; }
+    if (lo < 0) { o.err = vstr_from_c("negative offset"); o.has_err = 1; return o; }
+    size_t n = data.s ? (size_t)data.len : 0;
+    size_t done = 0;
+    while (done < n) {
+        ssize_t w = pwrite((int)(h - 1), data.s + done, n - done, (off_t)(lo + (int64_t)done));
+        if (w <= 0) { o.err = vstr_from_c("short write"); o.has_err = 1; return o; }
+        done += (size_t)w;
+    }
+    o.val = (int64_t)done;
+    return o;
+}
+static VIntOut v_file_close(int64_t *h) {
+    VIntOut o; o.val = 0; o.err = (VStr){NULL, 0}; o.has_err = 0;
+    if (*h <= 0) { o.err = vstr_from_c("file already closed"); o.has_err = 1; return o; }
+    int rc = close((int)(*h - 1));
+    *h = 0;
+    if (rc != 0) { o.err = vstr_from_c("close failed"); o.has_err = 1; return o; }
+    o.val = 1;
+    return o;
+}
+typedef struct { char *addr; int64_t len; int64_t fd; } VMappedFile;
+typedef struct { VMappedFile map; VStr err; int64_t has_err; } VMappedOut;
+static void v_drop_MappedFile(VMappedFile *v) {
+#ifdef CREMONA_WASM
+    free(v->addr);
+#else
+    if (v->addr && v->len > 0) munmap(v->addr, (size_t)v->len);
+    if (v->fd > 0) close((int)(v->fd - 1));
+#endif
+    v->addr = NULL; v->len = 0; v->fd = 0;
+}
+static VMappedFile v_clone_MappedFile(VMappedFile v) {
+    VMappedFile o; o.addr = NULL; o.len = 0; o.fd = 0;
+#ifdef CREMONA_WASM
+    if (v.len == 0 || !v.addr) return o;
+    char *cp = (char *)malloc((size_t)v.len);
+    if (!cp) return o;
+    memcpy(cp, v.addr, (size_t)v.len);
+    o.addr = cp; o.len = v.len;
+    return o;
+#else
+    if (v.fd <= 0) return o;
+    int nfd = dup((int)(v.fd - 1));
+    if (nfd < 0) return o;
+    o.fd = (int64_t)nfd + 1;
+    o.len = v.len;
+    if (v.len == 0) return o;
+    void *ptr = mmap(NULL, (size_t)v.len, PROT_READ, MAP_PRIVATE, nfd, 0);
+    if (ptr == MAP_FAILED) { close(nfd); o.fd = 0; o.len = 0; return o; }
+    o.addr = (char *)ptr;
+    return o;
+#endif
+}
+static VMappedOut v_sys_mmap_open(VStr path) {
+    VMappedOut o; o.map.addr = NULL; o.map.len = 0; o.map.fd = 0; o.err = (VStr){NULL, 0}; o.has_err = 0;
+    if (!path.s || path.len == 0) { o.err = vstr_from_c("empty path"); o.has_err = 1; return o; }
+#ifdef CREMONA_WASM
+    // No mmap in WASI: copy the file (safe-by-copy fallback with the
+    // same VMappedFile shape; views borrow the malloc'd copy).
+    FILE *f = fopen(path.s, "rb");
+    if (!f) {
+        VStr pre = vstr_from_c("cannot open file: ");
+        o.err = vstr_concat(pre, path);
+        vstr_free(&pre);
+        o.has_err = 1;
+        return o;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); o.err = vstr_from_c("cannot seek file"); o.has_err = 1; return o; }
+    long n = ftell(f);
+    if (n < 0) { fclose(f); o.err = vstr_from_c("cannot size file"); o.has_err = 1; return o; }
+    rewind(f);
+    char *p = (char *)malloc((size_t)n + 1);
+    if (!p) { fclose(f); fprintf(stderr, "alloc error\n"); abort(); }
+    size_t got = n ? fread(p, 1, (size_t)n, f) : 0;
+    fclose(f);
+    p[got] = '\0';
+    o.map.addr = p;
+    o.map.len = (int64_t)got;
+    return o;
+#else
+    int fd = open(path.s, O_RDONLY);
+    if (fd < 0) {
+        VStr pre = vstr_from_c("cannot open file: ");
+        o.err = vstr_concat(pre, path);
+        vstr_free(&pre);
+        o.has_err = 1;
+        return o;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size < 0) { close(fd); o.err = vstr_from_c("cannot stat file"); o.has_err = 1; return o; }
+    o.map.fd = (int64_t)fd + 1;
+    o.map.len = (int64_t)st.st_size;
+    if (st.st_size == 0) return o;
+    void *ptr = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (ptr == MAP_FAILED) { close(fd); o.map.fd = 0; o.map.len = 0; o.err = vstr_from_c("mmap failed"); o.has_err = 1; return o; }
+    o.map.addr = (char *)ptr;
+    return o;
+#endif
+}
+static VBytesView v_mapped_view(VMappedFile m, int64_t lo, int64_t hi) {
+    int64_t n = m.len;
+    if (lo < 0) lo = 0;
+    if (hi > n) hi = n;
+    if (hi < lo) hi = lo;
+    return (VBytesView){ m.addr ? m.addr + lo : (char*)"", hi - lo };
+}
+static VFileOut v_read_file_range(VStr path, int64_t lo, int64_t len) {
+    VFileOut o = {{NULL, 0}, {NULL, 0}, 0};
+    if (!path.s || path.len == 0) { o.err = vstr_from_c("empty path"); o.has_err = 1; return o; }
+    if (lo < 0 || len < 0) { o.err = vstr_from_c("negative range"); o.has_err = 1; return o; }
+    FILE *f = fopen(path.s, "rb");
+    if (!f) {
+        VStr pre = vstr_from_c("cannot open file: ");
+        o.err = vstr_concat(pre, path);
+        vstr_free(&pre);
+        o.has_err = 1;
+        return o;
+    }
+    struct stat st;
+    if (fstat(fileno(f), &st) != 0) { fclose(f); o.err = vstr_from_c("cannot stat file"); o.has_err = 1; return o; }
+    if (lo >= (int64_t)st.st_size || len == 0) {
+        fclose(f);
+        char *p = (char *)malloc(1);
+        if (!p) { fprintf(stderr, "alloc error\n"); abort(); }
+        p[0] = '\0';
+        o.text = (VStr){p, 0};
+        return o;
+    }
+    int64_t want = len;
+    int64_t avail = (int64_t)st.st_size - lo;
+    if (want > avail) { want = avail; }
+    if (fseeko(f, (off_t)lo, SEEK_SET) != 0) { fclose(f); o.err = vstr_from_c("cannot seek file"); o.has_err = 1; return o; }
+    char *p = (char *)malloc((size_t)want + 1);
+    if (!p) { fclose(f); fprintf(stderr, "alloc error\n"); abort(); }
+    size_t got = fread(p, 1, (size_t)want, f);
     fclose(f);
     p[got] = '\0';
     o.text = (VStr){p, (int64_t)got};
@@ -884,6 +1119,20 @@ pub fn lower(checked: &Checked) -> Result<String, Ice> {
     lower_bundle(checked).map(|b| b.c_source)
 }
 
+/// Kernel names to export as stable `cremona_export_<name>` C wrappers
+/// (set by the CLI `--export <fun>` flag, repeatable). Matching is by
+/// bare fun name or module-qualified `module::name`.
+fn env_exports() -> Vec<String> {
+    std::env::var("CREMONA_EXPORTS")
+        .map(|v| {
+            v.split(',')
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn lower_bundle(checked: &Checked) -> Result<crate::foreign::CodegenBundle, Ice> {
     // Tripwire (poison types): `Ty::Error` must never reach lowering; any
     // error aborts in sema/ownership before this point.
@@ -930,12 +1179,14 @@ pub fn lower_bundle(checked: &Checked) -> Result<crate::foreign::CodegenBundle, 
         is_in_insts: checked.is_in_insts.clone(),
         fun_kernels: checked.fun_kernels.clone(),
         structs: checked.structs.clone(),
+        hooked: crate::sema::hooked_structs(&checked.program.funs),
         enums: checked.enums.clone(),
         generic_insts: checked.generic_insts.clone(),
         dims: checked.dims.clone(),
         fn_ret_dim: crate::units::Dim::dimensionless(),
         foreign_sites: vec![],
         has_inline_asm: false,
+        exports: env_exports().into_iter().collect(),
     };
     g.out.push_str(PRELUDE);
     g.out.push_str(PRELUDE_J2);
@@ -1015,12 +1266,14 @@ struct Gen<'a> {
     nulls: Vec<(String, Ty)>,
     /// stacked shields for `if`-condition poisons (see Stmt::If): each entry
     /// holds nulls queued before a branch region. Diverging paths (`break`,
-    /// `continue`, `return`, `?`) flush through the whole stack — every
-    /// queued poison post-dominates its move on such paths — while
+    /// `continue`, `return`, `?`) flush through the whole stack - every
+    /// queued poison post-dominates its move on such paths - while
     /// fallthrough restores shields for the enclosing statement-end flush.
     null_shields: Vec<Vec<(String, Ty)>>,
     /// ADT tables for layout/drop/poison lowering.
     structs: HashMap<String, StructDef>,
+    /// Structs with a conventional `destroy` hook (move-only).
+    hooked: std::collections::HashSet<String>,
     enums: HashMap<String, EnumDef>,
     /// Builtin generic instantiations: mangled key -> (base, arg types).
     generic_insts: HashMap<String, (String, Vec<Ty>)>,
@@ -1039,6 +1292,8 @@ struct Gen<'a> {
     cur_module: String,
     foreign_sites: Vec<crate::foreign::ForeignCallSite>,
     has_inline_asm: bool,
+    /// `--export` kernel names (see `env_exports`).
+    exports: HashSet<String>,
     /// Import aliases from sema: (from, local) -> (target module, target name).
     aliases: HashMap<(String, String), (String, String)>,
     /// All functions by (module, name) for callee-module resolution.
@@ -1077,7 +1332,7 @@ struct LoopValue {
 
 /// A proven in-bounds index fact: `for <var> in 0..<base>.len()` where the
 /// body never mutates `<base>`. Indexing `<base>[<var>]` then needs no
-/// bounds check — the loop condition already guarantees `0 <= var < len`.
+/// bounds check - the loop condition already guarantees `0 <= var < len`.
 struct BoundsProof {
     /// Mangled C name of the loop variable.
     var: String,
@@ -1329,19 +1584,30 @@ impl<'a> Gen<'a> {
 
     /// Wrap emitted `text` (dimension `from`) into `to`: `((text) * k)`.
     /// Identity when scales match (the common case costs nothing).
-    /// Vectors are already known equal; only scales convert.
+    /// Vectors are already known equal; only scales convert - except
+    /// affine temperatures (degC/degF), which also shift by the offsets:
+    /// `(((text) * sf + of - ot) / st)`.
     fn coerce(&self, text: String, from: &Dim, to: &Dim) -> String {
         let k = from.to(to);
-        if (k - 1.0).abs() < f64::EPSILON {
+        if from.offset == 0.0 && to.offset == 0.0 {
+            if (k - 1.0).abs() < f64::EPSILON {
+                text
+            } else {
+                format!("(({}) * {})", text, k)
+            }
+        } else if (k - 1.0).abs() < f64::EPSILON && from.offset == to.offset {
             text
         } else {
-            format!("(({}) * {})", text, k)
+            format!(
+                "((({}) * {} + {} - {}) / {})",
+                text, from.scale, from.offset, to.offset, to.scale
+            )
         }
     }
 
     /// Declared parameter dimensions of a user function, in order
     /// (sema already validated names; unknown units fall back to
-    /// dimensionless here — sema reported them).
+    /// dimensionless here - sema reported them).
     /// Parameter dimensions of one resolved declaration (overload winners
     /// pass their own decl so dimensions follow the chosen signature).
     fn callee_param_dims_for(&self, f: &crate::ast::FunDecl) -> Vec<Dim> {
@@ -1454,6 +1720,47 @@ impl<'a> Gen<'a> {
         Some((m, n, pts))
     }
 
+    /// Full C declarator for a named slot of type `ty` (`int x`,
+    /// `int (*f)(int)` for function values).
+    fn decl_type_text(&self, ty: &Ty, name: &str) -> String {
+        match ty {
+            Ty::Fn { params, ret } => format!(
+                "{} (*{})({})",
+                self.cty(ret),
+                name,
+                if params.is_empty() {
+                    "void".to_string()
+                } else {
+                    params.iter().map(|t| self.cty(t)).collect::<Vec<_>>().join(", ")
+                }
+            ),
+            _ => format!("{} {}", self.cty_val(ty), name),
+        }
+    }
+
+    fn param_decl(&self, p: &crate::ast::Param) -> String {
+        self.decl_type_text(&p.ty, &mangle(&p.name))
+    }
+
+    /// C symbol for a named function used as a value of fn type `params`.
+    fn fn_value_sym(&self, name: &str, params: &[Ty]) -> Option<String> {
+        let (m, n) = self.resolve_fun(name, params.len())?;
+        let decl = self.checked.program.funs.iter().find(|f| {
+            f.module == m
+                && f.name == n
+                && f.params.len() == params.len()
+                && f.params.iter().map(|p| &p.ty).eq(params.iter())
+        })?;
+        Some(format!(
+            "{}_fn",
+            self.fun_sym(
+                &m,
+                &n,
+                &decl.params.iter().map(|p| p.ty.clone()).collect::<Vec<_>>(),
+            )
+        ))
+    }
+
     /// Resolve a type name like `resolve_fun` (structs + enums share one
     /// namespace). Returns the qualified name for the global tables.
     fn resolve_type(&self, name: &str) -> Option<String> {
@@ -1474,7 +1781,7 @@ impl<'a> Gen<'a> {
     }
 
     /// Resolve a pattern qualifier like `resolve_type` (None stays None;
-    /// builtins pass through; anything else must resolve or it is an ICE —
+    /// builtins pass through; anything else must resolve or it is an ICE -
     /// sema validated every pattern).
     fn resolve_pat_ty(&self, q: &Option<String>) -> Result<Option<String>, Ice> {
         match q {
@@ -1485,6 +1792,13 @@ impl<'a> Gen<'a> {
                     .ok_or_else(|| Ice(format!("unknown enum {}", t)))?,
             )),
         }
+    }
+
+    fn is_exported(&self, f: &FunDecl) -> bool {
+        self.exports.contains(&f.name)
+            || self
+                .exports
+                .contains(&crate::resolver::qname(&f.module, &f.name))
     }
 
     /// Prototype for one function (`;`-terminated header, no body).
@@ -1511,7 +1825,7 @@ impl<'a> Gen<'a> {
                 ),
                 f.params
                     .iter()
-                    .map(|p| format!("{} {}", self.cty(&p.ty), mangle(&p.name)))
+                    .map(|p| self.param_decl(p))
                     .collect::<Vec<_>>()
                     .join(", ")
             ));
@@ -1559,6 +1873,11 @@ impl<'a> Gen<'a> {
             Ty::Unit => "void".to_string(),
             Ty::Struct(n) | Ty::Enum(n) => ctype_name(n),
             Ty::Reference { inner, .. } | Ty::Pointer { inner } => format!("{} *", self.cty(inner)),
+            Ty::Fn { params, ret } => format!(
+                "{} (*)({})",
+                self.cty(ret),
+                params.iter().map(|t| self.cty(t)).collect::<Vec<_>>().join(", ")
+            ),
             // Sema resolves every nominal type in place; reaching this means a
             // compiler bug, never user input.
             Ty::Named(n) => unreachable!("unresolved type {}", n),
@@ -1566,6 +1885,9 @@ impl<'a> Gen<'a> {
             // Phase 4 `Bytes` reuses the VStr byte buffer layout (VBytes name declared in header).
             Ty::Generic { base, args } if base == "Bytes" && args.is_empty() => "VStr".to_string(),
             Ty::Generic { base, args } if base == "BytesView" && args.is_empty() => "VBytesView".to_string(),
+            // `FileHandle` is a bare fd+1 in an int64 (0 = closed/moved).
+            Ty::Generic { base, args } if base == "FileHandle" && args.is_empty() => "int64_t".to_string(),
+            Ty::Generic { base, args } if base == "MappedFile" && args.is_empty() => "VMappedFile".to_string(),
             Ty::Generic { base, args } if base == "Pair" && args.len() == 1 => format!("VPair_{}", ctype_arg(&args[0])),
             Ty::Generic { base, args } if base == "F64x4" && args.is_empty() => "VF64x4".to_string(),
             Ty::Generic { base, args } if base == "I32x8" && args.is_empty() => "VI32x8".to_string(),
@@ -1589,7 +1911,7 @@ impl<'a> Gen<'a> {
     /// Mirrors `sema::is_copy_ty`: primitives copy, Strings + ADTs with
     /// owned content move.
     fn moves(&self, t: &Ty) -> bool {
-        !is_copy_ty(t, &self.structs, &self.enums)
+        !is_copy_ty(t, &self.structs, &self.enums, &self.hooked)
     }
 
     fn fresh_tmp(&mut self) -> String {
@@ -1667,7 +1989,7 @@ impl<'a> Gen<'a> {
     /// Emit destruction for temps in frames above `depth` WITHOUT popping,
     /// for `break`/`continue`: the taken path jumps away, while enclosing
     /// constructs still pop (and destroy) the same frames on fallthrough
-    /// paths. Popping here orphaned those pops — they destroyed the wrong
+    /// paths. Popping here orphaned those pops - they destroyed the wrong
     /// frame's temps (or nothing), leaking temps on fallthrough; and
     /// destroys ran without flushing queued move-poisons first
     /// (double free on moved call temps). Callers flush first.
@@ -1781,7 +2103,7 @@ impl<'a> Gen<'a> {
     }
 
     /// Push the currently queued poisons behind a shield (branch regions
-    /// must not flush them early — see Stmt::If).
+    /// must not flush them early - see Stmt::If).
     fn push_null_shield(&mut self) {
         self.null_shields.push(std::mem::take(&mut self.nulls));
     }
@@ -1835,7 +2157,32 @@ impl<'a> Gen<'a> {
                             self.emit_poison(&sub, ft);
                         }
                     }
+                    // Hooked structs: invalidate handle-like Int64 fields
+                    // so the moved-from slot's destroy hook stays inert
+                    // (hooks must tolerate -1 fields after a move).
+                    if self.destroy_hook_sym(n).is_some() {
+                        for (f, ft) in &def.fields {
+                            if matches!(ft, Ty::Int64) {
+                                self.out
+                                    .push_str(&format!("{}.{} = -1;\n", lval, cfield(f)));
+                            }
+                        }
+                    }
                 }
+            }
+            Ty::Generic { base, .. } if base == "Bytes" => {
+                // Neutering a moved-from Bytes: drop (vstr_free) skips NULL.
+                self.out.push_str(&format!("{}.s = NULL;\n", lval));
+            }
+            Ty::Generic { base, .. } if base == "FileHandle" => {
+                // Neutering a moved-from FileHandle: drop sees 0 and skips.
+                self.out.push_str(&format!("{} = 0;\n", lval));
+            }
+            Ty::Generic { base, .. } if base == "MappedFile" => {
+                // Neutering a moved-from MappedFile: drop skips NULL/0.
+                self.out.push_str(&format!("{}.addr = NULL;\n", lval));
+                self.out.push_str(&format!("{}.len = 0;\n", lval));
+                self.out.push_str(&format!("{}.fd = 0;\n", lval));
             }
             Ty::Generic { base, args }
                 if base == "Vec"
@@ -1958,8 +2305,24 @@ impl<'a> Gen<'a> {
                             out.push_str(&self.poison_text(&format!("{}.{}", lval, cfield(f)), ft));
                         }
                     }
+                    if self.destroy_hook_sym(n).is_some() {
+                        for (f, ft) in &def.fields {
+                            if matches!(ft, Ty::Int64) {
+                                out.push_str(&format!("{}.{} = -1;\n", lval, cfield(f)));
+                            }
+                        }
+                    }
                 }
                 out
+            }
+            Ty::Generic { base, .. } if base == "Bytes" => {
+                format!("{}.s = NULL;\n", lval)
+            }
+            Ty::Generic { base, .. } if base == "FileHandle" => {
+                format!("{} = 0;\n", lval)
+            }
+            Ty::Generic { base, .. } if base == "MappedFile" => {
+                format!("{}.addr = NULL;\n{}.len = 0;\n{}.fd = 0;\n", lval, lval, lval)
             }
             Ty::Generic { base, args } if base == "Vec" => {
                 format!("{}.data = NULL;\n{}.len = 0;\n", lval, lval)
@@ -2053,7 +2416,7 @@ impl<'a> Gen<'a> {
         }
         if let ExprKind::Var(name) = &e.kind {
             let cname = mangle(name);
-            // Bare `None`/`Missing` (unshadowed — sema guarantees) is a constructor.
+            // Bare `None`/`Missing` (unshadowed - sema guarantees) is a constructor.
             // Handled here too because this fast path bypasses emit_expr.
             if (name == "None" || name == "Missing") && !self.owned.contains_key(&cname) {
                 if let Ty::Generic { base, args } = self.ty_of(e.id) {
@@ -2071,7 +2434,7 @@ impl<'a> Gen<'a> {
             // Field lvalues need their full path for poisoning; emit the path
             // inline and let the caller transfer ownership out of it.
             // Dereferences likewise: `(*v)` is an lvalue aliasing borrowed
-            // data — wrapping it in an owned temp would free the lender's
+            // data - wrapping it in an owned temp would free the lender's
             // buffer on drop (use-after-free/double-free). Owned derefs
             // clone out in move position (see the `Deref` arm), so inline is
             // correct in both positions.
@@ -3010,7 +3373,7 @@ impl<'a> Gen<'a> {
         // J2 CSV/JSON/file kernels (need vec/union layouts above to exist).
         self.emit_csv_kernels()?;
         // `println` format helpers, gated on printed instantiations (sorted
-        // for reproducibility; protos first — formatters call each other).
+        // for reproducibility; protos first - formatters call each other).
         let mut pkeys: Vec<String> = self.print_insts.iter().cloned().collect();
         pkeys.sort();
         for key in &pkeys {
@@ -3354,6 +3717,72 @@ impl<'a> Gen<'a> {
             base: "Vec".to_string(),
             args: vec![t],
         };
+        // `sys_mmap_open(path): Result<MappedFile, String>`.
+        let mf_ty = Ty::Generic {
+            base: "MappedFile".to_string(),
+            args: vec![],
+        };
+        if self.has_inst("Result", &[mf_ty.clone(), Ty::Str]) {
+            let rct = ctype_inst("Result", &[mf_ty, Ty::Str]);
+            let some = |x: &str| {
+                format!(
+                    "({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {x} }} }} }}",
+                    rct = rct,
+                    x = x
+                )
+            };
+            let none = |x: &str| {
+                format!(
+                    "({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = {x} }} }} }}",
+                    rct = rct,
+                    x = x
+                )
+            };
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_sys_mmap_open_wrap(VStr path) {{",
+                    "VMappedOut o = v_sys_mmap_open(path);",
+                    "if (o.has_err) return {err};",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                err = none("o.err"),
+                ok = some("o.map")
+            ));
+        }
+        // `sys_open(path): Result<FileHandle, String>`.
+        let fh_ty = Ty::Generic {
+            base: "FileHandle".to_string(),
+            args: vec![],
+        };
+        if self.has_inst("Result", &[fh_ty.clone(), Ty::Str]) {
+            let rct = ctype_inst("Result", &[fh_ty, Ty::Str]);
+            let some = |x: &str| {
+                format!(
+                    "({rct}){{ .tag = 0, .u = {{ .v0 = {{ .v___0 = {x} }} }} }}",
+                    rct = rct,
+                    x = x
+                )
+            };
+            let none = |x: &str| {
+                format!(
+                    "({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = {x} }} }} }}",
+                    rct = rct,
+                    x = x
+                )
+            };
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_sys_open_wrap(VStr path) {{",
+                    "VHandleOut o = v_sys_open(path);",
+                    "if (o.has_err) return {err};",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                err = none("o.err"),
+                ok = some("o.handle")
+            ));
+        }
         let rows_t = vvec(vvec(Ty::Str));
         let inner_vec_t = vvec(Ty::Str);
         // `read_file(path): Result<String, String>`.
@@ -3388,6 +3817,28 @@ impl<'a> Gen<'a> {
                 concat!(
                     "static {rct} v_read_file_limit_wrap(VStr path, int64_t max_bytes) {{",
                     "VFileOut o = v_read_file_limit(path, max_bytes);",
+                    "if (o.has_err) return {err};",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                err = none("o.err"),
+                ok = some("o.text")
+            ));
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_read_file_range_wrap(VStr path, int64_t lo, int64_t len) {{",
+                    "VFileOut o = v_read_file_range(path, lo, len);",
+                    "if (o.has_err) return {err};",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                err = none("o.err"),
+                ok = some("o.text")
+            ));
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_file_read_at_wrap(int64_t h, int64_t lo, int64_t len) {{",
+                    "VFileOut o = v_file_read_at(h, lo, len);",
                     "if (o.has_err) return {err};",
                     "return {ok};}}\n"
                 ),
@@ -3453,6 +3904,7 @@ impl<'a> Gen<'a> {
             ));
             self.out.push_str(&format!(
                 concat!(
+                    "#ifndef CREMONA_WASM\n",
                     "static {rct} v_sqlite_query_sql_wrap(int64_t db, VStr sql) {{",
                     "if (!db || !sql.s) return {e_empty};",
                     "void *lib = dlopen(\"libsqlite3.so.0\", RTLD_LAZY);",
@@ -3478,7 +3930,8 @@ impl<'a> Gen<'a> {
                     "}}",
                     "fn_fin(stmt);",
                     "if (rc != 101) {{ VStr msg = vstr_from_c(fn_err ? fn_err((void *)db) : \"sqlite3_step failed\"); return {e_sql}; }}",
-                    "return {ok_rows};}}\n"
+                    "return {ok_rows};}}\n",
+                    "#endif\n",
                 ),
                 rct = rct,
                 vct = vct,
@@ -3576,6 +4029,40 @@ impl<'a> Gen<'a> {
             ));
             self.out.push_str(&format!(
                 concat!(
+                    "static {rct} v_append_file_wrap(VStr path, VStr content) {{",
+                    "if (!path.s || path.len == 0) return {e1};",
+                    "FILE *f = fopen(path.s, \"ab\");",
+                    "if (!f) {{ VStr pre = vstr_from_c(\"cannot open file: \");",
+                    "VStr m = vstr_concat(pre, path); vstr_free(&pre); return {e2}; }}",
+                    "size_t n = content.s ? (size_t)content.len : 0;",
+                    "size_t wrote = n ? fwrite(content.s, 1, n, f) : 0;",
+                    "fclose(f);",
+                    "if (wrote != n) {{ VStr m2 = vstr_from_c(\"short write\"); return {e3}; }}",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                e1 = none("vstr_from_c(\"empty path\")"),
+                e2 = none("m"),
+                e3 = none("m2"),
+                ok = some("(int64_t)wrote")
+            ));
+            self.out.push_str(&format!(
+                concat!(
+                    "static {rct} v_file_write_at_wrap(int64_t h, int64_t lo, VStr data) {{",
+                    "VIntOut o = v_file_write_at(h, lo, data);",
+                    "if (o.has_err) return {err};",
+                    "return {ok};}}\n",
+                    "static {rct} v_file_close_wrap(int64_t *h) {{",
+                    "VIntOut o = v_file_close(h);",
+                    "if (o.has_err) return {err};",
+                    "return {ok};}}\n"
+                ),
+                rct = rct,
+                err = none("o.err"),
+                ok = some("o.val")
+            ));
+            self.out.push_str(&format!(
+                concat!(
                     "static {rct} v_fs_size_wrap(VStr path) {{",
                     "if (!path.s || path.len == 0) return {e_empty};",
                     "struct stat st; if (stat(path.s, &st) != 0) return {e_err};",
@@ -3604,6 +4091,7 @@ impl<'a> Gen<'a> {
                     "if (!path.s || path.len == 0) return {e_empty};",
                     "if (chdir(path.s) != 0) return {e_err};",
                     "return {ok0};}}\n",
+                    "#if !defined(CREMONA_WASM) || defined(CREMONA_WASP2)\n",
                     "static {rct} v_net_tcp_connect_wrap(VStr host, int64_t port) {{",
                     "if (!host.s || host.len == 0) return {e_empty};",
                     "char pbuf[32]; snprintf(pbuf, sizeof pbuf, \"%lld\", (long long)port);",
@@ -3622,6 +4110,10 @@ impl<'a> Gen<'a> {
                     "freeaddrinfo(res);",
                     "if (fd < 0) return {e_err};",
                     "return {ok_fd};}}\n",
+                    "#else\n",
+                    "static {rct} v_net_tcp_connect_wrap(VStr host, int64_t port) {{ (void)host; (void)port; return {e_err}; }}\n",
+                    "#endif\n",
+                    "#if !defined(CREMONA_WASM) || defined(CREMONA_WASP2)\n",
                     "static {rct} v_net_tcp_listen_wrap(VStr host, int64_t port) {{",
                     "if (!host.s || host.len == 0) return {e_empty};",
                     "char pbuf[32]; snprintf(pbuf, sizeof pbuf, \"%lld\", (long long)port);",
@@ -3636,10 +4128,18 @@ impl<'a> Gen<'a> {
                     "if (bind(fd, res->ai_addr, res->ai_addrlen) != 0 || listen(fd, 64) != 0) {{",
                     "close(fd); freeaddrinfo(res); return {e_err}; }}",
                     "freeaddrinfo(res); return {ok_fd};}}\n",
+                    "#else\n",
+                    "static {rct} v_net_tcp_listen_wrap(VStr host, int64_t port) {{ (void)host; (void)port; return {e_err}; }}\n",
+                    "#endif\n",
+                    "#if !defined(CREMONA_WASM) || defined(CREMONA_WASP2)\n",
                     "static {rct} v_net_tcp_accept_wrap(int64_t lfd) {{",
                     "int cfd = accept((int)lfd, NULL, NULL);",
                     "if (cfd < 0) return {e_err};",
                     "return {ok_cfd};}}\n",
+                    "#else\n",
+                    "static {rct} v_net_tcp_accept_wrap(int64_t lfd) {{ (void)lfd; return {e_err}; }}\n",
+                    "#endif\n",
+                    "#if !defined(CREMONA_WASM) || defined(CREMONA_WASP2)\n",
                     "static {rct} v_net_tcp_local_port_wrap(int64_t fd) {{",
                     "struct sockaddr_storage ss; socklen_t slen = sizeof ss;",
                     "if (getsockname((int)fd, (struct sockaddr *)&ss, &slen) != 0) return {e_err};",
@@ -3647,6 +4147,10 @@ impl<'a> Gen<'a> {
                     "if (ss.ss_family == AF_INET) port = (int64_t)ntohs(((struct sockaddr_in *)&ss)->sin_port);",
                     "else if (ss.ss_family == AF_INET6) port = (int64_t)ntohs(((struct sockaddr_in6 *)&ss)->sin6_port);",
                     "return {ok_port};}}\n",
+                    "#else\n",
+                    "static {rct} v_net_tcp_local_port_wrap(int64_t fd) {{ (void)fd; return {e_err}; }}\n",
+                    "#endif\n",
+                    "#if !defined(CREMONA_WASM) || defined(CREMONA_WASP2)\n",
                     "static {rct} v_net_tcp_write_wrap(int64_t fd, VStr data) {{",
                     "size_t total = (data.s && data.len > 0) ? (size_t)data.len : 0;",
                     "size_t sent = 0;",
@@ -3656,6 +4160,10 @@ impl<'a> Gen<'a> {
                     "sent += (size_t)n;",
                     "}}",
                     "return {ok_sent};}}\n",
+                    "#else\n",
+                    "static {rct} v_net_tcp_write_wrap(int64_t fd, VStr data) {{ (void)fd; (void)data; return {e_err}; }}\n",
+                    "#endif\n",
+                    "#ifndef CREMONA_WASM\n",
                     "static {rct} v_sqlite_open_db_wrap(VStr path) {{",
                     "if (!path.s || path.len == 0) return {e_empty};",
                     "void *lib = dlopen(\"libsqlite3.so.0\", RTLD_LAZY);",
@@ -3665,6 +4173,8 @@ impl<'a> Gen<'a> {
                     "void *db = NULL; int rc = fn_open(path.s, &db);",
                     "if (rc != 0) {{ VStr msg = vstr_from_c((db && fn_err) ? fn_err(db) : \"sqlite3_open failed\"); return {e_sql}; }}",
                     "return {ok_db};}}\n",
+                    "#endif\n",
+                    "#ifndef CREMONA_WASM\n",
                     "static {rct} v_sqlite_exec_sql_wrap(int64_t db, VStr sql) {{",
                     "if (!db || !sql.s) return {e_empty};",
                     "void *lib = dlopen(\"libsqlite3.so.0\", RTLD_LAZY);",
@@ -3675,15 +4185,89 @@ impl<'a> Gen<'a> {
                     "char *errmsg = NULL; int rc = fn_exec((void *)db, sql.s, NULL, NULL, &errmsg);",
                     "if (rc != 0) {{ VStr msg = vstr_from_c(errmsg ? errmsg : \"sqlite3_exec failed\"); if (errmsg && fn_free) fn_free(errmsg); return {e_sql}; }}",
                     "return {ok_chg};}}\n",
+                    "#endif\n",
+                    "#if defined(CREMONA_WASM_OPENSSL)\n",
+                    "static {rct} v_tls_ssl_write_wrap(int64_t ssl, VStr data) {{",
+                    "if (!ssl) return {e_empty};",
+                    "int len = (data.s && data.len > 0) ? (int)data.len : 0;",
+                    "int rc = SSL_write((SSL *)(intptr_t)ssl, data.s ? data.s : \"\", len);",
+                    "if (rc <= 0) return {e_tls};",
+                    "return {ok_tls};}}\n",
+                    "#elif defined(CREMONA_WASM)\n",
+                    "static {rct} v_tls_ssl_write_wrap(int64_t ssl, VStr data) {{ (void)ssl; (void)data; return {e_unavail}; }}\n",
+                    "#else\n",
                     "static {rct} v_tls_ssl_write_wrap(int64_t ssl, VStr data) {{",
                     "if (!ssl) return {e_empty};",
                     "void *lib = dlopen(\"libssl.so.3\", RTLD_LAZY);",
                     "if (!lib) return {e_dl};",
                     "int (*fn_w)(void *, const void *, int) = (int (*)(void *, const void *, int))dlsym(lib, \"SSL_write\");",
                     "int len = (data.s && data.len > 0) ? (int)data.len : 0;",
-                    "int rc = fn_w((void *)ssl, data.s ? data.s : \"\", len);",
+                    "int rc = fn_w((void *)(intptr_t)ssl, data.s ? data.s : \"\", len);",
                     "if (rc <= 0) return {e_tls};",
-                    "return {ok_tls};}}\n"
+                    "return {ok_tls};}}\n",
+                    "#endif\n",
+                    "#if defined(CREMONA_WASM_OPENSSL)\n",
+                    "static {rct} v_tls_tcp_connect_wrap(VStr host, int64_t port) {{",
+                    "if (!host.s || host.len == 0) return {e_empty};",
+                    "char pbuf[32]; snprintf(pbuf, sizeof pbuf, \"%lld\", (long long)port);",
+                    "struct addrinfo hints; memset(&hints, 0, sizeof hints);",
+                    "hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;",
+                    "struct addrinfo *res = NULL;",
+                    "int gai = getaddrinfo(host.s, pbuf, &hints, &res);",
+                    "if (gai != 0 || !res) return {e_gai};",
+                    "int fd = -1;",
+                    "for (struct addrinfo *p = res; p; p = p->ai_next) {{",
+                    "fd = socket(p->ai_family, p->ai_socktype, p->ai_protocol);",
+                    "if (fd < 0) continue;",
+                    "if (connect(fd, p->ai_addr, p->ai_addrlen) == 0) break;",
+                    "close(fd); fd = -1;",
+                    "}}",
+                    "freeaddrinfo(res);",
+                    "if (fd < 0) return {e_err};",
+                    "SSL_CTX *ctx = SSL_CTX_new(TLS_client_method());",
+                    "if (!ctx) {{ close(fd); return {e_tls}; }}",
+                    "SSL *ssl = SSL_new(ctx);",
+                    "if (!ssl) {{ close(fd); return {e_tls}; }}",
+                    "SSL_set_fd(ssl, fd);",
+                    "if (SSL_connect(ssl) != 1) {{ SSL_free(ssl); close(fd); return {e_tls}; }}",
+                    "return {ok_ssl};}}\n",
+                    "#elif defined(CREMONA_WASM)\n",
+                    "static {rct} v_tls_tcp_connect_wrap(VStr host, int64_t port) {{ (void)host; (void)port; return {e_unavail}; }}\n",
+                    "#else\n",
+                    "static {rct} v_tls_tcp_connect_wrap(VStr host, int64_t port) {{",
+                    "if (!host.s || host.len == 0) return {e_empty};",
+                    "void *lib = dlopen(\"libssl.so.3\", RTLD_LAZY);",
+                    "if (!lib) return {e_dl};",
+                    "void *(*fn_meth)(void) = (void *(*)(void))dlsym(lib, \"TLS_client_method\");",
+                    "void *(*fn_ctx)(void *) = (void *(*)(void *))dlsym(lib, \"SSL_CTX_new\");",
+                    "void *(*fn_new)(void *) = (void *(*)(void *))dlsym(lib, \"SSL_new\");",
+                    "int (*fn_setfd)(void *, int) = (int (*)(void *, int))dlsym(lib, \"SSL_set_fd\");",
+                    "int (*fn_conn)(void *) = (int (*)(void *))dlsym(lib, \"SSL_connect\");",
+                    "void (*fn_free)(void *) = (void (*)(void *))dlsym(lib, \"SSL_free\");",
+                    "if (!fn_meth || !fn_ctx || !fn_new || !fn_setfd || !fn_conn) return {e_dl};",
+                    "char pbuf[32]; snprintf(pbuf, sizeof pbuf, \"%lld\", (long long)port);",
+                    "struct addrinfo hints; memset(&hints, 0, sizeof hints);",
+                    "hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;",
+                    "struct addrinfo *res = NULL;",
+                    "int gai = getaddrinfo(host.s, pbuf, &hints, &res);",
+                    "if (gai != 0 || !res) return {e_gai};",
+                    "int fd = -1;",
+                    "for (struct addrinfo *p = res; p; p = p->ai_next) {{",
+                    "fd = socket(p->ai_family, p->ai_socktype, p->ai_protocol);",
+                    "if (fd < 0) continue;",
+                    "if (connect(fd, p->ai_addr, p->ai_addrlen) == 0) break;",
+                    "close(fd); fd = -1;",
+                    "}}",
+                    "freeaddrinfo(res);",
+                    "if (fd < 0) return {e_err};",
+                    "void *ctx = fn_ctx(fn_meth());",
+                    "if (!ctx) {{ close(fd); return {e_tls}; }}",
+                    "void *ssl = fn_new(ctx);",
+                    "if (!ssl) {{ close(fd); return {e_tls}; }}",
+                    "fn_setfd(ssl, fd);",
+                    "if (fn_conn(ssl) != 1) {{ if (fn_free) fn_free(ssl); close(fd); return {e_tls}; }}",
+                    "return {ok_ssl_dl};}}\n",
+                    "#endif\n",
                 ),
                 rct = rct,
                 e_empty = none("vstr_from_c(\"empty argument\")"),
@@ -3692,6 +4276,7 @@ impl<'a> Gen<'a> {
                 e_dl = none("vstr_from_c(\"dlopen failed\")"),
                 e_sql = none("msg"),
                 e_tls = none("vstr_from_c(\"SSL_write failed\")"),
+                e_unavail = none("vstr_from_c(\"tls not available on this target\")"),
                 ok_sz = some("(int64_t)st.st_size"),
                 ok_mt = some("(int64_t)st.st_mtime"),
                 ok0 = some("(int64_t)0"),
@@ -3702,6 +4287,8 @@ impl<'a> Gen<'a> {
                 ok_db = some("(int64_t)db"),
                 ok_chg = some("fn_chg ? (int64_t)fn_chg((void *)db) : 0"),
                 ok_tls = some("(int64_t)rc"),
+                ok_ssl = some("(int64_t)(intptr_t)ssl"),
+                ok_ssl_dl = some("(int64_t)(intptr_t)ssl"),
             ));
         }
         let vec_str_ty = Ty::Generic { base: "Vec".to_string(), args: vec![Ty::Str] };
@@ -3746,6 +4333,14 @@ impl<'a> Gen<'a> {
                     "if (n < 0) return {e_neg};",
                     "{vct} out = vvec_Vec_Int64_new();",
                     "if (n == 0) return {ok};",
+                    "\n#ifdef CREMONA_WASM\n",
+                    "for (int64_t i = 0; i < n; ++i) {{",
+                    "unsigned char b = 0;",
+                    "if (getrandom(&b, 1, 0) != 1) return {e_err};",
+                    "vvec_Vec_Int64_push(&out, (int64_t)b);",
+                    "}}",
+                    "return {ok};}}\n",
+                    "\n#else\n",
                     "FILE *f = fopen(\"/dev/urandom\", \"rb\");",
                     "if (!f) return {e_err};",
                     "for (int64_t i = 0; i < n; ++i) {{",
@@ -3754,6 +4349,7 @@ impl<'a> Gen<'a> {
                     "vvec_Vec_Int64_push(&out, (int64_t)(unsigned char)ch);",
                     "}}",
                     "fclose(f); return {ok};}}\n",
+                    "\n#endif\n",
                     "static {rct} v_net_poll_read_wrap({vct} fds, int64_t timeout_ms) {{",
                     "{vct} ready = vvec_Vec_Int64_new();",
                     "if (fds.len <= 0) return {ok_ready};",
@@ -3767,6 +4363,7 @@ impl<'a> Gen<'a> {
                     "if (pfds[i].revents & (POLLIN | POLLHUP)) vvec_Vec_Int64_push(&ready, fds.data[i]);",
                     "}}",
                     "free(pfds); return {ok_ready};}}\n",
+                    "#ifndef CREMONA_WASM\n",
                     "static {rct} v_zlib_compress_bytes_wrap(VStr data) {{",
                     "void *lib = dlopen(\"libz.so.1\", RTLD_LAZY);",
                     "if (!lib) return {e_dl};",
@@ -3779,7 +4376,10 @@ impl<'a> Gen<'a> {
                     "if (rc != 0) {{ free(dst); return {e_z}; }}",
                     "{vct} out = vvec_Vec_Int64_new();",
                     "for (unsigned long i = 0; i < dlen; ++i) vvec_Vec_Int64_push(&out, (int64_t)dst[i]);",
-                    "free(dst); return {ok};}}\n"
+                    "free(dst); return {ok};}}\n",
+                    "#else\n",
+                    "static {rct} v_zlib_compress_bytes_wrap(VStr data) {{ (void)data; return {e_dl}; }}\n",
+                    "#endif\n",
                 ),
                 rct = rct,
                 vct = vct,
@@ -3798,6 +4398,7 @@ impl<'a> Gen<'a> {
             let none = |x: &str| format!("({rct}){{ .tag = 1, .u = {{ .v1 = {{ .v___0 = {x} }} }} }}", rct = rct, x = x);
             self.out.push_str(&format!(
                 concat!(
+                    "#if !defined(CREMONA_WASM) || defined(CREMONA_WASP2)\n",
                     "static {rct} v_net_tcp_read_wrap(int64_t fd, int64_t max_bytes) {{",
                     "if (max_bytes <= 0) return {ok_empty};",
                     "char *buf = (char *)valloc_or_abort((size_t)max_bytes + 1);",
@@ -3805,27 +4406,44 @@ impl<'a> Gen<'a> {
                     "if (n < 0) {{ free(buf); return {e_err}; }}",
                     "buf[n] = '\\0';",
                     "return {ok};}}\n",
+                    "#else\n",
+                    "static {rct} v_net_tcp_read_wrap(int64_t fd, int64_t max_bytes) {{ (void)fd; (void)max_bytes; return {e_err}; }}\n",
+                    "#endif\n",
+                    "#if defined(CREMONA_WASM_OPENSSL)\n",
+                    "static {rct} v_tls_ssl_read_wrap(int64_t ssl, int64_t max_bytes) {{",
+                    "if (!ssl || max_bytes <= 0) return {ok_empty};",
+                    "char *buf = (char *)valloc_or_abort((size_t)max_bytes + 1);",
+                    "int n = SSL_read((SSL *)(intptr_t)ssl, buf, (int)max_bytes);",
+                    "if (n < 0) {{ free(buf); return {e_tls}; }}",
+                    "buf[n] = '\\0';",
+                    "return {ok};}}\n",
+                    "#elif defined(CREMONA_WASM)\n",
+                    "static {rct} v_tls_ssl_read_wrap(int64_t ssl, int64_t max_bytes) {{ (void)ssl; (void)max_bytes; return {e_unavail}; }}\n",
+                    "#else\n",
                     "static {rct} v_tls_ssl_read_wrap(int64_t ssl, int64_t max_bytes) {{",
                     "if (!ssl || max_bytes <= 0) return {ok_empty};",
                     "void *lib = dlopen(\"libssl.so.3\", RTLD_LAZY);",
                     "if (!lib) return {e_dl};",
                     "int (*fn_r)(void *, void *, int) = (int (*)(void *, void *, int))dlsym(lib, \"SSL_read\");",
                     "char *buf = (char *)valloc_or_abort((size_t)max_bytes + 1);",
-                    "int n = fn_r((void *)ssl, buf, (int)max_bytes);",
+                    "int n = fn_r((void *)(intptr_t)ssl, buf, (int)max_bytes);",
                     "if (n < 0) {{ free(buf); return {e_tls}; }}",
                     "buf[n] = '\\0';",
-                    "return {ok};}}\n"
+                    "return {ok};}}\n",
+                    "#endif\n"
                 ),
                 rct = rct,
                 ok_empty = some("(VStr){NULL, 0}"),
                 e_err = none("vstr_from_c(strerror(errno))"),
                 e_dl = none("vstr_from_c(\"dlopen failed\")"),
                 e_tls = none("vstr_from_c(\"SSL_read failed\")"),
+                e_unavail = none("vstr_from_c(\"tls not available on this target\")"),
                 ok = some("(VStr){buf, (int64_t)n}")
             ));
             if self.has_inst("Vec", &[Ty::Int64]) {
                 self.out.push_str(&format!(
                     concat!(
+                        "#ifndef CREMONA_WASM\n",
                         "static {rct} v_zlib_uncompress_bytes_wrap(VVec_Int64 data, int64_t max_out) {{",
                         "if (max_out <= 0) return {ok_empty};",
                         "void *lib = dlopen(\"libz.so.1\", RTLD_LAZY);",
@@ -3839,7 +4457,10 @@ impl<'a> Gen<'a> {
                         "free(src);",
                         "if (rc != 0) {{ free(dst); return {e_z}; }}",
                         "dst[dlen] = '\\0';",
-                        "return {ok_unc};}}\n"
+                        "return {ok_unc};}}\n",
+                        "#else\n",
+                        "static {rct} v_zlib_uncompress_bytes_wrap(VVec_Int64 data, int64_t max_out) {{ (void)data; (void)max_out; return {e_dl}; }}\n",
+                        "#endif\n",
                     ),
                     rct = rct,
                     ok_empty = some("(VStr){NULL, 0}"),
@@ -3855,6 +4476,19 @@ impl<'a> Gen<'a> {
         // the length, so every thread count gives bit-identical results).
         if self.has_inst("Vec", &[Ty::Float64]) {
             let vct = ctype_inst("Vec", std::slice::from_ref(&Ty::Float64));
+            if wasm_target() && !wasithreads_target() {
+                // WASI is single-threaded: sequential sum (identical
+                // deterministic result by construction).
+                self.out.push_str(&format!(
+                    concat!(
+                        "static double v_par_sum_wrap({vct} *v, int64_t nt) {{ (void)nt;",
+                        "double total = 0.0;",
+                        "if (v && v->data) {{ for (int64_t i = 0; i < v->len; i++) total += v->data[i]; }}",
+                        "return total; }}\n"
+                    ),
+                    vct = vct,
+                ));
+            } else {
             self.out.push_str(&format!(
                 concat!(
                     "typedef struct {{ double *a; int64_t n; int64_t nb;",
@@ -3905,12 +4539,30 @@ impl<'a> Gen<'a> {
                 ),
                 vct = vct,
             ));
+            }
         }
         // F1: data-parallel map over named `(double) -> double` functions
         // (same fixed-4096-block discipline as `par_sum`; concatenation in
         // index order is trivially bit-identical across thread counts).
         if self.has_inst("Vec", &[Ty::Float64]) {
             let vct = ctype_inst("Vec", std::slice::from_ref(&Ty::Float64));
+            if wasm_target() && !wasithreads_target() {
+                self.out.push_str(&format!(
+                    concat!(
+                        "static {vct} v_par_map_wrap({vct} *v, double (*f)(double), int64_t nt) {{ (void)nt;",
+                        "double *a = (v && v->data) ? v->data : NULL;",
+                        "int64_t n = (v && a) ? v->len : 0;",
+                        "{vct} o = vvec_Vec_Float64_new();",
+                        "if (n <= 0) return o;",
+                        "o.data = (double *)malloc((size_t)n * sizeof(double));",
+                        "if (!o.data) {{ fprintf(stderr, \"alloc error\\n\"); abort(); }}",
+                        "o.len = n; o.cap = n;",
+                        "for (int64_t i = 0; i < n; i++) o.data[i] = f(a[i]);",
+                        "return o; }}\n"
+                    ),
+                    vct = vct,
+                ));
+            } else {
             self.out.push_str(&format!(
                 concat!(
                     "typedef struct {{ double *a; double *o; int64_t n; int64_t nb;",
@@ -3954,6 +4606,7 @@ impl<'a> Gen<'a> {
                 ),
                 vct = vct,
             ));
+            }
         }
         // Stepped integer sequence `seq(lo, hi, by)`: empty when the step
         // cannot reach (wrong direction); `by == 0` aborts (trap).
@@ -5809,6 +6462,62 @@ return varrayd_{diname}_zeros(shape);\n\
         }
     }
 
+    fn emit_mapped_file_method(
+        &mut self,
+        method: &str,
+        r: &str,
+        args: &[Expr],
+    ) -> Result<String, Ice> {
+        let arg = |this: &mut Self, i: usize, what: &str| -> Result<String, Ice> {
+            let a = args.get(i).ok_or_else(|| Ice(format!("{} arity", what)))?;
+            let sv = this.cur_move; this.cur_move = false; let v = this.emit_expr(a)?; this.cur_move = sv; Ok(v)
+        };
+        match method {
+            "len" => Ok(format!("{}.len", r)),
+            "view" => {
+                let lo = arg(self, 0, "view")?;
+                let hi = arg(self, 1, "view")?;
+                Ok(format!(
+                    "v_mapped_view({}, (int64_t)({}), (int64_t)({}))",
+                    r, lo, hi
+                ))
+            }
+            _ => Err(Ice("unknown MappedFile method".into())),
+        }
+    }
+
+    fn emit_file_handle_method(
+        &mut self,
+        method: &str,
+        r: &str,
+        args: &[Expr],
+    ) -> Result<String, Ice> {
+        let arg = |this: &mut Self, i: usize, what: &str| -> Result<String, Ice> {
+            let a = args.get(i).ok_or_else(|| Ice(format!("{} arity", what)))?;
+            let sv = this.cur_move; this.cur_move = false; let v = this.emit_expr(a)?; this.cur_move = sv; Ok(v)
+        };
+        match method {
+            "read_at" => {
+                let lo = arg(self, 0, "read_at")?;
+                let n = arg(self, 1, "read_at")?;
+                Ok(format!(
+                    "v_file_read_at_wrap({}, (int64_t)({}), (int64_t)({}))",
+                    r, lo, n
+                ))
+            }
+            "write_at" => {
+                let lo = arg(self, 0, "write_at")?;
+                let data = arg(self, 1, "write_at")?;
+                Ok(format!(
+                    "v_file_write_at_wrap({}, (int64_t)({}), {})",
+                    r, lo, data
+                ))
+            }
+            "close" => Ok(format!("v_file_close_wrap(&({}))", r)),
+            _ => Err(Ice("unknown FileHandle method".into())),
+        }
+    }
+
     fn emit_vec_method(
         &mut self,
         method: &str,
@@ -6295,6 +7004,11 @@ return varrayd_{diname}_zeros(shape);\n\
                     "static VVec_Float64 vsplit_apply(VFactor_ *f, VVec_Float64 *v, double (*c)(VVec_Float64)) {\nVVec_Float64 o = vvec_Vec_Float64_new();\nfor (int64_t li = 0; li < f->levels.len; ++li) {\nVVec_Float64 g = vvec_Vec_Float64_new();\nfor (int64_t i = 0; i < f->codes.len && i < v->len; ++i) {\nif (f->codes.data[i] == li + 1) { vvec_Vec_Float64_push(&g, v->data[i]); }\n}\nvvec_Vec_Float64_push(&o, c(g));\n}\nreturn o;\n}\n",
                 );
             }
+            "process_blocks" => {
+                self.out.push_str(
+                    "static VVec_Float64 vprocess_blocks(VVec_Float64 *v, int64_t blk, VVec_Float64 (*f)(VVec_Float64)) {\nVVec_Float64 o = vvec_Vec_Float64_new();\nif (blk <= 0) blk = v->len > 0 ? v->len : 1;\nfor (int64_t s = 0; s < v->len; s += blk) {\nVVec_Float64 g = vvec_Vec_Float64_new();\nint64_t e = s + blk; if (e > v->len) e = v->len;\nfor (int64_t i = s; i < e; ++i) { vvec_Vec_Float64_push(&g, v->data[i]); }\nVVec_Float64 r = f(g);\nfor (int64_t i = 0; i < r.len; ++i) { vvec_Vec_Float64_push(&o, r.data[i]); }\nv_drop_Vec_Float64(&r);\n}\nreturn o;\n}\n",
+                );
+            }
             _ => return Err(bad()),
         }
         Ok(())
@@ -6413,6 +7127,27 @@ return varrayd_{diname}_zeros(shape);\n\
                 let tin = vt.strip_prefix('V').unwrap_or(&vt).to_string();
                 let ain = va.strip_prefix('V').unwrap_or(&va).to_string();
                 Ok(format!("vfold_{}_{}(&{}, {}, {})", ain, tin, v, init, fsym))
+            }
+            "process_blocks" => {
+                let a = args
+                    .first()
+                    .ok_or_else(|| Ice("process_blocks arity".into()))?;
+                let b = args.get(1).ok_or_else(|| Ice("process_blocks arity".into()))?;
+                let f = args.get(2).ok_or_else(|| Ice("process_blocks arity".into()))?;
+                let saved = self.cur_move;
+                self.cur_move = false;
+                let v = self.mat_str(a)?;
+                let blk = self.emit_expr(b)?;
+                self.cur_move = saved;
+                let split_vec = Ty::Generic {
+                    base: "Vec".to_string(),
+                    args: vec![Ty::Float64],
+                };
+                let fsym = self.functional_sym(f, 1, &[split_vec])?;
+                Ok(format!(
+                    "vprocess_blocks(&{}, (int64_t)({}), {})",
+                    v, blk, fsym
+                ))
             }
             "split_apply" => {
                 let a = args
@@ -6767,6 +7502,8 @@ return varrayd_{diname}_zeros(shape);\n\
             Ty::Str => format!("vstr_free(&{})", path),
             Ty::Generic { base, .. } if base == "Bytes" => format!("vstr_free(&{})", path),
             Ty::Generic { base, .. } if base == "BytesView" => String::new(),
+            Ty::Generic { base, .. } if base == "FileHandle" => format!("v_drop_FileHandle(&{})", path),
+            Ty::Generic { base, .. } if base == "MappedFile" => format!("v_drop_MappedFile(&{})", path),
             Ty::Struct(n) | Ty::Enum(n) => format!("v_drop_{}(&{})", dname(n), path),
             Ty::Generic { base, args } => format!(
                 "v_drop_{}(&{})",
@@ -6785,6 +7522,8 @@ return varrayd_{diname}_zeros(shape);\n\
             Ty::Str => format!("vstr_clone({})", path),
             Ty::Generic { base, .. } if base == "Bytes" => format!("vstr_clone({})", path),
             Ty::Generic { base, .. } if base == "BytesView" => path.to_string(),
+            Ty::Generic { base, .. } if base == "FileHandle" => format!("v_clone_FileHandle({})", path),
+            Ty::Generic { base, .. } if base == "MappedFile" => format!("v_clone_MappedFile({})", path),
             Ty::Struct(n) | Ty::Enum(n) => format!("v_clone_{}({})", dname(n), path),
             Ty::Generic { base, args } => format!(
                 "v_clone_{}({})",
@@ -6796,7 +7535,7 @@ return varrayd_{diname}_zeros(shape);\n\
     }
 
     fn type_needs_drop(&self, ty: &Ty) -> bool {
-        !is_copy_ty(ty, &self.structs, &self.enums)
+        !is_copy_ty(ty, &self.structs, &self.enums, &self.hooked)
     }
 
     /// Whether an instantiation was recorded (i.e. some kernel may use it).
@@ -7070,7 +7809,7 @@ return varrayd_{diname}_zeros(shape);\n\
                 ),
                 f.params
                     .iter()
-                    .map(|p| format!("{} {}", self.cty(&p.ty), mangle(&p.name)))
+                    .map(|p| self.param_decl(p))
                     .collect::<Vec<_>>()
                     .join(", ")
             ));
@@ -7116,7 +7855,7 @@ return varrayd_{diname}_zeros(shape);\n\
             self.out.push_str("if (_vr.tag == 0) {\n");
             self.out.push_str("return _vr.u.v0.v___0;\n");
             self.out.push_str("} else {\n");
-            // Err payload (if any) must be destroyed before exiting — but only
+            // Err payload (if any) must be destroyed before exiting - but only
             // when it needs dropping (all-Copy instantiations emit no helper).
             // String payloads also print to stderr first, so `?`-to-exit in
             // scripts (and `main` generally) shows the message instead of
@@ -7144,6 +7883,49 @@ return varrayd_{diname}_zeros(shape);\n\
                 .push_str("{ fprintf(stderr, \"missing return\\n\"); abort(); }\n");
         }
         self.out.push_str("}\n\n");
+        // `--export`: stable external wrapper around the (still static)
+        // kernel definition, so reactor/component links and host glue
+        // bind to `cremona_export_<fun>` regardless of C name mangling.
+        if !is_main && self.is_exported(f) {
+            let sym = self.fun_sym(
+                &f.module,
+                &f.name,
+                &f.params.iter().map(|p| p.ty.clone()).collect::<Vec<Ty>>(),
+            );
+            let wrapper = format!(
+                "cremona_export_{}",
+                f.name
+                    .chars()
+                    .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+                    .collect::<String>()
+            );
+            let params = if f.params.is_empty() {
+                "void".to_string()
+            } else {
+                f.params
+                    .iter()
+                    .map(|p| self.param_decl(p))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let args = f
+                .params
+                .iter()
+                .map(|p| mangle(&p.name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            if f.ret == Ty::Unit {
+                self.out.push_str(&format!(
+                    "void {}({}) {{ {}_fn({}); }}\n\n",
+                    wrapper, params, sym, args
+                ));
+            } else {
+                self.out.push_str(&format!(
+                    "{} {}({}) {{ return {}_fn({}); }}\n\n",
+                    ret, wrapper, params, sym, args
+                ));
+            }
+        }
         self.pop_scope();
         Ok(())
     }
@@ -7460,16 +8242,15 @@ return varrayd_{diname}_zeros(shape);\n\
                     let v = self.mat_str(init)?;
                     let vc = self.coerce(v.clone(), &idim, &tdim);
                     self.out
-                        .push_str(&format!("{} {} = {};\n", self.cty_val(&decl_ty), cname, vc));
+                        .push_str(&format!("{} = {};\n", self.decl_type_text(&decl_ty, &cname), vc));
                     self.consume(&v);
                 } else {
                     self.cur_move = false;
                     let rhs = self.emit_expr(init)?;
                     let rhs = self.coerce(rhs, &idim, &tdim);
                     self.out.push_str(&format!(
-                        "{} {} = {};\n",
-                        self.cty_val(&decl_ty),
-                        cname,
+                        "{} = {};\n",
+                        self.decl_type_text(&decl_ty, &cname),
                         rhs
                     ));
                 }
@@ -7569,7 +8350,7 @@ return varrayd_{diname}_zeros(shape);\n\
                                 self.cur_move = false;
                                 let rhs = self.emit_expr(value)?;
                                 // Units: scale the RHS to the place (identity
-                                // for `*=`/`/=` — factors are dimensionless).
+                                // for `*=`/`/=` - factors are dimensionless).
                                 let td = self.dim_of(expr.id);
                                 let vd = self.dim_of(value.id);
                                 let rhs = self.coerce(rhs, &vd, &td);
@@ -7612,7 +8393,7 @@ return varrayd_{diname}_zeros(shape);\n\
                 // and are freed after (freeing before would be use-after-free).
                 self.out.push_str(&format!("if ({}) {{\n", c));
                 // Shield: nulls queued while emitting the condition (e.g. a
-                // temp moved into a call) belong after the WHOLE statement —
+                // temp moved into a call) belong after the WHOLE statement -
                 // the condition runs on every path. Branch bodies flush
                 // after each of their statements and would otherwise write
                 // these poisons into the taken branch only, while the frame
@@ -7727,7 +8508,7 @@ return varrayd_{diname}_zeros(shape);\n\
                         self.out
                             .push_str(&format!("for (; {} < {}_len; ++{}) {{\n", idx, idx, idx));
                         // Per-iteration owned binding (clone out of snapshot;
-                        // `Copy` elements copy plainly — no helper exists).
+                        // `Copy` elements copy plainly - no helper exists).
                         let elem_init = if self.type_needs_drop(&elem_ty) {
                             self.clone_call(&elem_ty, &format!("{}.data[{}]", snap, idx))
                         } else {
@@ -7991,7 +8772,7 @@ return varrayd_{diname}_zeros(shape);\n\
                     return Ok(global_cname(name));
                 }
                 let cname = mangle(name);
-                // Bare `None`/`Missing` (unshadowed — sema guarantees) is a
+                // Bare `None`/`Missing` (unshadowed - sema guarantees) is a
                 // constructor, not a variable reference.
                 if (name == "None" || name == "Missing") && !self.owned.contains_key(&cname) {
                     if let Ty::Generic { base, args } = self.ty_of(e.id) {
@@ -8000,16 +8781,35 @@ return varrayd_{diname}_zeros(shape);\n\
                         }
                     }
                 }
+                // Function values: locals holding fn pointers evaluate to
+                // the variable; bare named functions evaluate to their
+                // C symbol (sema matched the expected fn type).
+                if let Ty::Fn { params, .. } = self.ty_of(e.id) {
+                    if self.vartypes.contains_key(&cname) {
+                        return Ok(cname);
+                    }
+                    if let Some(sym) = self.fn_value_sym(name, &params) {
+                        return Ok(sym);
+                    }
+                }
                 if self.cur_move {
                     self.null_slot(&cname);
                 }
                 cname
             }
             ExprKind::AddrOf { expr, .. } | ExprKind::RawAddrOf { expr } => {
-                // Address of a place lvalue (sema: variable-rooted only).
+                // Address of a place lvalue; temporaries (sema-gated to
+                // call arguments with non-reference results) materialize
+                // into statement temps first.
                 match expr_place(expr) {
                     Some(place) => format!("&({})", place_lvalue(&place, self)),
-                    None => return Err(Ice("address of non-place".into())),
+                    None => {
+                        let saved = self.cur_move;
+                        self.cur_move = false;
+                        let t = self.mat_str(expr)?;
+                        self.cur_move = saved;
+                        format!("&({})", t)
+                    }
                 }
             }
             ExprKind::Field { base, field, .. } => {
@@ -8405,6 +9205,10 @@ return varrayd_{diname}_zeros(shape);\n\
                     || name == "csv_bad_rows"
                     || name == "json_rows"
                     || name == "write_file"
+                    || name == "read_file_range"
+                    || name == "append_file"
+                    || name == "sys_mmap_open"
+                    || name == "sys_open"
                     || name == "hash_str"
                     || name == "fs_exists"
                     || name == "fs_is_dir"
@@ -8444,6 +9248,8 @@ return varrayd_{diname}_zeros(shape);\n\
                     || name == "sqlite_query_sql"
                     || name == "tls_ssl_read"
                     || name == "tls_ssl_write"
+                    || name == "tls_tcp_connect"
+                    || name == "tls_close"
                     || name == "zlib_compress_bytes"
                     || name == "zlib_uncompress_bytes"
                 {
@@ -8473,6 +9279,13 @@ return varrayd_{diname}_zeros(shape);\n\
                         "csv_rows" => format!("v_csv_rows_wrap({})", parts.join(", ")),
                         "csv_bad_rows" => format!("v_csv_bad_rows_wrap({})", parts.join(", ")),
                         "write_file" => format!("v_write_file_wrap({})", parts.join(", ")),
+                        "read_file_range" => format!(
+                            "v_read_file_range_wrap({}, (int64_t)({}), (int64_t)({}))",
+                            parts[0], parts[1], parts[2]
+                        ),
+                        "append_file" => format!("v_append_file_wrap({})", parts.join(", ")),
+                        "sys_mmap_open" => format!("v_sys_mmap_open_wrap({})", parts.join(", ")),
+                        "sys_open" => format!("v_sys_open_wrap({})", parts.join(", ")),
                         "hash_str" => format!("v_hash_str({})", parts.join(", ")),
                         "fs_exists" => format!("v_fs_exists({})", parts.join(", ")),
                         "fs_is_dir" => format!("v_fs_is_dir({})", parts.join(", ")),
@@ -8512,6 +9325,8 @@ return varrayd_{diname}_zeros(shape);\n\
                         "sqlite_query_sql" => format!("v_sqlite_query_sql_wrap({})", parts.join(", ")),
                         "tls_ssl_read" => format!("v_tls_ssl_read_wrap({})", parts.join(", ")),
                         "tls_ssl_write" => format!("v_tls_ssl_write_wrap({})", parts.join(", ")),
+                        "tls_tcp_connect" => format!("v_tls_tcp_connect_wrap({})", parts.join(", ")),
+                        "tls_close" => format!("v_tls_close({})", parts.join(", ")),
                         "zlib_compress_bytes" => format!("v_zlib_compress_bytes_wrap({})", parts.join(", ")),
                         "zlib_uncompress_bytes" => format!("v_zlib_uncompress_bytes_wrap({})", parts.join(", ")),
                         _ => format!("v_json_rows_wrap({})", parts.join(", ")),
@@ -8594,6 +9409,7 @@ return varrayd_{diname}_zeros(shape);\n\
                     || name == "filter"
                     || name == "fold"
                     || name == "split_apply"
+                    || name == "process_blocks"
                 {
                     // C1 Stage-1 functionals (sema checked shapes and recorded
                     // the kernel; the function operand lowers to its C symbol).
@@ -8957,7 +9773,7 @@ return varrayd_{diname}_zeros(shape);\n\
                     // Bool operands are Copy, so no move/poison bookkeeping
                     // applies to l/r themselves; rhs temps live in a pushed
                     // frame destroyed inside the guarded block (taken path
-                    // only — creation never runs otherwise).
+                    // only - creation never runs otherwise).
                     let l = self.emit_expr(lhs)?;
                     let res = self.fresh_tmp();
                     self.out.push_str(&format!(
@@ -9040,7 +9856,7 @@ return varrayd_{diname}_zeros(shape);\n\
                 self.cur_move = saved;
                 match op {
                     // Dereferencing an owned value in move position deep-clones
-                    // (never moves out of borrowed content — no buffer aliases,
+                    // (never moves out of borrowed content - no buffer aliases,
                     // same rule as for-vec snapshots and get()). Copy results
                     // and borrow-position reads are plain aliases.
                     UnOp::Deref => {
@@ -9205,7 +10021,7 @@ return varrayd_{diname}_zeros(shape);\n\
                 let mut moved_tmps = vec![];
                 // Shield: poisons queued by earlier fields must not be
                 // written by flushes inside later fields (e.g. a nested
-                // `vec![..]` flushes after each push) — the literal has
+                // `vec![..]` flushes after each push) - the literal has
                 // not been assembled yet, so early writes would blank live
                 // sources. Each field sees only its own poisons; earlier
                 // ones re-queue after the literal text is built.
@@ -9232,7 +10048,7 @@ return varrayd_{diname}_zeros(shape);\n\
             }
             ExprKind::OptField { base, field, .. } => {
                 // `base?.field`: None short-circuits; else a fresh Some holding
-                // a *clone* of the field (borrow context — never moves base).
+                // a *clone* of the field (borrow context - never moves base).
                 let rt = self.ty_of(e.id);
                 let saved = self.cur_move;
                 self.cur_move = false;
@@ -9399,7 +10215,7 @@ return varrayd_{diname}_zeros(shape);\n\
                     self.flush_all_nulls();
                     // Free without popping: popping here would orphan the
                     // success path's statement-end cleanup (same bug class
-                    // as `return` before `destroy_all_temps` existed —
+                    // as `return` before `destroy_all_temps` existed -
                     // a `?` call with materialized arg temps leaked them
                     // on success). Exactly one runtime path runs.
                     self.destroy_all_temps();
@@ -9868,6 +10684,16 @@ return varrayd_{diname}_zeros(shape);\n\
                     let saved = self.cur_move; self.cur_move = false; let r = self.emit_expr(receiver)?; self.cur_move = saved;
                     return self.emit_bytesview_method(method, &r, args);
                 }
+                // `FileHandle` methods (pread/pwrite/close over a bare fd).
+                if matches!(&rt, Ty::Generic { base, args } if base == "FileHandle" && args.is_empty()) {
+                    let saved = self.cur_move; self.cur_move = false; let r = self.mat_str(receiver)?; self.cur_move = saved;
+                    return self.emit_file_handle_method(method, &r, args);
+                }
+                // `MappedFile` methods (len / clamped loan-tracked view).
+                if matches!(&rt, Ty::Generic { base, args } if base == "MappedFile" && args.is_empty()) {
+                    let saved = self.cur_move; self.cur_move = false; let r = self.mat_str(receiver)?; self.cur_move = saved;
+                    return self.emit_mapped_file_method(method, &r, args);
+                }
                 // Phase 2 `Arena<T>` methods (handles, not addresses).
                 if let Ty::Generic { base, args: aargs } = &rt {
                     if base == "Arena" && aargs.len() == 1 {
@@ -9932,7 +10758,7 @@ return varrayd_{diname}_zeros(shape);\n\
                         return Err(Ice("method on non-Vec".into()));
                     }
                 };
-                // Receiver borrows (pointer model — never moves).
+                // Receiver borrows (pointer model - never moves).
                 let saved = self.cur_move;
                 self.cur_move = false;
                 let r = self.mat_str(receiver)?;
@@ -10571,7 +11397,7 @@ return varrayd_{diname}_zeros(shape);\n\
         };
         // Shield (as in struct literals): an argument that
         // flushes internally (e.g. a nested `vec![..]`) must
-        // not write poisons queued by earlier arguments — the
+        // not write poisons queued by earlier arguments - the
         // call text has not been emitted yet.
         let mut shielded: Vec<(String, Ty)> = vec![];
         for (i, a) in args.iter().enumerate() {
@@ -10591,6 +11417,15 @@ return varrayd_{diname}_zeros(shape);\n\
             parts.push(v);
         }
         self.cur_move = saved;
+        // Calling a function-valued variable: indirect call.
+        if matches!(self.vartypes.get(&mangle(name)), Some(Ty::Fn { .. })) {
+            let call = format!("{}({})", mangle(name), parts.join(", "));
+            for t in moved_tmps {
+                self.null_slot(&t);
+            }
+            self.nulls.extend(shielded);
+            return Ok(call);
+        }
         // Phase 8.2 `foreign "C"`: call the C symbol directly.
         if self.checked.foreign_decls.iter().any(|f| f.name == name) {
             let sym = self.checked.foreign_decls.iter().find(|f| f.name == name).and_then(|f| f.symbol.clone()).unwrap_or_else(|| name.to_string());
@@ -10607,7 +11442,7 @@ return varrayd_{diname}_zeros(shape);\n\
             self.null_slot(&t);
         }
         self.nulls.extend(shielded);
-        // NOTE: no flush here — nulls are statement-level effects and must
+        // NOTE: no flush here - nulls are statement-level effects and must
         // be written after the enclosing statement text (else use-after-NULL).
         Ok(call)
     }
@@ -10776,7 +11611,7 @@ return varrayd_{diname}_zeros(shape);\n\
     /// Pop one scope, forgetting its declarations in `owned`/`vartypes`.
     /// Entries leak otherwise: a later same-named binding with a different
     /// type would resolve moves/poisons against the dead entry (wrong
-    /// poison shape — e.g. Vec poison on a Float64 slot). Shadowed outer
+    /// poison shape - e.g. Vec poison on a Float64 slot). Shadowed outer
     /// bindings are restored when they are owned.
     fn pop_scope(&mut self) {
         if let Some(scope) = self.scopes.pop() {
@@ -10796,6 +11631,26 @@ return varrayd_{diname}_zeros(shape);\n\
         }
     }
 
+    /// Conventional cleanup hook for a struct: a module-level
+    /// `destroy(&Self)` / `destroy(&mut Self)` function in the
+    /// struct's defining module. Returns its C symbol.
+    fn destroy_hook_sym(&self, qname: &str) -> Option<String> {
+        let (module, _name) = match qname.rsplit_once("::") {
+            Some((m, n)) => (m, n),
+            None => ("", qname),
+        };
+        let decl = self.checked.program.funs.iter().find(|f| {
+            f.module == module
+                && f.name == "destroy"
+                && f.params.len() == 1
+                && matches!(&f.params[0].ty, Ty::Reference { inner, .. } if **inner == Ty::Struct(qname.to_string()))
+        })?;
+        Some(format!(
+            "{}_fn",
+            self.fun_sym(module, "destroy", &[decl.params[0].ty.clone()])
+        ))
+    }
+
     /// Destroy an owned slot: `vstr_free` for Strings, drop fns for ADTs
     /// with owned content (Copy values need nothing).
     fn emit_destroy(&mut self, lval: &str, ty: &Ty) {
@@ -10806,13 +11661,28 @@ return varrayd_{diname}_zeros(shape);\n\
             Ty::Str => {
                 self.out.push_str(&format!("vstr_free(&{});\n", lval));
             }
-            Ty::Struct(n) | Ty::Enum(n) => {
+            Ty::Struct(n) => {
+                if let Some(sym) = self.destroy_hook_sym(n) {
+                    self.out.push_str(&format!("{}(&{});\n", sym, lval));
+                }
+                self.out
+                    .push_str(&format!("v_drop_{}(&{});\n", dname(n), lval));
+            }
+            Ty::Enum(n) => {
                 self.out
                     .push_str(&format!("v_drop_{}(&{});\n", dname(n), lval));
             }
             Ty::Generic { base, args } => {
                 if base == "Bytes" {
                     self.out.push_str(&format!("vstr_free(&{});\n", lval));
+                    return;
+                }
+                if base == "FileHandle" {
+                    self.out.push_str(&format!("v_drop_FileHandle(&{});\n", lval));
+                    return;
+                }
+                if base == "MappedFile" {
+                    self.out.push_str(&format!("v_drop_MappedFile(&{});\n", lval));
                     return;
                 }
                 let iname = ctype_inst(base, args);
@@ -10876,7 +11746,10 @@ fn tycode(t: &Ty) -> String {
         Ty::Bool => "b".to_string(),
         Ty::Str => "s".to_string(),
         Ty::Unit => "u".to_string(),
-        Ty::Named(n) | Ty::Struct(n) | Ty::Enum(n) => format!("t{}", mangle(n)),
+        Ty::Named(n) | Ty::Struct(n) | Ty::Enum(n) => {
+            let clean: String = n.chars().map(|c| if c == ':' || c == '.' { '_' } else { c }).collect();
+            format!("t{}", mangle(&clean))
+        }
         Ty::Generic { base, args } => {
             let mut c = base.to_lowercase();
             for a in args {
@@ -10888,6 +11761,11 @@ fn tycode(t: &Ty) -> String {
             format!("r{}{}", if *mutable { "m" } else { "" }, tycode(inner))
         }
         Ty::Pointer { inner } => format!("p{}", tycode(inner)),
+        Ty::Fn { params, ret } => format!(
+            "fn{}r{}",
+            params.iter().map(tycode).collect::<Vec<_>>().join("x"),
+            tycode(ret)
+        ),
         Ty::Error => "e".to_string(),
     }
 }
@@ -11312,6 +12190,7 @@ fn ctype_arg(ty: &Ty) -> String {
         // No nested references in 0.1.0; total fallback.
         Ty::Reference { .. } => "ref".to_string(),
         Ty::Pointer { .. } => "ptr".to_string(),
+        Ty::Fn { .. } => "Fn".to_string(),
         // Unreachable (see `cty`); kept total for exhaustiveness.
         Ty::Error => "Error".to_string(),
     }
@@ -11393,8 +12272,33 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
 }
 
 /// Locate a C compiler: $CREMONA_CC, user-local vgcc, then PATH.
+pub fn wasm_target() -> bool {
+    std::env::var("CREMONA_TARGET").is_ok_and(|t| t.starts_with("wasm32"))
+}
+
+/// wasm32-wasip2 components: sockets available (see sema gate).
+pub fn wasip2_target() -> bool {
+    std::env::var("CREMONA_TARGET").is_ok_and(|t| t == "wasm32-wasip2")
+}
+
+/// wasm32-wasip1-threads: hosts must supply `wasi::thread-spawn`
+/// (the wasmtime CLI does not); par kernels emit the pthread paths.
+pub fn wasithreads_target() -> bool {
+    std::env::var("CREMONA_TARGET").is_ok_and(|t| t == "wasm32-wasip1-threads")
+}
+
+/// Extra leading arguments from a multi-word `CREMONA_CC`
+/// (e.g. `clang --sysroot=... --target=wasm32-wasi`).
+fn cc_prefix_args() -> Vec<String> {
+    match std::env::var("CREMONA_CC") {
+        Ok(p) => p.split_whitespace().skip(1).map(|x| x.to_string()).collect(),
+        Err(_) => vec![],
+    }
+}
+
 pub fn find_cc() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("CREMONA_CC") {
+        let p = p.split_whitespace().next().unwrap_or("").to_string();
         let pb = PathBuf::from(&p);
         if pb.exists() {
             return Some(pb);
@@ -11419,6 +12323,39 @@ pub fn find_cc() -> Option<PathBuf> {
 
 /// C flags shared by the build path and the generated-C tests.
 pub fn cc_flags(profile: &str, lto: bool) -> Vec<String> {
+    if wasm_target() {
+        // WASI: no pthreads, no gc-sections/LTO plugins, no -ldl.
+        let mut flags = vec![
+            "-std=c11".to_string(),
+            "-DCREMONA_WASM=1".to_string(),
+            "-fno-math-errno".to_string(),
+            "-ffp-contract=off".to_string(),
+        ];
+        if wasip2_target() {
+            flags.push("-DCREMONA_WASP2=1".to_string());
+        }
+        if wasithreads_target() {
+            flags.push("-pthread".to_string());
+            flags.push("-DCREMONA_WASITHREADS=1".to_string());
+            flags.push("-D_DEFAULT_SOURCE".to_string());
+        }
+        // OpenSSL-wasi prefix (scripts/wasm_openssl_build.sh): headers
+        // for the static TLS wrappers; archives are linked by the CLI.
+        if let Ok(dir) = std::env::var("CREMONA_WASM_OPENSSL_DIR") {
+            if !dir.is_empty() {
+                flags.push(format!("-I{}/include", dir.trim_end_matches('/')));
+                flags.push("-DCREMONA_WASM_OPENSSL=1".to_string());
+                // OpenSSL-wasi objects reference getpid/signal/clocks;
+                // the wasi clang driver links the emulated libs for
+                // these defines.
+                flags.push("-D_WASI_EMULATED_GETPID".to_string());
+                flags.push("-D_WASI_EMULATED_SIGNAL".to_string());
+                flags.push("-D_WASI_EMULATED_PROCESS_CLOCKS".to_string());
+            }
+        }
+        flags.push(if profile == "dev" { "-O0".to_string() } else { "-O2".to_string() });
+        return flags;
+    }
     let mut flags = vec!["-std=c11".to_string()];
     if profile == "dev" {
         flags.push("-O0".to_string());
@@ -11462,6 +12399,7 @@ pub fn cc_build_with_extras(
 ) -> Result<(), String> {
     let cc = find_cc().ok_or_else(|| "no C compiler found (set CREMONA_CC)".to_string())?;
     let mut cmd = Command::new(&cc);
+    cmd.args(cc_prefix_args());
     cmd.args(cc_flags(profile, lto))
         .arg("-o")
         .arg(exe)
@@ -11479,7 +12417,9 @@ pub fn cc_build_with_extras(
     // Jacobi kernels (eigen/SVD) and Cholesky call sqrt: link libm
     // explicitly (some drivers resolve it implicitly, others do not).
     cmd.arg("-lm");
-    cmd.arg("-ldl");
+    if !wasm_target() {
+        cmd.arg("-ldl");
+    }
     if let Ok(ldflags) = std::env::var("CREMONA_LDFLAGS") {
         for flag in ldflags.split_whitespace() {
             cmd.arg(flag);

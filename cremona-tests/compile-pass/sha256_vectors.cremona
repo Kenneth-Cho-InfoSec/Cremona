@@ -1,0 +1,13 @@
+import std::hash::sha256_hex;
+import std::hash::sha256_str;
+
+fun main() {
+    var empty = "".clone();
+    println(sha256_str(&empty));
+    var abc = "abc".clone();
+    println(sha256_str(&abc));
+    var nist = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".clone();
+    println(sha256_str(&nist));
+    var hello: Vec<Int64> = vec![104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100];
+    println(sha256_hex(&hello));
+}

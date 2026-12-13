@@ -1,0 +1,30 @@
+fun main() {
+    var c: Float64 @degC = 100.0;
+    var f: Float64 @degF = c;
+    println(f > 211.9 && f < 212.1);
+    var f32: Float64 @degF = 32.0;
+    var k: Float64 @K = f32;
+    println(k > 273.1 && k < 273.2);
+    var cmv: Float64 @cm = 250.0;
+    var mv: Float64 @m = cmv;
+    println(mv);
+    var ac: Float64 @acre = 1.0;
+    var am: Float64 @m^2 = ac;
+    println(am > 4046.8 && am < 4046.9);
+    var ozv: Float64 @oz = 1.0;
+    var gv: Float64 @g = ozv;
+    println(gv > 28.3 && gv < 28.4);
+    var tv: Float64 @tonne = 1.0;
+    var tkv: Float64 @kg = tv;
+    println(tkv);
+    var kb: Float64 @kB = 1.0;
+    var bb: Float64 @B = kb;
+    println(bb);
+    var pcv: Float64 @percent = 50.0;
+    println(pcv);
+    var q: Float64 @ppm = pcv;
+    println(q > 499999.0 && q < 500001.0);
+    var ydv: Float64 @yd = 1.0;
+    var ydm: Float64 @m = ydv;
+    println(ydm > 0.91 && ydm < 0.92);
+}

@@ -15,7 +15,7 @@ fun i32_min(): Int64 {
 
 pub fun add_i32(a: Int32, b: Int32): Option<Int32> {
     var p = (a as Int64) + (b as Int64);
-    if (p > i32_max() || p < i32_min()) {
+    if (p > i32_max() or p < i32_min()) {
         return None;
     }
     return Some(p as Int32);
@@ -23,7 +23,7 @@ pub fun add_i32(a: Int32, b: Int32): Option<Int32> {
 
 pub fun sub_i32(a: Int32, b: Int32): Option<Int32> {
     var p = (a as Int64) - (b as Int64);
-    if (p > i32_max() || p < i32_min()) {
+    if (p > i32_max() or p < i32_min()) {
         return None;
     }
     return Some(p as Int32);
@@ -31,7 +31,7 @@ pub fun sub_i32(a: Int32, b: Int32): Option<Int32> {
 
 pub fun mul_i32(a: Int32, b: Int32): Option<Int32> {
     var p = (a as Int64) * (b as Int64);
-    if (p > i32_max() || p < i32_min()) {
+    if (p > i32_max() or p < i32_min()) {
         return None;
     }
     return Some(p as Int32);
@@ -46,40 +46,40 @@ fun i64_min(): Int64 {
 }
 
 pub fun add_i64(a: Int64, b: Int64): Option<Int64> {
-    if (b > 0 && a > i64_max() - b) {
+    if (b > 0 and a > i64_max() - b) {
         return None;
     }
-    if (b < 0 && a < i64_min() - b) {
+    if (b < 0 and a < i64_min() - b) {
         return None;
     }
     return Some(a + b);
 }
 
 pub fun sub_i64(a: Int64, b: Int64): Option<Int64> {
-    if (b > 0 && a < i64_min() + b) {
+    if (b > 0 and a < i64_min() + b) {
         return None;
     }
-    if (b < 0 && a > i64_max() + b) {
+    if (b < 0 and a > i64_max() + b) {
         return None;
     }
     return Some(a - b);
 }
 
 pub fun mul_i64(a: Int64, b: Int64): Option<Int64> {
-    if (a == 0 || b == 0) {
+    if (a == 0 or b == 0) {
         var zero: Write<Int64> = 0;
         return Some(zero);
     }
-    if (a > 0 && b > 0 && a > i64_max() / b) {
+    if (a > 0 and b > 0 and a > i64_max() / b) {
         return None;
     }
-    if (a > 0 && b < 0 && b < i64_min() / a) {
+    if (a > 0 and b < 0 and b < i64_min() / a) {
         return None;
     }
-    if (a < 0 && b > 0 && a < i64_min() / b) {
+    if (a < 0 and b > 0 and a < i64_min() / b) {
         return None;
     }
-    if (a < 0 && b < 0 && a < 0 - i64_max() / (0 - b)) {
+    if (a < 0 and b < 0 and a < 0 - i64_max() / (0 - b)) {
         return None;
     }
     return Some(a * b);

@@ -1,0 +1,17 @@
+import std::mmap::mmap_open;
+import std::mmap::mmap_view;
+import std::mmap::mmap_len;
+
+fun main() {
+    match (write_file("/tmp/cremona_mmap_test.txt".clone(), "0123456789ABCDEF".clone())) { Ok(_) -> {}, Err(e) -> println(e) };
+    var path = "/tmp/cremona_mmap_test.txt".clone();
+    match (mmap_open(&path)) {
+        Ok(f) -> {
+            var v = mmap_view(&f, 0, 4);
+            println(v.len());
+            var f2 = f;
+            println(mmap_len(&f2));
+        },
+        Err(e) -> println(e),
+    }
+}

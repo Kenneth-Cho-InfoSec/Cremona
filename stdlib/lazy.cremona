@@ -68,13 +68,13 @@ pub fun filter_term(col: String, op: String, value: String): FilterTerm {
 
 fun join_strings(v: Vec<String>): String {
     var s: Write<String> = "";
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
-        if (i > (0 as Int64)) {
+        if (i > (0)) {
             s = s + ",";
         }
         s = s + v[i].clone();
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return s;
 }
@@ -135,8 +135,8 @@ pub fun lazy_arrow(path: String): LazyFrame {
 }
 
 pub fun lazy_from_frame(f: TypedFrame): LazyFrame {
-    var names = tf_names(&f);
-    var desc = "memory rows=" + to_string(tf_nrows(&f)) + " cols=" + schema_desc(names.clone());
+    var names = tf_names(borrow(f));
+    var desc = "memory rows=" + to_string(tf_nrows(borrow(f))) + " cols=" + schema_desc(names.clone());
     return LazyFrame {
         source: LazySource::Memory(f),
         steps: empty_steps(),
@@ -220,10 +220,10 @@ fun missing_str(): Missing<String> {
 }
 
 fun parse_bool_value(s: String): Option<Bool> {
-    if (s == "true" || s == "1") {
+    if (s == "true" or s == "1") {
         return Some(true);
     }
-    if (s == "false" || s == "0") {
+    if (s == "false" or s == "0") {
         return Some(false);
     }
     return None;
@@ -232,7 +232,7 @@ fun parse_bool_value(s: String): Option<Bool> {
 fun require_int_value(s: String): Result<Int64, String> {
     var p = s.parse_int();
     var ok = match (p) { Some(_) -> true, None -> false, };
-    if (!ok) { return Err("lazy: bad int filter value: " + s); }
+    if (not ok) { return Err("lazy: bad int filter value: " + s); }
     var v = match (s.parse_int()) { Some(x) -> x, None -> 0 as Int64, };
     return Ok(v);
 }
@@ -240,7 +240,7 @@ fun require_int_value(s: String): Result<Int64, String> {
 fun require_float_value(s: String): Result<Float64, String> {
     var p = s.parse_float();
     var ok = match (p) { Some(_) -> true, None -> false, };
-    if (!ok) { return Err("lazy: bad float filter value: " + s); }
+    if (not ok) { return Err("lazy: bad float filter value: " + s); }
     var v = match (s.parse_float()) { Some(x) -> x, None -> 0.0, };
     return Ok(v);
 }
@@ -248,7 +248,7 @@ fun require_float_value(s: String): Result<Float64, String> {
 fun require_bool_value(s: String): Result<Bool, String> {
     var p = parse_bool_value(s.clone());
     var ok = match (p) { Some(v) -> true, None -> false, };
-    if (!ok) {
+    if (not ok) {
         return Err("lazy: bad bool filter value: " + s);
     }
     var v = match (parse_bool_value(s.clone())) { Some(x) -> x, None -> false, };
@@ -276,8 +276,8 @@ fun float_cmp(x: Float64, op: String, pv: Float64): Bool {
 }
 
 fun str_lt(a: String, b: String): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < a.len() && i < b.len()) {
+    var i: Write<Int64> = 0;
+    while (i < a.len() and i < b.len()) {
         var ca = a.byte_at(i);
         var cb = b.byte_at(i);
         if (ca < cb) {
@@ -286,7 +286,7 @@ fun str_lt(a: String, b: String): Bool {
         if (ca > cb) {
             return false;
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return a.len() < b.len();
 }
@@ -295,9 +295,9 @@ fun str_cmp(x: String, op: String, pv: String): Bool {
     if (op == "=") { return x == pv; }
     if (op == "!=") { return x != pv; }
     if (op == "<") { return str_lt(x, pv); }
-    if (op == "<=") { return !str_lt(pv, x); }
+    if (op == "<=") { return not str_lt(pv, x); }
     if (op == ">") { return str_lt(pv, x); }
-    if (op == ">=") { return !str_lt(x, pv); }
+    if (op == ">=") { return not str_lt(x, pv); }
     return false;
 }
 
@@ -308,27 +308,27 @@ fun bool_cmp(x: Bool, op: String, pv: Bool): Bool {
 }
 
 fun filter_int(v: Vec<Missing<Int64>>, op: String, pv: Int64): Result<Vec<Bool>, String> {
-    if (op != "=" && op != "!=" && op != "<" && op != "<=" && op != ">" && op != ">=") {
+    if (op != "=" and op != "!=" and op != "<" and op != "<=" and op != ">" and op != ">=") {
         return Err("lazy: bad filter operator: " + op);
     }
     var out: Write<Vec<Bool>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         match (v[i]) {
             Missing::Present(x) -> out.push(int_cmp(x, op.clone(), pv)),
             Missing -> out.push(false),
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(out);
 }
 
 fun filter_float(v: Vec<Missing<Float64>>, op: String, pv: Float64): Result<Vec<Bool>, String> {
-    if (op != "=" && op != "!=" && op != "<" && op != "<=" && op != ">" && op != ">=") {
+    if (op != "=" and op != "!=" and op != "<" and op != "<=" and op != ">" and op != ">=") {
         return Err("lazy: bad filter operator: " + op);
     }
     var out: Write<Vec<Bool>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         match (v[i]) {
             Missing::Present(x) -> {
@@ -340,39 +340,39 @@ fun filter_float(v: Vec<Missing<Float64>>, op: String, pv: Float64): Result<Vec<
             },
             Missing -> out.push(false),
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(out);
 }
 
 fun filter_str(v: Vec<Missing<String>>, op: String, pv: String): Result<Vec<Bool>, String> {
-    if (op != "=" && op != "!=" && op != "<" && op != "<=" && op != ">" && op != ">=") {
+    if (op != "=" and op != "!=" and op != "<" and op != "<=" and op != ">" and op != ">=") {
         return Err("lazy: bad filter operator: " + op);
     }
     var out: Write<Vec<Bool>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         match (v[i]) {
             Missing::Present(x) -> out.push(str_cmp(x, op.clone(), pv.clone())),
             Missing -> out.push(false),
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(out);
 }
 
 fun filter_bool(v: Vec<Missing<Bool>>, op: String, pv: Bool): Result<Vec<Bool>, String> {
-    if (op != "=" && op != "!=") {
+    if (op != "=" and op != "!=") {
         return Err("lazy: bool filter supports only = and !=");
     }
     var out: Write<Vec<Bool>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         match (v[i]) {
             Missing::Present(x) -> out.push(bool_cmp(x, op.clone(), pv)),
             Missing -> out.push(false),
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(out);
 }
@@ -381,19 +381,19 @@ fun filter_factor(f: Factor, op: String, pv: String): Result<Vec<Bool>, String> 
     var s = f.as_strings();
     var cd = f.codes();
     var vals: Write<Vec<Missing<String>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < s.len()) {
-        if (cd[i] == (0 as Int32)) {
+        if (cd[i] == (0)) {
             vals.push(Missing);
         } else {
             vals.push(Missing::Present(s[i].clone()));
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return filter_str(vals, op, pv);
 }
 
-fun apply_term(f: &TypedFrame, term: FilterTerm): Result<Vec<Bool>, String> {
+fun apply_term(f: Reference<TypedFrame>, term: FilterTerm): Result<Vec<Bool>, String> {
     var kk = match (tf_kind(f, term.col.clone())) { Some(v) -> v, None -> "", };
     if (kk == "") {
         return Err("lazy: filter column not found: " + term.col);
@@ -426,25 +426,25 @@ fun apply_term(f: &TypedFrame, term: FilterTerm): Result<Vec<Bool>, String> {
 
 fun apply_filter(f: TypedFrame, terms: Vec<FilterTerm>): Result<TypedFrame, String> {
     var keep: Write<Vec<Bool>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
-    while (i < tf_nrows(&f)) {
+    var i: Write<Int64> = 0;
+    while (i < tf_nrows(borrow(f))) {
         keep.push(true);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var t: Write<Int64> = 0 as Int64;
+    var t: Write<Int64> = 0;
     while (t < terms.len()) {
         var term = terms[t];
-        var tk = apply_term(&f, term)?;
-        i = 0 as Int64;
-        while (i < keep.len() && i < tk.len()) {
-            if (!tk[i]) {
+        var tk = apply_term(borrow(f), term)?;
+        i = 0;
+        while (i < keep.len() and i < tk.len()) {
+            if (not tk[i]) {
                 keep[i] = false;
             }
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        t = t + (1 as Int64);
+        t = t + (1);
     }
-    return Ok(tf_filter_mask(&f, keep));
+    return Ok(tf_filter_mask(borrow(f), keep));
 }
 
 fun ok_frame(f: TypedFrame): Result<TypedFrame, String> {
@@ -456,7 +456,7 @@ fun err_frame(e: String): Result<TypedFrame, String> {
 }
 
 fun ok_join_frame(v: TypedJoinResult): Result<TypedFrame, String> {
-    return Ok(tf_join_frame(&v));
+    return Ok(tf_join_frame(borrow(v)));
 }
 
 fun load_source(src: LazySource): Result<TypedFrame, String> {
@@ -482,25 +482,25 @@ fun join_frame_result(r: Result<TypedJoinResult, String>): Result<TypedFrame, St
 
 fun apply_step(f: TypedFrame, step: PlanStep): Result<TypedFrame, String> {
     match (step) {
-        PlanStep::Select(cols) -> tf_select(&f, cols),
+        PlanStep::Select(cols) -> tf_select(borrow(f), cols),
         PlanStep::FilterAll(terms) -> apply_filter(f, terms),
         PlanStep::Summarise(keys, specs) -> {
             var g = tf_group_by(f, keys)?;
             tf_summarise(g, specs)
         },
         PlanStep::JoinInner(right, lkeys, rkeys) -> {
-            join_frame_result(tf_join_inner(&f, lkeys, &right, rkeys))
+            join_frame_result(tf_join_inner(borrow(f), lkeys, borrow(right), rkeys))
         },
-        PlanStep::Arrange(keys) -> tf_arrange_keys(&f, keys),
+        PlanStep::Arrange(keys) -> tf_arrange_keys(borrow(f), keys),
         PlanStep::Limit(n) -> {
-            var lim = if (n < (0 as Int64)) { 0 as Int64 } else { n };
+            var lim = if (n < (0)) { 0 as Int64 } else { n };
             var rows: Write<Vec<Int64>> = vec![];
-            var i: Write<Int64> = 0 as Int64;
-            while (i < lim && i < tf_nrows(&f)) {
+            var i: Write<Int64> = 0;
+            while (i < lim and i < tf_nrows(borrow(f))) {
                 rows.push(i);
-                i = i + (1 as Int64);
+                i = i + (1);
             }
-            tf_take_rows(&f, rows)
+            tf_take_rows(borrow(f), rows)
         },
     }
 }
@@ -515,35 +515,35 @@ pub fun lazy_collect(l: LazyFrame): Result<TypedFrame, String> {
 }
 
 fun contains_name(v: Vec<String>, s: String): Bool {
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         if (v[i] == s) {
             return true;
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
 fun contains_all(v: Vec<String>, wanted: Vec<String>): Bool {
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < wanted.len()) {
-        if (!contains_name(v.clone(), wanted[i].clone())) {
+        if (not contains_name(v.clone(), wanted[i].clone())) {
             return false;
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return true;
 }
 
 fun intersect_later(later: Vec<String>, earlier: Vec<String>): Vec<String> {
     var out: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < later.len()) {
         if (contains_name(earlier.clone(), later[i].clone())) {
             out.push(later[i].clone());
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
@@ -554,11 +554,11 @@ pub fun lazy_optimize(l: LazyFrame): LazyFrame {
     for (step in steps) {
         match (step) {
             PlanStep::Select(cols) -> {
-                if (known && contains_all(cols.clone(), known_cols.clone())) {
+                if (known and contains_all(cols.clone(), known_cols.clone())) {
                     // Keep the source columns; the select is redundant.
                 } else {
                     var merged: Write<Bool> = false;
-                    if (out.len() > (0 as Int64)) {
+                    if (out.len() > (0)) {
                         var last = out[out.len() - (1 as Int64)];
                         var last_is = match (last) { PlanStep::Select(c) -> true, _ -> false, };
                         if (last_is) {
@@ -568,7 +568,7 @@ pub fun lazy_optimize(l: LazyFrame): LazyFrame {
                             merged = true;
                         }
                     }
-                    if (!merged) {
+                    if (not merged) {
                         out.push(PlanStep::Select(cols));
                     }
                 }
@@ -580,18 +580,18 @@ pub fun lazy_optimize(l: LazyFrame): LazyFrame {
             PlanStep::Limit(n) -> out.push(PlanStep::Limit(n)),
         };
     }
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i + (1 as Int64) < out.len()) {
         var a_is = match (out[i]) { PlanStep::Select(c) -> true, _ -> false, };
         var b_is = match (out[i + (1 as Int64)]) { PlanStep::Limit(n) -> true, _ -> false, };
-        if (a_is && b_is) {
+        if (a_is and b_is) {
             var cols = match (out[i]) { PlanStep::Select(c) -> c, _ -> empty_strings(), };
             var lim = match (out[i + (1 as Int64)]) { PlanStep::Limit(n) -> n, _ -> 0 as Int64, };
             out[i] = PlanStep::Limit(lim);
             out[i + (1 as Int64)] = PlanStep::Select(cols);
-            i = i + (2 as Int64);
+            i = i + (2);
         } else {
-            i = i + (1 as Int64);
+            i = i + (1);
         }
     }
     return LazyFrame {
@@ -608,37 +608,37 @@ fun step_desc(step: PlanStep): String {
         PlanStep::Select(c) -> "select " + schema_desc(c),
         PlanStep::FilterAll(terms) -> {
             var s: Write<String> = "filter ";
-            var i: Write<Int64> = 0 as Int64;
+            var i: Write<Int64> = 0;
             while (i < terms.len()) {
-                if (i > (0 as Int64)) {
+                if (i > (0)) {
                     s = s + "; ";
                 }
                 s = s + terms[i].col.clone() + " " + terms[i].op.clone() + " " + terms[i].value.clone();
-                i = i + (1 as Int64);
+                i = i + (1);
             }
             s
         },
         PlanStep::Summarise(keys, specs) -> {
             var names: Write<Vec<String>> = vec![];
-            var i: Write<Int64> = 0 as Int64;
+            var i: Write<Int64> = 0;
             while (i < specs.len()) {
-                var sp = specs[i]; names.push(agg_spec_name(&sp));
-                i = i + (1 as Int64);
+                var sp = specs[i]; names.push(agg_spec_name(borrow(sp)));
+                i = i + (1);
             }
             "summarise keys=" + schema_desc(keys) + " aggs=" + schema_desc(names)
         },
-        PlanStep::JoinInner(right, lk, rk) -> "join_inner left_keys=" + schema_desc(lk) + " right_keys=" + schema_desc(rk) + " right_rows=" + to_string(tf_nrows(&right)),
+        PlanStep::JoinInner(right, lk, rk) -> "join_inner left_keys=" + schema_desc(lk) + " right_keys=" + schema_desc(rk) + " right_rows=" + to_string(tf_nrows(borrow(right))),
         PlanStep::Arrange(keys) -> {
             var s: Write<String> = "arrange ";
-            var i: Write<Int64> = 0 as Int64;
+            var i: Write<Int64> = 0;
             while (i < keys.len()) {
-                if (i > (0 as Int64)) {
+                if (i > (0)) {
                     s = s + "; ";
                 }
                 var k = keys[i];
-                var asc = sort_key_asc(&k);
-                s = s + sort_key_col(&k) + " " + to_string(asc);
-                i = i + (1 as Int64);
+                var asc = sort_key_asc(borrow(k));
+                s = s + sort_key_col(borrow(k)) + " " + to_string(asc);
+                i = i + (1);
             }
             s
         },
@@ -646,13 +646,13 @@ fun step_desc(step: PlanStep): String {
     }
 }
 
-pub fun lazy_explain(f: &LazyFrame): Vec<String> {
+pub fun lazy_explain(f: Reference<LazyFrame>): Vec<String> {
     var out: Write<Vec<String>> = vec![];
     out.push(f.source_desc.clone());
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < f.steps.len()) {
         out.push(step_desc(f.steps[i]));
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }

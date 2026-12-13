@@ -357,7 +357,7 @@ impl<'a> Lexer<'a> {
         while i < self.text.len() && is_digit_base(self.text[i], base) {
             i += 1;
         }
-        // Digit separators (not leading/trailing/double — enforced loosely: reject empty runs)
+        // Digit separators (not leading/trailing/double - enforced loosely: reject empty runs)
         let mut digits = String::new();
         let mut j = ds;
         let mut last_us = true;
@@ -424,7 +424,7 @@ impl<'a> Lexer<'a> {
         while i < self.text.len() && (self.text[i].is_ascii_alphanumeric() || self.text[i] == b'_')
         {
             // suffixes attach only if they look like type suffixes; break on operator-ish? keep simple:
-            // consume alnum run only when immediately adjacent (it is) — but `42 + x` has space so fine.
+            // consume alnum run only when immediately adjacent (it is) - but `42 + x` has space so fine.
             // `2.5f32` handled here.
             i += 1;
         }

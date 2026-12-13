@@ -28,7 +28,7 @@ pub struct Parser {
     pending: Vec<Stmt>,
     pending_items: Vec<Item>,
     /// Struct literals forbidden here (condition/scrutinee positions where
-    /// `{` opens a block — Rust's rule; parens re-allow, see LParen arm).
+    /// `{` opens a block - Rust's rule; parens re-allow, see LParen arm).
     no_struct: u32,
     /// Non-fatal parse-time warnings (numeric suffix deprecation, W1006).
     /// Carried on the parsed `Program` and surfaced by the pipeline.
@@ -180,7 +180,7 @@ impl Parser {
                 Some(Item::Foreign(fi)) => foreign_items.push(fi),
                 Some(Item::Import(i)) => imports.push(i),
                 None => {
-                    // Not an item: maybe a top-level script statement — but
+                    // Not an item: maybe a top-level script statement - but
                     // only when the token cannot start an item. A broken
                     // `fun`/`struct`/`enum`/`import`/etc must recover as a
                     // broken item (baseline); rewinding those to entry would
@@ -403,6 +403,17 @@ impl Parser {
         if is_pub {
             self.bump();
         }
+        // `func` was removed: declarations are `fun name(...): Ret`.
+        // Report and recover by treating it as `fun`.
+        if matches!(self.cur(), Tok::Ident(n) if n == "func") {
+            let sp = self.cur_span();
+            self.err_at(
+                "E0005",
+                sp,
+                "the `func` spelling was removed; use `fun name(args): Ret`",
+            );
+            self.toks[self.pos].kind = Tok::Fun;
+        }
         let mut is_unsafe = false;
         if matches!(self.cur(), Tok::Unsafe) {
             is_unsafe = true;
@@ -553,7 +564,7 @@ impl Parser {
             }
             if matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                 self.bump();
-                // `import a::b::{x, y};` — brace list after a separator.
+                // `import a::b::{x, y};` - brace list after a separator.
                 if matches!(self.cur(), Tok::LBrace) {
                     return self.parse_import_braces(start, path);
                 }
@@ -714,7 +725,11 @@ impl Parser {
             let mut ret = Ty::Unit;
             let mut ret_span = Span::empty(self.cur_span().start);
             if matches!(self.cur(), Tok::Colon) { self.bump(); ret_span = self.cur_span(); ret = self.parse_type()?; }
-            else if matches!(self.cur(), Tok::Arrow) { self.bump(); ret_span = self.cur_span(); ret = self.parse_type()?; }
+            else if matches!(self.cur(), Tok::Arrow) {
+                let sp = self.cur_span();
+                self.err_at("E0005", sp, "the `->` return spelling was removed; use `): Ret`");
+                self.bump(); ret_span = self.cur_span(); ret = self.parse_type()?;
+            }
             self.skip_nls();
             let symbol = if matches!(self.cur(), Tok::Ident(k) if k == "symbol") {
                 self.bump(); self.skip_nls();
@@ -834,8 +849,17 @@ impl Parser {
         let mut ret = Ty::Unit;
         let mut ret_span = Span::empty(self.cur_span().start);
         let mut ret_unit = None;
-        if matches!(self.cur(), Tok::Colon | Tok::Arrow) {
+        let mut has_ret = false;
+        if matches!(self.cur(), Tok::Colon) {
             self.bump();
+            has_ret = true;
+        } else if matches!(self.cur(), Tok::Arrow) {
+            let sp = self.cur_span();
+            self.err_at("E0005", sp, "the `->` return spelling was removed; use `): Ret`");
+            self.bump();
+            has_ret = true;
+        }
+        if has_ret {
             ret_span = self.cur_span();
             ret = self.parse_type()?;
             if matches!(self.cur(), Tok::At) {
@@ -1491,15 +1515,45 @@ impl Parser {
                 Some(ty)
             }
             Tok::LParen => {
-                // () unit only
+                // `()` unit, or a function type `(A, B) -> R`.
                 self.bump();
                 self.skip_nls();
-                if !matches!(self.cur(), Tok::RParen) {
-                    self.err("E0800", "tuple types are not yet supported in Cremona 0.1.0");
+                if matches!(self.cur(), Tok::RParen) {
+                    self.bump();
+                    // `() -> R` is a zero-parameter function type.
+                    if matches!(self.cur(), Tok::Arrow) {
+                        self.bump();
+                        self.skip_nls();
+                        let ret = self.parse_type()?;
+                        return Some(Ty::Fn { params: vec![], ret: Box::new(ret) });
+                    }
+                    return Some(Ty::Unit);
+                }
+                let mut params = vec![];
+                loop {
+                    self.skip_nls();
+                    params.push(self.parse_type()?);
+                    self.skip_nls();
+                    if matches!(self.cur(), Tok::Comma) {
+                        self.bump();
+                        continue;
+                    }
+                    break;
+                }
+                if matches!(self.cur(), Tok::RParen) {
+                    self.bump();
+                } else {
+                    self.err("E0005", "expected `)` in function type");
                     return None;
                 }
-                self.bump();
-                Some(Ty::Unit)
+                if matches!(self.cur(), Tok::Arrow) {
+                    self.bump();
+                    self.skip_nls();
+                    let ret = self.parse_type()?;
+                    return Some(Ty::Fn { params, ret: Box::new(ret) });
+                }
+                self.err("E0800", "tuple types are not yet supported in Cremona 0.1.0");
+                None
             }
             _ => {
                 self.err(
@@ -2447,7 +2501,7 @@ impl Parser {
                         span,
                     };
                     // Statement position: a statement match (Unit arms, no
-                    // result temp) — not a discarded value match.
+                    // result temp) - not a discarded value match.
                     self.expect_separator_opt();
                     return Some(ParsedStmt::Stmt(Stmt::Match {
                         id: self.fresh(),
@@ -2497,7 +2551,7 @@ impl Parser {
                     .unwrap_or(then_b.span.end);
                 let span = Span::new(start, end);
                 // Trailing `if`/`else` before `}`/EOF is a tail *value* (D5 tail rule),
-                // not a Unit statement — but only when `else` is present (a bare `if`
+                // not a Unit statement - but only when `else` is present (a bare `if`
                 // without `else` stays a statement so Unit functions keep working).
                 if else_b.is_some() {
                     let mut p = self.pos;
@@ -3614,7 +3668,7 @@ impl Parser {
                         }
                     };
                     if matches!(self.cur(), Tok::LParen) {
-                        // `recv.method(args)` — 0.1.0 resolves `Vec` methods in
+                        // `recv.method(args)` - 0.1.0 resolves `Vec` methods in
                         // sema; anything else is E0401 there.
                         self.bump();
                         let mut args = vec![];
@@ -4295,7 +4349,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                 None
             }
             Tok::Ident(name) => {
-                // `address(of: x)` — primary raw pointer acquisition.
+                // `address(of: x)` - primary raw pointer acquisition.
                 if name == "address"
                     && matches!(self.toks.get(self.pos + 1).map(|t| &t.kind), Some(Tok::LParen))
                     && matches!(self.toks.get(self.pos + 2).map(|t| &t.kind), Some(Tok::Ident(k)) if k == "of")
@@ -4318,7 +4372,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                         },
                     });
                 }
-                // `borrow(x)` / `borrow_mut(x)` — primary safe borrowing syntax.
+                // `borrow(x)` / `borrow_mut(x)` - primary safe borrowing syntax.
                 if (name == "borrow" || name == "borrow_mut")
                     && matches!(self.toks.get(self.pos + 1).map(|t| &t.kind), Some(Tok::LParen))
                 {
@@ -4339,7 +4393,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                         },
                     });
                 }
-                // `vec![...]` — the sole builtin macro (homogeneous elements).
+                // `vec![...]` - the sole builtin macro (homogeneous elements).
                 if name == "vec" {
                     let save = self.pos;
                     self.bump();
@@ -4531,7 +4585,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                 if (name == "F64x4" || name == "I32x8") && matches!(self.cur(), Tok::ColonColon | Tok::Dot) {
                     return self.parse_assoc_tail(name.clone(), sp, vec![], sp.start);
                 }
-                // `Type::Variant(args)` — enum variant construction.
+                // `Type::Variant(args)` - enum variant construction.
                 if matches!(self.cur(), Tok::ColonColon) {
                     self.bump();
                     let (vname, vspan) = self.expect_ident("variant name")?;
@@ -4571,7 +4625,7 @@ fn expr_to_place(e: &Expr) -> Option<Place> {
                         },
                     });
                 }
-                // `Name { field: value, ... }` — struct literal (expression
+                // `Name { field: value, ... }` - struct literal (expression
                 // position only; forbidden where `{` opens a block).
                 if self.no_struct == 0 && matches!(self.cur(), Tok::LBrace) {
                     self.bump();

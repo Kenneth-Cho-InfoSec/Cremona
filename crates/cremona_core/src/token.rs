@@ -135,7 +135,7 @@ pub struct Token {
 
 pub fn keyword(word: &str) -> Option<Tok> {
     Some(match word {
-        "fun" | "func" => Tok::Fun,
+        "fun" => Tok::Fun,
         "var" => Tok::Var,
         "if" => Tok::If,
         "else" => Tok::Else,

@@ -1,0 +1,32 @@
+fun take_opt(o: Option<Int64>): Int64 {
+    match (o) {
+        Some(v) -> v,
+        None -> 0,
+    }
+}
+
+fun make_none(): Option<Int64> {
+    return None;
+}
+
+fun echo_opt(o: Option<Int64>): Option<Int64> {
+    match (o) {
+        Some(v) -> Some(v),
+        None -> None,
+    }
+}
+
+fun main() {
+    var out: Write<Result<Int64, String>> = Err("x".clone());
+    out = Ok(5);
+    println(out);
+    out = Err("bad".clone());
+    println(out);
+    println(take_opt(Some(10)));
+    println(take_opt(None));
+    println(make_none());
+    var hole: Option<Int64> = None;
+    println(hole);
+    println(echo_opt(None));
+    println(echo_opt(Some(7)));
+}

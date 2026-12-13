@@ -3,7 +3,7 @@
 Goal: take the F# features that fit a first-order, no-closure language, and
 name exactly what stays deferred until closure/generics stages. Full CEs,
 async workflows, quotations, SRTP/generics need Stage-2 closures or
-monomorphization — not here.
+monomorphization - not here.
 
 Conventions: `S(x)` = `crates/cremona_core/src/sema.rs`, `C(x)` = codegen.rs,
 `P(x)` = parser.rs. Anchors are 0.3.0-era; grep quoted strings on drift.
@@ -17,7 +17,7 @@ F4/F5 are explicit non-goals with unlock conditions.
 
 Gap: no comprehension syntax; `map` needs a named `fun` even for inline
 expressions. But comprehensions over first-order expressions desugar to
-plain loops — no closure required.
+plain loops - no closure required.
 
 ### Exact changes
 
@@ -25,13 +25,13 @@ plain loops — no closure required.
    `[` today appears only in postfix index, `P:2702`, so the anchor is free):
    - On `Tok::LBracket`, speculatively parse `[ e for x in v ]` / `[ e for
      x in v if c ]`: after `[`, parse `e` via `parse_expr`; if next is the
-     `for` keyword (contextual check like `mode`: `Ident("for")`? No — `for`
+     `for` keyword (contextual check like `mode`: `Ident("for")`? No - `for`
      is a real keyword token `Tok::For`; match it directly), consume and
      parse `x` (ident), expect `in`, parse `v` (use `parse_nostruct_expr`
      to match `for` headers), optional `if c` (`parse_nostruct_expr`),
      expect `]`.
    - If the shape does not match (no `for` after `e`), emit today's error
-     (whatever `[` in primary position produces now — lock current behavior
+     (whatever `[` in primary position produces now - lock current behavior
      with a fixture first: likely E0005; keep it byte-identical).
    - Desugar to `ExprKind::Block` (Batch-1 infrastructure: sema
      `check_block_expr`, codegen inline `emit_stmt`, ownership scoped walk
@@ -49,14 +49,14 @@ plain loops — no closure required.
      written code (spans: cover the whole comprehension; inner spans reuse
      the parsed sub-spans so errors point inside).
 2. Ownership/sema/codegen: no changes (all nodes pre-existing; verify the
-   gate suite, especially move-through-`$t_out` — `push` moves owned
+   gate suite, especially move-through-`$t_out` - `push` moves owned
    elements in, mirroring written loops).
 3. Fixtures: `[x * (2 as Int64) for x in v]`, filtered form, nested
    (`for` over the result of another comprehension), annotated vs
    unannotated (E0201 case), Python-oracle value agreement.
 4. EBNF: extend the expression rule with a comprehension alternative.
 
-Risks: `for` header parsing inside `[...]` vs `..` ranges and `in` — reuse
+Risks: `for` header parsing inside `[...]` vs `..` ranges and `in` - reuse
 the exact `Tok::For` arm code path by refactoring it into a helper both
 sites call (do not duplicate). `if` without `else` in statement position
 is already Unit-typed (existing rule), so the filter form needs no else.
@@ -80,7 +80,7 @@ Gap: `par_sum` (`S:6036`, `C:2259-2320` runtime + `C:4518` call site) sums;
    - `args[1]`: `fun_value_sig(&args[1], "par_map")` (same helper `map`
      uses); require signature `(Float64) -> Float64`, else E0201 naming
      expected vs found (read the `(ps, r)` pair exactly as the `map` arm
-     does — grep the arm below the `fun_value_sig(&args[1], "map")` call).
+     does - grep the arm below the `fun_value_sig(&args[1], "map")` call).
    - `args[2]`: Int thread count (same Int32|Int64 rule as `par_sum`).
    - Returns `Vec<Float64>`; record the instantiation.
 2. `C`:
@@ -92,23 +92,23 @@ Gap: `par_sum` (`S:6036`, `C:2259-2320` runtime + `C:4518` call site) sums;
      bit-identity across thread counts holds trivially; still assert it in
      fixtures across 1/2/8 threads).
    - Named-function symbol: `functional_sym` (`C:~3014`, used by
-     `emit_functional`) resolves the item to its C symbol — reuse it for
+     `emit_functional`) resolves the item to its C symbol - reuse it for
      the per-element call (verify its signature during implementation).
    - Call site next to `par_sum` (`C:4518` pattern): borrow the vec
      (`mat_str`, `cur_move = false`), thread count Copy, emit
      `v_par_map_wrap(&v, f_sym, n)`.
 3. Ownership: `map`'s Call arm marks args via `moves_ty`; `par_map` args
-   are (borrow vec, fn item, Copy int) — extend the `borrow_only` name list
+   are (borrow vec, fn item, Copy int) - extend the `borrow_only` name list
    if that list exists at the ownership Call arm, else no change (verify:
-   grep `split_apply` in ownership.rs — the Call arm names borrow-only
+   grep `split_apply` in ownership.rs - the Call arm names borrow-only
    builtins; add `par_map` there... careful: the ELEMENT function borrows
-   each element; the vec itself borrows — correct).
+   each element; the vec itself borrows - correct).
 4. Fixtures: agree with serial `map(f, v)` bit-for-bit on 1/2/8 threads;
    arity/type E0201 fixtures; ASan/UBSan on the threaded path (mirror K4
    gates).
 5. EBNF: none (builtin, like `par_sum`).
 
-Risks: `f` with side effects (e.g. `push` to a global — none exist; still,
+Risks: `f` with side effects (e.g. `push` to a global - none exist; still,
    document purity expectation; threads share nothing since elements are
    Copy doubles). pthread failure fallback mirrors `par_sum` (serial
    fallback path in the same runtime).
@@ -122,7 +122,7 @@ recognizers are ordinary named `fun`s returning `Option`.
 
 ### Exact changes
 
-1. Docs (README or docs tour): the idiom —
+1. Docs (README or docs tour): the idiom -
    `match (s) { _ if is_int(s) -> ..., _ -> ... }` plus total-partition
    helpers returning `Option` payloads matched with `Some(x)` arms.
    Show the regex-date example from the F# docs translated to Cremona's
@@ -133,7 +133,7 @@ recognizers are ordinary named `fun`s returning `Option`.
    CI; mark as behavior-reviewed, not differential-tested).
 3. No core changes. Full `(|Name|_|)` syntax explicitly deferred to a
    pattern-position extension (needs parser pattern forms + sema
-   `check_pat` arms — fine to add later, not now).
+   `check_pat` arms - fine to add later, not now).
 
 ---
 
@@ -146,7 +146,7 @@ recognizers are ordinary named `fun`s returning `Option`.
 - Generics/SRTP, quotation-based metaprogramming, OOP interop: no CLR,
   no objects by design; generics wait for monomorphization (fits the C
   backend: `cfun`/`mangle` gain per-instantiation suffixes, `generic_insts`
-  already keys them — see `C:6095-6115`).
+  already keys them - see `C:6095-6115`).
 - Units of measure, DUs, Option/Result, pipelines, exhaustive match: HAVE
   (units additionally convert scales, beyond F#).
 

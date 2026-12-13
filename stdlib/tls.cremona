@@ -1,0 +1,36 @@
+// std::tls: TLS client streams over TCP (denied under `--hermetic`).
+// Native: dlopen libssl. Wasm p1: gated E0801. Wasm p2: supported
+// when OpenSSL wasi archives are static-linked via
+// CREMONA_WASM_FOREIGN_ARCHIVES (see scripts/wasm_openssl_build.sh).
+module std.tls;
+
+pub struct TlsStream {
+    ssl: Int64,
+}
+
+pub fun tls_connect(host: String, port: Int64): Result<TlsStream, String> {
+    var ssl = tls_tcp_connect(host, port)?;
+    return Ok(TlsStream { ssl: ssl });
+}
+
+pub fun tls_read(stream: Reference<TlsStream>, max_bytes: Int64): Result<String, String> {
+    return tls_ssl_read(stream.ssl, max_bytes);
+}
+
+pub fun tls_write(stream: Reference<TlsStream>, data: String): Result<Int64, String> {
+    return tls_ssl_write(stream.ssl, data);
+}
+
+pub fun destroy(s: Reference<TlsStream>) {
+    if (s.ssl > 0) {  // hooked poison is -1 on move; real handles are positive
+        tls_close(s.ssl);
+    }
+}
+
+/// Explicit shutdown through a mutable reference: closes and zeroes
+/// the handle so the destroy hook cannot double-free it.
+pub fun tls_shutdown(stream: MutableReference<TlsStream>): Int64 {
+    var rc = tls_close((stream.value).ssl);
+    (stream.value).ssl = 0;
+    return rc;
+}

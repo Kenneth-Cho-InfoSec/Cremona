@@ -1,0 +1,162 @@
+// std.hash: SHA-256 (FIPS 180-4) in pure Cremona over the `bit_*`
+// builtins. Values are u32 words held in Int64 and masked to 32 bits
+// after every operation. For content integrity checks where the
+// FNV-1a `hash_str` builtin is not enough.
+module std.hash;
+
+fun mask32(x: Int64): Int64 {
+    return bit_and(x, 4294967295);
+}
+
+fun rotr(x: Int64, n: Int64): Int64 {
+    var v = mask32(x);
+    return bit_or(bit_rshift(v, n), mask32(bit_lshift(v, 32 - n)));
+}
+
+fun shr(x: Int64, n: Int64): Int64 {
+    return bit_rshift(mask32(x), n);
+}
+
+fun ch(e: Int64, f: Int64, g: Int64): Int64 {
+    return mask32(bit_xor(bit_and(e, f), bit_and(bit_not(e), g)));
+}
+
+fun maj(a: Int64, b: Int64, c: Int64): Int64 {
+    return mask32(bit_xor(bit_xor(bit_and(a, b), bit_and(a, c)), bit_and(b, c)));
+}
+
+fun big_sigma0(a: Int64): Int64 {
+    return bit_xor(bit_xor(rotr(a, 2), rotr(a, 13)), rotr(a, 22));
+}
+
+fun big_sigma1(e: Int64): Int64 {
+    return bit_xor(bit_xor(rotr(e, 6), rotr(e, 11)), rotr(e, 25));
+}
+
+fun small_sigma0(x: Int64): Int64 {
+    return bit_xor(bit_xor(rotr(x, 7), rotr(x, 18)), shr(x, 3));
+}
+
+fun small_sigma1(x: Int64): Int64 {
+    return bit_xor(bit_xor(rotr(x, 17), rotr(x, 19)), shr(x, 10));
+}
+
+fun k_table(): Vec<Int64> {
+    return vec![1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, 2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298];
+}
+
+fun compress(h: MutableReference<Vec<Int64>>, block: Reference<Vec<Int64>>) {
+    var w: Vec<Int64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < 16) {
+        var v = (block[i * 4] * 16777216) + (block[i * 4 + 1] * 65536) + (block[i * 4 + 2] * 256) + block[i * 4 + 3];
+        w.push(mask32(v));
+        i = i + 1;
+    }
+    while (i < 64) {
+        var s1 = small_sigma1(w[i - 2]);
+        var s0 = small_sigma0(w[i - 15]);
+        w.push(mask32(w[i - 16] + s0 + w[i - 7] + s1));
+        i = i + 1;
+    }
+    var a: Write<Int64> = (h.value)[0];
+    var b: Write<Int64> = (h.value)[1];
+    var c: Write<Int64> = (h.value)[2];
+    var d: Write<Int64> = (h.value)[3];
+    var e: Write<Int64> = (h.value)[4];
+    var f: Write<Int64> = (h.value)[5];
+    var g: Write<Int64> = (h.value)[6];
+    var hh: Write<Int64> = (h.value)[7];
+    var k = k_table();
+    var t: Write<Int64> = 0;
+    while (t < 64) {
+        var t1 = mask32(hh + big_sigma1(e) + ch(e, f, g) + k[t] + w[t]);
+        var t2 = mask32(big_sigma0(a) + maj(a, b, c));
+        hh = g;
+        g = f;
+        f = e;
+        e = mask32(d + t1);
+        d = c;
+        c = b;
+        b = a;
+        a = mask32(t1 + t2);
+        t = t + 1;
+    }
+    (h.value)[0] = mask32((h.value)[0] + a);
+    (h.value)[1] = mask32((h.value)[1] + b);
+    (h.value)[2] = mask32((h.value)[2] + c);
+    (h.value)[3] = mask32((h.value)[3] + d);
+    (h.value)[4] = mask32((h.value)[4] + e);
+    (h.value)[5] = mask32((h.value)[5] + f);
+    (h.value)[6] = mask32((h.value)[6] + g);
+    (h.value)[7] = mask32((h.value)[7] + hh);
+}
+
+fun hex_byte(v: Int64): String {
+    var digits = "0123456789abcdef".clone();
+    var hi = (v / 16) % 16;
+    var lo = v % 16;
+    return digits.slice(hi, hi + 1) + digits.slice(lo, lo + 1);
+}
+
+pub fun sha256_hex(data: Reference<Vec<Int64>>): String {
+    var msg: Vec<Int64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < (data.value).len()) {
+        var m: Int64 = 256;
+        var v = (data.value)[i];
+        msg.push(((v % m) + m) % m);
+        i = i + 1;
+    }
+    var bitlen = msg.len() * 8;
+    msg.push(128);
+    while ((msg.len() % 64) != 56) {
+        msg.push(0);
+    }
+    var hi = bitlen / 4294967296;
+    var lo = bitlen % 4294967296;
+    var s: Write<Int64> = 24;
+    while (s >= 0) {
+        msg.push(bit_and(bit_rshift(hi, s), 255));
+        s = s - 8;
+    }
+    s = 24;
+    while (s >= 0) {
+        msg.push(bit_and(bit_rshift(lo, s), 255));
+        s = s - 8;
+    }
+    var h: Write<Vec<Int64>> = vec![1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225];
+    var off: Write<Int64> = 0;
+    while (off < msg.len()) {
+        var block: Vec<Int64> = vec![];
+        var j: Write<Int64> = 0;
+        while (j < 64) {
+            block.push(msg[off + j]);
+            j = j + 1;
+        }
+        compress(borrow_mut(h), borrow(block));
+        off = off + 64;
+    }
+    var out: Write<String> = "".clone();
+    var k: Write<Int64> = 0;
+    while (k < 8) {
+        var word = h[k];
+        var sh: Write<Int64> = 24;
+        while (sh >= 0) {
+            out = out + hex_byte(bit_and(bit_rshift(word, sh), 255));
+            sh = sh - 8;
+        }
+        k = k + 1;
+    }
+    return out;
+}
+
+pub fun sha256_str(s: Reference<String>): String {
+    var data: Vec<Int64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < (s.value).len()) {
+        data.push((s.value).byte_at(i));
+        i = i + 1;
+    }
+    return sha256_hex(borrow(data));
+}

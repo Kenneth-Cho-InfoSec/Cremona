@@ -1,0 +1,13 @@
+import std::fs::with_context_s;
+import std::fs::with_context_i;
+
+fun main() {
+    var bad: Result<String, String> = Err("boom".clone());
+    match (with_context_s(bad, "reading config".clone())) { Ok(s) -> println(s), Err(e) -> println(e) };
+    var good: Result<String, String> = Ok("fine".clone());
+    match (with_context_s(good, "reading config".clone())) { Ok(s) -> println(s), Err(e) -> println(e) };
+    var n: Result<Int64, String> = Err("nope".clone());
+    match (with_context_i(n, "counting".clone())) { Ok(v) -> println(v), Err(e) -> println(e) };
+    var f = with_context_s(read_file("/nope/definitely_missing_xyz.txt".clone()), "loading input".clone());
+    match (f) { Ok(s) -> println(s), Err(e) -> println(e.len() > (0 as Int64)), };
+}

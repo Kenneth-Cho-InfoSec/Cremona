@@ -1,0 +1,16 @@
+import std::fs::FileWriter;
+import std::fs::writer_new;
+import std::fs::writer_write;
+import std::fs::writer_flush;
+
+fun main() {
+    var path = "/tmp/cremona_writer_test.txt".clone();
+    match (write_file(path.clone(), "".clone())) { Ok(_) -> {}, Err(e) -> println(e) };
+    var w: Write<FileWriter> = writer_new(path.clone());
+    writer_write(&mut w, "hello ".clone());
+    match (writer_flush(&mut w)) { Ok(n) -> println(n), Err(e) -> println(e) };
+    writer_write(&mut w, "world".clone());
+    match (writer_flush(&mut w)) { Ok(n) -> println(n), Err(e) -> println(e) };
+    match (writer_flush(&mut w)) { Ok(n) -> println(n), Err(e) -> println(e) };
+    match (read_file(path)) { Ok(s) -> println(s), Err(e) -> println(e) };
+}

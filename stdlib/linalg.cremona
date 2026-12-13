@@ -17,17 +17,17 @@ pub struct CVec2 {
     y: Complex,
 }
 
-pub fun solve2x2_complex(m: &CMat2, rhs: &CVec2): CVec2 {
-    var ad = cmul(&m.a, &m.d);
-    var bc = cmul(&m.b, &m.c);
-    var det = csub(&ad, &bc);
-    var dx = cmul(&m.d, &rhs.x);
-    var by = cmul(&m.b, &rhs.y);
-    var nx = csub(&dx, &by);
-    var x = cdiv(&nx, &det);
-    var ay = cmul(&m.a, &rhs.y);
-    var cx = cmul(&m.c, &rhs.x);
-    var ny = csub(&ay, &cx);
-    var y = cdiv(&ny, &det);
+pub fun solve2x2_complex(m: Reference<CMat2>, rhs: Reference<CVec2>): CVec2 {
+    var ad = cmul(borrow(m.a), borrow(m.d));
+    var bc = cmul(borrow(m.b), borrow(m.c));
+    var det = csub(borrow(ad), borrow(bc));
+    var dx = cmul(borrow(m.d), borrow(rhs.x));
+    var by = cmul(borrow(m.b), borrow(rhs.y));
+    var nx = csub(borrow(dx), borrow(by));
+    var x = cdiv(borrow(nx), borrow(det));
+    var ay = cmul(borrow(m.a), borrow(rhs.y));
+    var cx = cmul(borrow(m.c), borrow(rhs.x));
+    var ny = csub(borrow(ay), borrow(cx));
+    var y = cdiv(borrow(ny), borrow(det));
     CVec2 { x: x, y: y }
 }

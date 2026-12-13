@@ -15,76 +15,76 @@ pub struct Datetime { nanos: Int64 }
 fun fdiv(a: Int64, b: Int64): Int64 {
     var q = a / b;
     var r = a - q * b;
-    if (r != (0 as Int64) && ((r < (0 as Int64)) != (b < (0 as Int64)))) {
-        return q - (1 as Int64);
+    if (r != (0) and ((r < (0)) != (b < (0)))) {
+        return q - (1);
     }
     return q;
 }
 
 fun is_leap(y: Int64): Bool {
-    if (y - (y / (4 as Int64)) * (4 as Int64) != (0 as Int64)) {
+    if (y - (y / (4 as Int64)) * (4 as Int64) != (0)) {
         return false;
     }
-    if (y - (y / (100 as Int64)) * (100 as Int64) != (0 as Int64)) {
+    if (y - (y / (100 as Int64)) * (100 as Int64) != (0)) {
         return true;
     }
-    return y - (y / (400 as Int64)) * (400 as Int64) == (0 as Int64);
+    return y - (y / (400 as Int64)) * (400 as Int64) == (0);
 }
 
 fun dim(y: Int64, m: Int64): Int64 {
-    if (m == (2 as Int64)) {
+    if (m == (2)) {
         if (is_leap(y)) {
-            return 29 as Int64;
+            return 29;
         }
-        return 28 as Int64;
+        return 28;
     }
-    if (m == (4 as Int64) || m == (6 as Int64) || m == (9 as Int64) || m == (11 as Int64)) {
-        return 30 as Int64;
+    if (m == (4) or m == (6) or m == (9) or m == (11)) {
+        return 30;
     }
-    return 31 as Int64;
+    return 31;
 }
 
 fun days_from_civil(y: Int64, m: Int64, d: Int64): Int64 {
     var yy: Write<Int64> = y;
-    if (m <= (2 as Int64)) {
-        yy = yy - (1 as Int64);
+    if (m <= (2)) {
+        yy = yy - (1);
     }
-    var era = fdiv(yy, 400 as Int64);
+    var era = fdiv(yy, 400);
     var yoe = yy - era * (400 as Int64);
-    var mp: Write<Int64> = m + (9 as Int64);
-    if (m > (2 as Int64)) {
-        mp = m - (3 as Int64);
+    var mp: Write<Int64> = m + (9);
+    if (m > (2)) {
+        mp = m - (3);
     }
     var doy = ((153 as Int64) * mp + (2 as Int64)) / (5 as Int64) + d - (1 as Int64);
     var doe = yoe * (365 as Int64) + yoe / (4 as Int64) - yoe / (100 as Int64) + doy;
-    return era * (146097 as Int64) + doe - (719468 as Int64);
+    return era * (146097) + doe - (719468);
 }
 
 pub fun date_from_ymd(y: Int64, m: Int64, d: Int64): Option<Date> {
-    if (y < (1 as Int64) || y > (9999 as Int64)) {
+    if (y < (1) or y > (9999)) {
         return None;
     }
-    if (m < (1 as Int64) || m > (12 as Int64)) {
+    if (m < (1) or m > (12)) {
         return None;
     }
-    if (d < (1 as Int64) || d > dim(y, m)) {
+    if (d < (1) or d > dim(y, m)) {
         return None;
     }
     return Some(Date { days: days_from_civil(y, m, d) });
 }
 
 fun civil_year(z: Int64): Int64 {
-    var era = fdiv(z, 146097 as Int64);
+    var era = fdiv(z, 146097);
     var doe = z - era * (146097 as Int64);
     var yoe = (doe - doe / (1460 as Int64) + doe / (36524 as Int64) - doe / (146096 as Int64)) / (365 as Int64);
-    return yoe + era * (400 as Int64);
+    return yoe + era * (400);
 }
 
 fun civil_doy(z: Int64): Int64 {
-    var era = fdiv(z, 146097 as Int64);
+    var era = fdiv(z, 146097);
     var doe = z - era * (146097 as Int64);
     var yoe = (doe - doe / (1460 as Int64) + doe / (36524 as Int64) - doe / (146096 as Int64)) / (365 as Int64);
-    return doe - ((365 as Int64) * yoe + yoe / (4 as Int64) - yoe / (100 as Int64));
+    return doe - ((365) * yoe + yoe / (4) - yoe / (100));
 }
 
 pub fun date_year(dt: Date): Int64 {
@@ -92,12 +92,12 @@ pub fun date_year(dt: Date): Int64 {
     var y = civil_year(z);
     var doy = civil_doy(z);
     var mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
-    var m: Write<Int64> = mp + (3 as Int64);
-    if (mp >= (10 as Int64)) {
-        m = mp - (9 as Int64);
+    var m: Write<Int64> = mp + (3);
+    if (mp >= (10)) {
+        m = mp - (9);
     }
-    if (m <= (2 as Int64)) {
-        return y + (1 as Int64);
+    if (m <= (2)) {
+        return y + (1);
     }
     return y;
 }
@@ -106,17 +106,17 @@ pub fun date_month(dt: Date): Int64 {
     var z = dt.days + (719468 as Int64);
     var doy = civil_doy(z);
     var mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
-    if (mp >= (10 as Int64)) {
-        return mp - (9 as Int64);
+    if (mp >= (10)) {
+        return mp - (9);
     }
-    return mp + (3 as Int64);
+    return mp + (3);
 }
 
 pub fun date_day(dt: Date): Int64 {
     var z = dt.days + (719468 as Int64);
     var doy = civil_doy(z);
     var mp = ((5 as Int64) * doy + (2 as Int64)) / (153 as Int64);
-    return doy - (((153 as Int64) * mp + (2 as Int64)) / (5 as Int64)) + (1 as Int64);
+    return doy - (((153) * mp + (2)) / (5)) + (1);
 }
 
 fun pad_left(s: String, width: Int64): String {
@@ -128,39 +128,39 @@ fun pad_left(s: String, width: Int64): String {
 }
 
 pub fun date_to_string(dt: Date): String {
-    return pad_left(to_string(date_year(dt)), 4 as Int64) + "-" + pad_left(to_string(date_month(dt)), 2 as Int64) + "-" + pad_left(to_string(date_day(dt)), 2 as Int64);
+    return pad_left(to_string(date_year(dt)), 4) + "-" + pad_left(to_string(date_month(dt)), 2) + "-" + pad_left(to_string(date_day(dt)), 2);
 }
 
 fun digits(s: String, start: Int64, stop: Int64): Option<Int64> {
-    var v: Write<Int64> = 0 as Int64;
+    var v: Write<Int64> = 0;
     var i: Write<Int64> = start;
     while (i < stop) {
         var b = s.byte_at(i);
-        if (b < (48 as Int64) || b > (57 as Int64)) {
+        if (b < (48) or b > (57)) {
             return None;
         }
-        v = v * (10 as Int64) + (b - (48 as Int64));
-        i = i + (1 as Int64);
+        v = v * (10) + (b - (48));
+        i = i + (1);
     }
     return Some(v);
 }
 
 pub fun date_parse(s: String): Option<Date> {
-    if (s.len() != (10 as Int64)) {
+    if (s.len() != (10)) {
         return None;
     }
-    if (s.byte_at(4 as Int64) != (45 as Int64) || s.byte_at(7 as Int64) != (45 as Int64)) {
+    if (s.byte_at(4 as Int64) != (45) or s.byte_at(7 as Int64) != (45)) {
         return None;
     }
-    var y = match (digits(s.clone(), 0 as Int64, 4 as Int64)) {
+    var y = match (digits(s.clone(), 0, 4)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    var m = match (digits(s.clone(), 5 as Int64, 7 as Int64)) {
+    var m = match (digits(s.clone(), 5, 7)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    var d = match (digits(s.clone(), 8 as Int64, 10 as Int64)) {
+    var d = match (digits(s.clone(), 8, 10)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
@@ -177,12 +177,12 @@ pub fun date_diff_days(a: Date, b: Date): Int64 {
 
 pub fun date_compare(a: Date, b: Date): Int64 {
     if (a.days < b.days) {
-        return (0 as Int64) - (1 as Int64);
+        return (0) - (1);
     }
     if (a.days > b.days) {
-        return 1 as Int64;
+        return 1;
     }
-    return 0 as Int64;
+    return 0;
 }
 
 pub fun datetime_from_ymdhms(y: Int64, mo: Int64, d: Int64, h: Int64, mi: Int64, s: Int64): Option<Datetime> {
@@ -190,20 +190,20 @@ pub fun datetime_from_ymdhms(y: Int64, mo: Int64, d: Int64, h: Int64, mi: Int64,
         Some(_) -> true,
         None -> false,
     };
-    if (!ok) {
+    if (not ok) {
         return None;
     }
     var dt = match (date_from_ymd(y, mo, d)) {
         Some(v) -> v,
-        None -> Date { days: 0 as Int64 },
+        None -> Date { days: 0 },
     };
-    if (h < (0 as Int64) || h > (23 as Int64)) {
+    if (h < (0) or h > (23)) {
         return None;
     }
-    if (mi < (0 as Int64) || mi > (59 as Int64)) {
+    if (mi < (0) or mi > (59)) {
         return None;
     }
-    if (s < (0 as Int64) || s > (59 as Int64)) {
+    if (s < (0) or s > (59)) {
         return None;
     }
     var nanos = dt.days * (86400 as Int64) * (1000000000 as Int64) + (h * (3600 as Int64) + mi * (60 as Int64) + s) * (1000000000 as Int64);
@@ -213,47 +213,47 @@ pub fun datetime_from_ymdhms(y: Int64, mo: Int64, d: Int64, h: Int64, mi: Int64,
 pub fun datetime_to_string(t: Datetime): String {
     var day_nanos = (86400 as Int64) * (1000000000 as Int64);
     var days = fdiv(t.nanos, day_nanos);
-    var rem: Write<Int64> = (t.nanos - days * day_nanos) / (1000000000 as Int64);
+    var rem: Write<Int64> = (t.nanos - days * day_nanos) / (1000000000);
     var h = rem / (3600 as Int64);
-    rem = rem - h * (3600 as Int64);
+    rem = rem - h * (3600);
     var mi = rem / (60 as Int64);
     var s = rem - mi * (60 as Int64);
-    return date_to_string(Date { days: days }) + "T" + pad_left(to_string(h), 2 as Int64) + ":" + pad_left(to_string(mi), 2 as Int64) + ":" + pad_left(to_string(s), 2 as Int64) + "Z";
+    return date_to_string(Date { days: days }) + "T" + pad_left(to_string(h), 2) + ":" + pad_left(to_string(mi), 2) + ":" + pad_left(to_string(s), 2) + "Z";
 }
 
 pub fun datetime_parse(s: String): Option<Datetime> {
-    if (s.len() != (20 as Int64)) {
+    if (s.len() != (20)) {
         return None;
     }
     var dok = match (date_parse(s.slice(0 as Int64, 10 as Int64))) {
         Some(_) -> true,
         None -> false,
     };
-    if (!dok) {
+    if (not dok) {
         return None;
     }
     var d = match (date_parse(s.slice(0 as Int64, 10 as Int64))) {
         Some(v) -> v,
-        None -> Date { days: 0 as Int64 },
+        None -> Date { days: 0 },
     };
-    if (s.byte_at(10 as Int64) != (84 as Int64)) {
+    if (s.byte_at(10 as Int64) != (84)) {
         return None;
     }
-    if (s.byte_at(13 as Int64) != (58 as Int64) || s.byte_at(16 as Int64) != (58 as Int64)) {
+    if (s.byte_at(13 as Int64) != (58) or s.byte_at(16 as Int64) != (58)) {
         return None;
     }
-    if (s.byte_at(19 as Int64) != (90 as Int64)) {
+    if (s.byte_at(19 as Int64) != (90)) {
         return None;
     }
-    var h = match (digits(s.clone(), 11 as Int64, 13 as Int64)) {
+    var h = match (digits(s.clone(), 11, 13)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    var mi = match (digits(s.clone(), 14 as Int64, 16 as Int64)) {
+    var mi = match (digits(s.clone(), 14, 16)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
-    var sec = match (digits(s.clone(), 17 as Int64, 19 as Int64)) {
+    var sec = match (digits(s.clone(), 17, 19)) {
         Some(v) -> v,
         None -> (0 as Int64) - (1 as Int64),
     };
@@ -261,25 +261,25 @@ pub fun datetime_parse(s: String): Option<Datetime> {
 }
 
 pub fun datetime_add_seconds(t: Datetime, n: Int64): Datetime {
-    return Datetime { nanos: t.nanos + n * (1000000000 as Int64) };
+    return Datetime { nanos: t.nanos + n * (1000000000) };
 }
 
 pub fun datetime_diff_seconds(a: Datetime, b: Datetime): Int64 {
-    return (a.nanos - b.nanos) / (1000000000 as Int64);
+    return (a.nanos - b.nanos) / (1000000000);
 }
 
 pub fun datetime_compare(a: Datetime, b: Datetime): Int64 {
     if (a.nanos < b.nanos) {
-        return (0 as Int64) - (1 as Int64);
+        return (0) - (1);
     }
     if (a.nanos > b.nanos) {
-        return 1 as Int64;
+        return 1;
     }
-    return 0 as Int64;
+    return 0;
 }
 
 pub fun date_to_datetime(dt: Date): Datetime {
-    return Datetime { nanos: dt.days * (86400 as Int64) * (1000000000 as Int64) };
+    return Datetime { nanos: dt.days * (86400) * (1000000000) };
 }
 
 pub fun datetime_to_date(t: Datetime): Date {

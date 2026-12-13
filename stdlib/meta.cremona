@@ -21,7 +21,7 @@ pub fun eta_sq(ss_eff: Float64, ss_tot: Float64): Float64 {
 }
 
 pub fun odds_ratio(a: Float64, b: Float64, c: Float64, d: Float64): Float64 {
-    if (b == 0.0 || c == 0.0) {
+    if (b == 0.0 or c == 0.0) {
         return 0.0 / 0.0;
     }
     return a * d / (b * c);
@@ -32,12 +32,12 @@ pub struct MetaRes { est: Float64, se: Float64, lo: Float64, hi: Float64 }
 pub fun meta_fixed(ys: Vec<Float64>, ses: Vec<Float64>): MetaRes {
     var wsum: Write<Float64> = 0.0;
     var wysum: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
-    while (i < ys.len() && i < ses.len()) {
+    var i: Write<Int64> = 0;
+    while (i < ys.len() and i < ses.len()) {
         var w = 1.0 / (ses[i] * ses[i]);
         wsum = wsum + w;
         wysum = wysum + w * ys[i];
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var est = wysum / wsum;
     var se = sqrt(1.0 / wsum);
@@ -48,43 +48,43 @@ pub fun meta_random(ys: Vec<Float64>, ses: Vec<Float64>): MetaRes {
     var k: Write<Float64> = ys.len() as Float64;
     var wsum: Write<Float64> = 0.0;
     var wysum: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
-    while (i < ys.len() && i < ses.len()) {
+    var i: Write<Int64> = 0;
+    while (i < ys.len() and i < ses.len()) {
         var w = 1.0 / (ses[i] * ses[i]);
         wsum = wsum + w;
         wysum = wysum + w * ys[i];
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var m0 = wysum / wsum;
     var q: Write<Float64> = 0.0;
-    var j: Write<Int64> = 0 as Int64;
-    while (j < ys.len() && j < ses.len()) {
+    var j: Write<Int64> = 0;
+    while (j < ys.len() and j < ses.len()) {
         var w = 1.0 / (ses[j] * ses[j]);
         var d = ys[j] - m0;
         q = q + w * d * d;
-        j = j + (1 as Int64);
+        j = j + (1);
     }
     var c: Write<Float64> = wsum;
     var w2: Write<Float64> = 0.0;
-    var h: Write<Int64> = 0 as Int64;
+    var h: Write<Int64> = 0;
     while (h < ses.len()) {
         var w = 1.0 / (ses[h] * ses[h]);
         w2 = w2 + w * w;
-        h = h + (1 as Int64);
+        h = h + (1);
     }
     c = c - w2 / wsum;
     var t2: Write<Float64> = 0.0;
-    if (c != 0.0 && q > k - 1.0) {
+    if (c != 0.0 and q > k - 1.0) {
         t2 = (q - (k - 1.0)) / c;
     }
     var wsum2: Write<Float64> = 0.0;
     var wysum2: Write<Float64> = 0.0;
-    var m: Write<Int64> = 0 as Int64;
-    while (m < ys.len() && m < ses.len()) {
+    var m: Write<Int64> = 0;
+    while (m < ys.len() and m < ses.len()) {
         var w = 1.0 / (ses[m] * ses[m] + t2);
         wsum2 = wsum2 + w;
         wysum2 = wysum2 + w * ys[m];
-        m = m + (1 as Int64);
+        m = m + (1);
     }
     var est = wysum2 / wsum2;
     var se = sqrt(1.0 / wsum2);
@@ -100,24 +100,24 @@ pub fun power_t(d: Float64, n: Float64, alpha: Float64): Float64 {
 pub fun p_adjust_holm(ps: Vec<Float64>): Vec<Float64> {
     var ord = ps.clone().order();
     var adj: Write<Vec<Float64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < ps.len()) {
         adj.push(0.0);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var m: Write<Float64> = ps.len() as Float64;
-    var r: Write<Int64> = 0 as Int64;
+    var r: Write<Int64> = 0;
     while (r < ord.len()) {
         var v = ps[ord[r]] * (m - (r as Float64));
         adj[ord[r]] = if (v > 1.0) { 1.0 } else { v };
-        r = r + (1 as Int64);
+        r = r + (1);
     }
-    var k: Write<Int64> = 1 as Int64;
+    var k: Write<Int64> = 1;
     while (k < ord.len()) {
         if (adj[ord[k]] < adj[ord[k - (1 as Int64)]]) {
             adj[ord[k]] = adj[ord[k - (1 as Int64)]];
         }
-        k = k + (1 as Int64);
+        k = k + (1);
     }
     return adj;
 }
@@ -125,24 +125,24 @@ pub fun p_adjust_holm(ps: Vec<Float64>): Vec<Float64> {
 pub fun p_adjust_bh(ps: Vec<Float64>): Vec<Float64> {
     var ord = ps.clone().order();
     var adj: Write<Vec<Float64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < ps.len()) {
         adj.push(0.0);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var m: Write<Float64> = ps.len() as Float64;
-    var r: Write<Int64> = 0 as Int64;
+    var r: Write<Int64> = 0;
     while (r < ord.len()) {
         var v = ps[ord[r]] * m / ((r + (1 as Int64)) as Float64);
         adj[ord[r]] = if (v > 1.0) { 1.0 } else { v };
-        r = r + (1 as Int64);
+        r = r + (1);
     }
-    var k: Write<Int64> = ord.len() - (1 as Int64);
-    while (k > (0 as Int64)) {
+    var k: Write<Int64> = ord.len() - (1);
+    while (k > (0)) {
         if (adj[ord[k - (1 as Int64)]] > adj[ord[k]]) {
             adj[ord[k - (1 as Int64)]] = adj[ord[k]];
         }
-        k = k - (1 as Int64);
+        k = k - (1);
     }
     return adj;
 }

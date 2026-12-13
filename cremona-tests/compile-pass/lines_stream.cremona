@@ -1,0 +1,29 @@
+import std::fs::LineReader;
+import std::fs::lines_open;
+import std::fs::lines_next;
+
+fun main() {
+    var content: Write<String> = "one\ntwo\r\n".clone();
+    var long: Write<String> = "".clone();
+    var i: Write<Int64> = 0;
+    while (i < 9000) {
+        long = long + "x";
+        i = i + 1;
+    }
+    content = content + long;
+    content = content + "\nlast-no-newline";
+    match (write_file("/tmp/cremona_lines_test.txt".clone(), content)) { Ok(_) -> {}, Err(e) -> println(e) };
+    match (lines_open("/tmp/cremona_lines_test.txt".clone())) {
+        Ok(r) -> {
+            var rd: Write<LineReader> = r;
+            println(lines_next(&mut rd));
+            println(lines_next(&mut rd));
+            var third = lines_next(&mut rd);
+            match (third) { Some(s) -> println(s.len()), None -> println(-1), };
+            println(lines_next(&mut rd));
+            println(lines_next(&mut rd));
+        },
+        Err(e) -> println(e),
+    }
+    match (lines_open("/nope/missing_xyz.txt".clone())) { Ok(_) -> println("unexpected"), Err(e) -> println(e.len() > 0), };
+}

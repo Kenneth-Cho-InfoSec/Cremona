@@ -1,0 +1,12 @@
+import std.tls::TlsStream;
+import std.tls::tls_read;
+import std.tls::tls_shutdown;
+
+fun main() {
+    var s: Write<TlsStream> = TlsStream { ssl: 0 };
+    match (tls_read(&s, 16)) {
+        Ok(b) -> println(b.len()),
+        Err(e) -> println(e),
+    }
+    println(tls_shutdown(&mut s));
+}

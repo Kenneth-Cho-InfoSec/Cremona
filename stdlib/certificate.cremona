@@ -15,31 +15,31 @@ import std::bigint::bigint_cmp;
 pub struct RootFloorCertificate { radicand: BigInt, root: BigInt }
 pub struct DiskRootCertificate { radius: Int64, roots: Vec<Int64>, point_count: BigInt }
 
-pub fun verify_root_floor(certificate: &RootFloorCertificate): Bool {
-    if (bigint_sign(&certificate.radicand) < 0 || bigint_sign(&certificate.root) < 0) {
+pub fun verify_root_floor(certificate: Reference<RootFloorCertificate>): Bool {
+    if (bigint_sign(borrow(certificate.radicand)) < 0 or bigint_sign(borrow(certificate.root)) < 0) {
         return false;
     }
-    var root_squared = bigint_mul(&certificate.root, &certificate.root);
-    if (bigint_cmp(&root_squared, &certificate.radicand) > 0) {
+    var root_squared = bigint_mul(borrow(certificate.root), borrow(certificate.root));
+    if (bigint_cmp(borrow(root_squared), borrow(certificate.radicand)) > 0) {
         return false;
     }
     var one = bigint_from_i64(1);
-    var next_root = bigint_add(&certificate.root, &one);
-    var next_squared = bigint_mul(&next_root, &next_root);
-    return bigint_cmp(&certificate.radicand, &next_squared) < 0;
+    var next_root = bigint_add(borrow(certificate.root), borrow(one));
+    var next_squared = bigint_mul(borrow(next_root), borrow(next_root));
+    return bigint_cmp(borrow(certificate.radicand), borrow(next_squared)) < 0;
 }
 
 fun disk_radicand(radius: Int64, x: Int64): BigInt {
     var r = bigint_from_i64(radius);
     var xx = bigint_from_i64(x);
-    var r2 = bigint_mul(&r, &r);
-    var x2 = bigint_mul(&xx, &xx);
-    return bigint_sub(&r2, &x2);
+    var r2 = bigint_mul(borrow(r), borrow(r));
+    var x2 = bigint_mul(borrow(xx), borrow(xx));
+    return bigint_sub(borrow(r2), borrow(x2));
 }
 
 // Verifies the lattice-point count in the closed disk of integral radius R:
 // (2R+1) + 2 * (root_0 + 2*sum(root_x, x=1..R)).
-pub fun verify_disk_root_certificate(certificate: &DiskRootCertificate): Bool {
+pub fun verify_disk_root_certificate(certificate: Reference<DiskRootCertificate>): Bool {
     if (certificate.radius < 0) {
         return false;
     }
@@ -54,22 +54,22 @@ pub fun verify_disk_root_certificate(certificate: &DiskRootCertificate): Bool {
     while (x < expected_terms) {
         var radicand = disk_radicand(certificate.radius, x);
         var root = bigint_from_i64(certificate.roots[x]);
-        var root_certificate = RootFloorCertificate { radicand: radicand, root: bigint_clone(&root) };
-        if (!verify_root_floor(&root_certificate)) {
+        var root_certificate = RootFloorCertificate { radicand: radicand, root: bigint_clone(borrow(root)) };
+        if (not verify_root_floor(borrow(root_certificate))) {
             return false;
         }
         var weight = if (x == 0) { bigint_from_i64(1) } else { bigint_from_i64(2) };
-        var weighted = bigint_mul(&root, &weight);
-        var next_weighted_roots = bigint_add(&weighted_roots, &weighted);
+        var weighted = bigint_mul(borrow(root), borrow(weight));
+        var next_weighted_roots = bigint_add(borrow(weighted_roots), borrow(weighted));
         weighted_roots = next_weighted_roots;
         x = x + 1;
     }
     var radius = bigint_from_i64(certificate.radius);
     var two = bigint_from_i64(2);
     var one = bigint_from_i64(1);
-    var twice_radius = bigint_mul(&two, &radius);
-    var column_count = bigint_add(&twice_radius, &one);
-    var twice_roots = bigint_mul(&two, &weighted_roots);
-    var exact_count = bigint_add(&column_count, &twice_roots);
-    return bigint_cmp(&exact_count, &certificate.point_count) == 0;
+    var twice_radius = bigint_mul(borrow(two), borrow(radius));
+    var column_count = bigint_add(borrow(twice_radius), borrow(one));
+    var twice_roots = bigint_mul(borrow(two), borrow(weighted_roots));
+    var exact_count = bigint_add(borrow(column_count), borrow(twice_roots));
+    return bigint_cmp(borrow(exact_count), borrow(certificate.point_count)) == 0;
 }

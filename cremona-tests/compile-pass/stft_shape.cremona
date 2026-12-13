@@ -1,0 +1,15 @@
+import std::audio::stft;
+
+fun main() {
+    var xs: Vec<Float64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < 32) {
+        xs.push(sin((i as Float64) * 0.5));
+        i = i + 1;
+    }
+    var m = stft(&xs, 8, 8, 0);
+    println(m.rows());
+    println(m.cols());
+    var m2 = stft(&xs, 8, 4, 1);
+    println(m2.rows());
+}

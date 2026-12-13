@@ -2,23 +2,23 @@ module std.csv;
 
 pub struct CsvTable { header: Vec<String>, rows: Vec<Vec<String>> }
 
-pub fun is_na(s: &String): Bool {
-    *s == "" || *s == "NA" || *s == "null"
+pub fun is_na(s: Reference<String>): Bool {
+    s.value == "" or s.value == "NA" or s.value == "null"
 }
 
 fun build_table(rows: Vec<Vec<String>>, skip_ragged: Bool): Result<CsvTable, String> {
-    if (rows.len() == (0 as Int64)) {
+    if (rows.len() == (0)) {
         return Err("empty csv: no rows");
     }
     var ncols = rows[0].len()
     var header: Write<Vec<String>> = vec![]
-    var c: Write<Int64> = 0 as Int64
+    var c: Write<Int64> = 0
     while (c < ncols) {
         header.push(rows[0][c]);
         c += 1 as Int64
     }
     var data: Write<Vec<Vec<String>>> = vec![]
-    var r: Write<Int64> = 1 as Int64
+    var r: Write<Int64> = 1
     var err: Write<String> = ""
     while (r < rows.len()) {
         if (rows[r].len() != ncols) {
@@ -61,45 +61,45 @@ pub fun read_json(path: String): Result<CsvTable, String> {
     return build_table(rows, false);
 }
 
-pub fun infer_schema_ex(t: &CsvTable, detect_bool: Bool): Vec<String> {
+pub fun infer_schema_ex(t: Reference<CsvTable>, detect_bool: Bool): Vec<String> {
     var kinds: Write<Vec<String>> = vec![]
     var ncols = t.header.len()
-    var c: Write<Int64> = 0 as Int64
+    var c: Write<Int64> = 0
     while (c < ncols) {
         var level: Write<Int32> = 0
         var seen: Write<Int32> = 0
-        var r: Write<Int64> = 0 as Int64
-        while (r < t.rows.len() && seen < 1000) {
+        var r: Write<Int64> = 0
+        while (r < t.rows.len() and seen < 1000) {
             var cell = t.rows[r][c]
-            if (!is_na(&cell)) {
+            if (not is_na(borrow(cell))) {
                 seen += 1;
                 if (level == 0) {
                     var ok = match (cell.parse_int()) { Some(v) -> true, None -> false, };
-                    if (!ok) {
+                    if (not ok) {
                         level = 1;
                     }
                 }
                 if (level == 1) {
                     var ok = match (cell.parse_float()) { Some(v) -> true, None -> false, };
-                    if (!ok) {
+                    if (not ok) {
                         level = 2;
                     }
                 }
-                if (detect_bool && level == 2) {
-                    if (cell != "true" && cell != "false") {
+                if (detect_bool and level == 2) {
+                    if (cell != "true" and cell != "false") {
                         level = 3;
                     }
                 }
             }
             r += 1 as Int64
         }
-        var name = if (level == 0) { "int" } else { if (level == 1) { "float" } else { if (detect_bool && level == 2) { "bool" } else { "string" } } }
+        var name = if (level == 0) { "int" } else { if (level == 1) { "float" } else { if (detect_bool and level == 2) { "bool" } else { "string" } } }
         kinds.push(name);
         c += 1 as Int64
     }
     kinds
 }
 
-pub fun infer_schema(t: &CsvTable): Vec<String> {
+pub fun infer_schema(t: Reference<CsvTable>): Vec<String> {
     infer_schema_ex(t, false)
 }

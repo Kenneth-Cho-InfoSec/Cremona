@@ -1,0 +1,163 @@
+// std::cursor: sequential reader with seek over an in-memory byte
+// buffer (the Rust `Read`+`Seek` pair as free functions - Cremona has
+// no traits). Reads return Option and never advance on a short read;
+// seek past either end is Err, never a trap.
+//
+// The buffer is a `Vec<Int64>` of byte values (0..255, masked on
+// read), not the core `Bytes` type: `Bytes` values cannot yet be
+// stored in structs (pre-existing double-free on drop - see
+// PLAN-FILE-AUDIO.md Phase 1). `cursor_from_bytes` copies out of a
+// `Bytes` through its checked `get` instead of moving it.
+module std.cursor;
+
+pub struct Cursor {
+    data: Vec<Int64>,
+    pos: Int64,
+}
+
+fun byte_masked(v: Int64): Int64 {
+    var m: Int64 = 256;
+    return ((v % m) + m) % m;
+}
+
+pub fun cursor_new(data: Vec<Int64>): Cursor {
+    return Cursor { data: data, pos: 0 };
+}
+
+pub fun cursor_from_bytes(b: Reference<Bytes>): Cursor {
+    var out: Vec<Int64> = vec![];
+    var i: Write<Int64> = 0;
+    var n = (b.value).len();
+    while (i < n) {
+        match ((b.value).get(i)) {
+            Some(x) -> out.push(x),
+            None -> {},
+        }
+        i = i + 1;
+    }
+    return Cursor { data: out, pos: 0 };
+}
+
+pub fun cursor_len(c: Reference<Cursor>): Int64 {
+    return (c.value).data.len();
+}
+
+pub fun cursor_tell(c: Reference<Cursor>): Int64 {
+    return (c.value).pos;
+}
+
+pub fun cursor_seek(c: MutableReference<Cursor>, pos: Int64): Result<Int64, String> {
+    if (pos < 0 or pos > (c.value).data.len()) {
+        return Err("cursor: seek out of range");
+    }
+    (c.value).pos = pos;
+    return Ok(pos);
+}
+
+pub fun cursor_read_exact(c: MutableReference<Cursor>, n: Int64): Option<Vec<Int64>> {
+    if (n < 0 or (c.value).pos + n > (c.value).data.len()) {
+        return None;
+    }
+    var out: Vec<Int64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < n) {
+        out.push(byte_masked((c.value).data[(c.value).pos + i]));
+        i = i + 1;
+    }
+    (c.value).pos = (c.value).pos + n;
+    return Some(out);
+}
+
+pub fun cursor_rest(c: Reference<Cursor>): Vec<Int64> {
+    var out: Vec<Int64> = vec![];
+    var i: Write<Int64> = (c.value).pos;
+    while (i < (c.value).data.len()) {
+        out.push(byte_masked((c.value).data[i]));
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fun cursor_read_u8(c: MutableReference<Cursor>): Option<Int64> {
+    if ((c.value).pos + 1) > (c.value).data.len() {
+        return None;
+    }
+    var v = byte_masked((c.value).data[(c.value).pos]);
+    (c.value).pos = (c.value).pos + 1;
+    return Some(v);
+}
+
+pub fun cursor_read_u16_le(c: MutableReference<Cursor>): Option<Int64> {
+    if ((c.value).pos + 2) > (c.value).data.len() {
+        return None;
+    }
+    var v = byte_masked((c.value).data[(c.value).pos]) + byte_masked((c.value).data[(c.value).pos + 1]) * 256;
+    (c.value).pos = (c.value).pos + 2;
+    return Some(v);
+}
+
+pub fun cursor_read_u32_le(c: &mut Cursor): Option<Int64> {
+    return cursor_read_u32_at(c);
+}
+
+pub fun cursor_read_i32_le(c: MutableReference<Cursor>): Option<Int64> {
+    let Some(u) = cursor_read_u32_at(c) else {
+        return None;
+    };
+    if (u >= 2147483648) {
+        return Some(u - 4294967296);
+    }
+    return Some(u);
+}
+
+fun cursor_read_u32_at(c: MutableReference<Cursor>): Option<Int64> {
+    if ((c.value).pos + 4) > (c.value).data.len() {
+        return None;
+    }
+    var v: Write<Int64> = 0;
+    var factor: Write<Int64> = 1;
+    var i: Write<Int64> = 0;
+    while (i < 4) {
+        v = v + byte_masked((c.value).data[(c.value).pos + i]) * factor;
+        factor = factor * 256;
+        i = i + 1;
+    }
+    (c.value).pos = (c.value).pos + 4;
+    return Some(v);
+}
+
+pub fun cursor_read_i16_le(c: MutableReference<Cursor>): Option<Int64> {
+    let Some(u) = cursor_read_u16_le(c) else {
+        return None;
+    };
+    if (u >= 32768) {
+        return Some(u - 65536);
+    }
+    return Some(u);
+}
+
+pub fun cursor_read_f32_le(c: MutableReference<Cursor>): Option<Float64> {
+    var saved = (c.value).pos;
+    let Some(bytes) = cursor_read_exact(c, 4) else {
+        return None;
+    };
+    var b = Bytes::from_vec(borrow(bytes));
+    let Some(x) = b.f32_le(0) else {
+        (c.value).pos = saved;
+        return None;
+    };
+    return Some(x);
+}
+
+pub fun cursor_read_f64_le(c: MutableReference<Cursor>): Option<Float64> {
+    var saved = (c.value).pos;
+    let Some(bytes) = cursor_read_exact(c, 8) else {
+        return None;
+    };
+    var b = Bytes::from_vec(borrow(bytes));
+    let Some(x) = b.f64_le(0) else {
+        (c.value).pos = saved;
+        return None;
+    };
+    return Some(x);
+}

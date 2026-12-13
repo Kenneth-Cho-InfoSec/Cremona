@@ -15,6 +15,9 @@ pub struct Diagnostic {
     pub file: Option<String>,
     /// Non-fatal warning (`warning[W....]`; compilation succeeds).
     pub warning: bool,
+    /// Non-fatal information (`info[I....]`; compilation succeeds and
+    /// `mode exp` does not promote it to an error).
+    pub info: bool,
     /// Secondary labeled spans, rendered as `note:` sub-diagnostics
     /// against the same source (e.g. "value moved here" for E0301).
     /// Same-file by construction: labels point into the function body
@@ -32,6 +35,7 @@ impl Diagnostic {
             runtime: false,
             file: None,
             warning: false,
+            info: false,
             labels: vec![],
         }
     }
@@ -46,6 +50,22 @@ impl Diagnostic {
             runtime: false,
             file: None,
             warning: true,
+            info: false,
+            labels: vec![],
+        }
+    }
+    /// Informational diagnostic (`info[I....]`; compilation succeeds,
+    /// including under `mode exp`, which promotes warnings only).
+    pub fn info(code: &'static str, span: Span, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            help: None,
+            span,
+            runtime: false,
+            file: None,
+            warning: false,
+            info: true,
             labels: vec![],
         }
     }
@@ -65,7 +85,13 @@ impl Diagnostic {
     }
     pub fn render(&self, source: &Source) -> String {
         let (line, col) = source.line_col(self.span.start);
-        let kind = if self.warning { "warning" } else { "error" };
+        let kind = if self.info {
+            "info"
+        } else if self.warning {
+            "warning"
+        } else {
+            "error"
+        };
         let mut out = format!(
             "{}[{}]: {} --> {}:{}:{}",
             kind, self.code, self.message, source.name, line, col

@@ -22,12 +22,12 @@ import std::typed_frame::TypedFrame;
 import std::typed_frame::tf_new;
 
 fun schema_kind_ok(kind: String): Bool {
-    kind == "int" || kind == "float" || kind == "bool" || kind == "string" || kind == "factor"
+    kind == "int" or kind == "float" or kind == "bool" or kind == "string" or kind == "factor"
 }
-fun table_column(t: &CsvTable, c: Int64): Vec<String> {
+fun table_column(t: Reference<CsvTable>, c: Int64): Vec<String> {
     var out: Write<Vec<String>> = vec![];
-    var r: Write<Int64> = 0 as Int64;
-    while (r < t.rows.len()) { out.push(t.rows[r][c].clone()); r = r + (1 as Int64); }
+    var r: Write<Int64> = 0;
+    while (r < t.rows.len()) { out.push(t.rows[r][c].clone()); r = r + (1); }
     return out;
 }
 
@@ -66,13 +66,13 @@ pub fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Res
     }
     var nrows = t.rows.len();
     var cols: Write<Vec<Column>> = vec![];
-    var c: Write<Int64> = 0 as Int64;
+    var c: Write<Int64> = 0;
     while (c < t.header.len()) {
         var kind = schema[c].clone();
-        if (!schema_kind_ok(kind.clone())) {
+        if (not schema_kind_ok(kind.clone())) {
             return Err("typed csv: unknown schema type: " + kind);
         }
-        var cells = table_column(&t, c);
+        var cells = table_column(borrow(t), c);
         if (strict_types) {
             var chk = check_typed_column(kind.clone(), cells.clone());
             var bad = match (chk) { Some(msg) -> true, None -> false, };
@@ -85,7 +85,7 @@ pub fun tf_from_table(t: CsvTable, schema: Vec<String>, strict_types: Bool): Res
             }
         }
         cols.push(parse_typed_column(kind, cells));
-        c = c + (1 as Int64);
+        c = c + (1);
     }
     return tf_new(t.header, cols, nrows);
 }
@@ -102,7 +102,7 @@ pub fun read_csv_typed(path: String, schema: Vec<String>, strict: Bool): Result<
 
 pub fun read_csv_typed_infer(path: String, strict: Bool): Result<TypedFrame, String> {
     var t = read_csv(path, strict)?;
-    var schema = infer_schema_ex(&t, true);
+    var schema = infer_schema_ex(borrow(t), true);
     return tf_from_table(t, schema, strict);
 }
 
@@ -118,6 +118,6 @@ pub fun read_json_typed(path: String, schema: Vec<String>, strict_types: Bool): 
 
 pub fun read_json_typed_infer(path: String, strict_types: Bool): Result<TypedFrame, String> {
     var t = read_json(path)?;
-    var schema = infer_schema_ex(&t, true);
+    var schema = infer_schema_ex(borrow(t), true);
     return tf_from_table(t, schema, strict_types);
 }

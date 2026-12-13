@@ -72,9 +72,9 @@ struct ArrowData {
     nrows: Int64,
 }
 
-fun arrow_max_file(): Int64 { return 268435456 as Int64; }
-fun arrow_max_rows(): Int64 { return 268435456 as Int64; }
-fun arrow_max_cols(): Int64 { return 4096 as Int64; }
+fun arrow_max_file(): Int64 { return 268435456; }
+fun arrow_max_rows(): Int64 { return 268435456; }
+fun arrow_max_cols(): Int64 { return 4096; }
 
 fun fail_if(cond: Bool, msg: String): Result<Bool, String> {
     if (cond) {
@@ -85,401 +85,401 @@ fun fail_if(cond: Bool, msg: String): Result<Bool, String> {
 
 fun arrow_pow2f(n: Int64): Float64 {
     var v: Write<Float64> = 1.0;
-    var i: Write<Int64> = 0 as Int64;
-    if (n >= (0 as Int64)) {
+    var i: Write<Int64> = 0;
+    if (n >= (0)) {
         while (i < n) {
             v = v * 2.0;
-            i = i + (1 as Int64);
+            i = i + (1);
         }
     } else {
-        while (i < (0 as Int64) - n) {
+        while (i < (0) - n) {
             v = v / 2.0;
-            i = i + (1 as Int64);
+            i = i + (1);
         }
     }
     return v;
 }
 
-fun arrow_f64_exact(s: &String, at: Int64): Option<Float64> {
-    if (at < (0 as Int64) || at + (8 as Int64) > (*s).len()) {
+fun arrow_f64_exact(s: Reference<String>, at: Int64): Option<Float64> {
+    if (at < (0) or at + (8 as Int64) > (s.value).len()) {
         return None;
     }
     var b: Write<Vec<Int64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (8 as Int64)) {
+    var i: Write<Int64> = 0;
+    while (i < (8)) {
         var x = bytes_u8(s, at + i);
         var ok = match (x) { Some(v) -> true, None -> false, };
-        if (!ok) {
+        if (not ok) {
             return None;
         }
         var v = match (bytes_u8(s, at + i)) { Some(x) -> x, None -> 0 as Int64, };
         b.push(v);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var sign = if (b[7] >= (128 as Int64)) { 0.0 - 1.0 } else { 1.0 };
+    var sign = if (b[7] >= (128)) { 0.0 - 1.0 } else { 1.0 };
     var exp = (b[7] % (128 as Int64)) * (16 as Int64) + b[6] / (16 as Int64);
-    var mant = (b[6] % (16 as Int64)) * (281474976710656 as Int64) + b[5] * (1099511627776 as Int64) + b[4] * (4294967296 as Int64) + b[3] * (16777216 as Int64) + b[2] * (65536 as Int64) + b[1] * (256 as Int64) + b[0];
-    if (exp == (2047 as Int64)) {
-        if (mant == (0 as Int64)) {
+    var mant = (b[6] % (16 as Int64)) * (281474976710656) + b[5] * (1099511627776) + b[4] * (4294967296) + b[3] * (16777216 as Int64) + b[2] * (65536 as Int64) + b[1] * (256 as Int64) + b[0];
+    if (exp == (2047)) {
+        if (mant == (0)) {
             return Some(sign * (1.0 / 0.0));
         }
         return Some(0.0 / 0.0);
     }
-    if (exp == (0 as Int64)) {
-        return Some(sign * (mant as Float64) * arrow_pow2f((0 as Int64) - (1074 as Int64)));
+    if (exp == (0)) {
+        return Some(sign * (mant as Float64) * arrow_pow2f((0) - (1074)));
     }
-    return Some(sign * (1.0 + (mant as Float64) / arrow_pow2f(52)) * arrow_pow2f(exp - (1023 as Int64)));
+    return Some(sign * (1.0 + (mant as Float64) / arrow_pow2f(52)) * arrow_pow2f(exp - (1023)));
 }
 
-fun arrow_magic_at(s: &String, at: Int64): Bool {
-    var m = bytes_slice(s, at, at + (6 as Int64));
+fun arrow_magic_at(s: Reference<String>, at: Int64): Bool {
+    var m = bytes_slice(s, at, at + (6));
     var ok = match (m) { Some(v) -> true, None -> false, };
-    if (!ok) {
+    if (not ok) {
         return false;
     }
-    var v = match (bytes_slice(s, at, at + (6 as Int64))) { Some(x) -> x, None -> "".clone(), };
+    var v = match (bytes_slice(s, at, at + (6))) { Some(x) -> x, None -> "".clone(), };
     return v == "ARROW1";
 }
 
-fun arrow_footer(file: &String): Result<FbTable, String> {
-    var n = (*file).len();
-    fail_if(n < (16 as Int64), "arrow: file too short")?;
-    fail_if(!arrow_magic_at(file, 0 as Int64), "arrow: bad start magic")?;
-    fail_if(!arrow_magic_at(file, n - (6 as Int64)), "arrow: bad end magic")?;
-    var fl = bytes_u32_le(file, n - (10 as Int64));
+fun arrow_footer(file: Reference<String>): Result<FbTable, String> {
+    var n = (file.value).len();
+    fail_if(n < (16), "arrow: file too short")?;
+    fail_if(not arrow_magic_at(file, 0), "arrow: bad start magic")?;
+    fail_if(not arrow_magic_at(file, n - (6)), "arrow: bad end magic")?;
+    var fl = bytes_u32_le(file, n - (10));
     var fok = match (fl) { Some(v) -> true, None -> false, };
-    fail_if(!fok, "arrow: missing footer length")?;
-    var flen = match (bytes_u32_le(file, n - (10 as Int64))) { Some(v) -> v, None -> 0 as Int64, };
-    fail_if(flen <= (0 as Int64) || flen > n - (16 as Int64), "arrow: bad footer length")?;
+    fail_if(not fok, "arrow: missing footer length")?;
+    var flen = match (bytes_u32_le(file, n - (10))) { Some(v) -> v, None -> 0 as Int64, };
+    fail_if(flen <= (0) or flen > n - (16), "arrow: bad footer length")?;
     var start = n - (10 as Int64) - flen;
-    var fs = bytes_slice(file, start, n - (10 as Int64));
+    var fs = bytes_slice(file, start, n - (10));
     var sok = match (fs) { Some(v) -> true, None -> false, };
-    fail_if(!sok, "arrow: bad footer slice")?;
-    var footer_bytes = match (bytes_slice(file, start, n - (10 as Int64))) { Some(v) -> v, None -> "".clone(), };
-    var root = fb_root(&footer_bytes);
+    fail_if(not sok, "arrow: bad footer slice")?;
+    var footer_bytes = match (bytes_slice(file, start, n - (10))) { Some(v) -> v, None -> "".clone(), };
+    var root = fb_root(borrow(footer_bytes));
     var rok = match (root) { Some(v) -> true, None -> false, };
-    fail_if(!rok, "arrow: bad footer flatbuffer")?;
-    return Ok(match (fb_root(&footer_bytes)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 as Int64 } });
+    fail_if(not rok, "arrow: bad footer flatbuffer")?;
+    return Ok(match (fb_root(borrow(footer_bytes))) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 } });
 }
 
-fun arrow_type_kind(f: &FbTable): Result<Int64, String> {
+fun arrow_type_kind(f: Reference<FbTable>): Result<Int64, String> {
     var ty = fb_u8(f, 2);
     var tok = match (ty) { Some(v) -> true, None -> false, };
-    fail_if(!tok, "arrow: missing field type")?;
+    fail_if(not tok, "arrow: missing field type")?;
     var typ = match (fb_u8(f, 2)) { Some(v) -> v, None -> 0 as Int64, };
-    if (typ == (2 as Int64)) {
+    if (typ == (2)) {
         var it = fb_table(f, 3);
         var iok = match (it) { Some(v) -> true, None -> false, };
-        fail_if(!iok, "arrow: missing int type")?;
-        var int_t = match (fb_table(f, 3)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 as Int64 } };
-        var bw = fb_i32(&int_t, 0);
+        fail_if(not iok, "arrow: missing int type")?;
+        var int_t = match (fb_table(f, 3)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 } };
+        var bw = fb_i32(borrow(int_t), 0);
         var bok = match (bw) { Some(v) -> true, None -> false, };
-        fail_if(!bok, "arrow: missing int width")?;
-        var width = match (fb_i32(&int_t, 0)) { Some(v) -> v, None -> 0 as Int64, };
-        var sg = fb_u8(&int_t, 1);
+        fail_if(not bok, "arrow: missing int width")?;
+        var width = match (fb_i32(borrow(int_t), 0)) { Some(v) -> v, None -> 0 as Int64, };
+        var sg = fb_u8(borrow(int_t), 1);
         var sgok = match (sg) { Some(v) -> true, None -> false, };
-        fail_if(!sgok, "arrow: missing int signedness")?;
-        var signed = match (fb_u8(&int_t, 1)) { Some(v) -> v, None -> 0 as Int64, };
-        fail_if(signed != (1 as Int64), "arrow: unsigned int is unsupported")?;
-        fail_if(width != (32 as Int64) && width != (64 as Int64), "arrow: unsupported int width")?;
-        if (width == (64 as Int64)) {
+        fail_if(not sgok, "arrow: missing int signedness")?;
+        var signed = match (fb_u8(borrow(int_t), 1)) { Some(v) -> v, None -> 0 as Int64, };
+        fail_if(signed != (1), "arrow: unsigned int is unsupported")?;
+        fail_if(width != (32) and width != (64), "arrow: unsupported int width")?;
+        if (width == (64)) {
             return Ok(1 as Int64);
         }
         return Ok(2 as Int64);
     }
-    if (typ == (3 as Int64)) {
+    if (typ == (3)) {
         var ft = fb_table(f, 3);
         var fok = match (ft) { Some(v) -> true, None -> false, };
-        fail_if(!fok, "arrow: missing float type")?;
-        var float_t = match (fb_table(f, 3)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 as Int64 } };
-        var pr = fb_u8(&float_t, 0);
+        fail_if(not fok, "arrow: missing float type")?;
+        var float_t = match (fb_table(f, 3)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 } };
+        var pr = fb_u8(borrow(float_t), 0);
         var pok = match (pr) { Some(v) -> true, None -> false, };
-        fail_if(!pok, "arrow: missing float precision")?;
-        var prec = match (fb_u8(&float_t, 0)) { Some(v) -> v, None -> 0 as Int64, };
-        fail_if(prec != (2 as Int64), "arrow: unsupported float precision")?;
+        fail_if(not pok, "arrow: missing float precision")?;
+        var prec = match (fb_u8(borrow(float_t), 0)) { Some(v) -> v, None -> 0 as Int64, };
+        fail_if(prec != (2), "arrow: unsupported float precision")?;
         return Ok(3 as Int64);
     }
-    if (typ == (6 as Int64)) {
+    if (typ == (6)) {
         return Ok(4 as Int64);
     }
-    if (typ == (5 as Int64)) {
+    if (typ == (5)) {
         return Ok(5 as Int64);
     }
     fail_if(true, "arrow: unsupported field type")?;
     return Err("arrow: unsupported field type");
 }
 
-fun arrow_fields(footer: &FbTable): Result<Vec<ArrowField>, String> {
+fun arrow_fields(footer: Reference<FbTable>): Result<Vec<ArrowField>, String> {
     var st = fb_table(footer, 1);
     var sok = match (st) { Some(v) -> true, None -> false, };
-    fail_if(!sok, "arrow: missing schema")?;
-    var schema = match (fb_table(footer, 1)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 as Int64 } };
-    var nf = fb_vector_len(&schema, 1);
+    fail_if(not sok, "arrow: missing schema")?;
+    var schema = match (fb_table(footer, 1)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 } };
+    var nf = fb_vector_len(borrow(schema), 1);
     var nok = match (nf) { Some(v) -> true, None -> false, };
-    fail_if(!nok, "arrow: missing schema fields")?;
-    var n = match (fb_vector_len(&schema, 1)) { Some(v) -> v, None -> 0 as Int64, };
-    fail_if(n <= (0 as Int64) || n > arrow_max_cols(), "arrow: bad field count")?;
+    fail_if(not nok, "arrow: missing schema fields")?;
+    var n = match (fb_vector_len(borrow(schema), 1)) { Some(v) -> v, None -> 0 as Int64, };
+    fail_if(n <= (0) or n > arrow_max_cols(), "arrow: bad field count")?;
     var seen = StringIndex::new();
     var out: Write<Vec<ArrowField>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
-        var ft = fb_vector_table(&schema, 1, i);
+        var ft = fb_vector_table(borrow(schema), 1, i);
         var fok = match (ft) { Some(v) -> true, None -> false, };
-        fail_if(!fok, "arrow: bad field table")?;
-        var f = match (fb_vector_table(&schema, 1, i)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 as Int64 } };
-        var nm = fb_string(&f, 0);
+        fail_if(not fok, "arrow: bad field table")?;
+        var f = match (fb_vector_table(borrow(schema), 1, i)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 } };
+        var nm = fb_string(borrow(f), 0);
         var nmok = match (nm) { Some(v) -> true, None -> false, };
-        fail_if(!nmok, "arrow: missing field name")?;
-        var name = match (fb_string(&f, 0)) { Some(v) -> v, None -> "".clone() };
+        fail_if(not nmok, "arrow: missing field name")?;
+        var name = match (fb_string(borrow(f), 0)) { Some(v) -> v, None -> "".clone() };
         var pos = seen.get_or_insert(name.clone());
         fail_if(pos != i, "arrow: duplicate field name")?;
-        var nl = fb_u8(&f, 1);
-        var nullable = match (nl) { Some(v) -> v == (1 as Int64), None -> false };
-        var dict = fb_table(&f, 4);
+        var nl = fb_u8(borrow(f), 1);
+        var nullable = match (nl) { Some(v) -> v == (1), None -> false };
+        var dict = fb_table(borrow(f), 4);
         var has_dict = match (dict) { Some(v) -> true, None -> false, };
         fail_if(has_dict, "arrow: dictionary fields are unsupported")?;
-        var ch = fb_vector_len(&f, 5);
+        var ch = fb_vector_len(borrow(f), 5);
         var nch = match (ch) { Some(v) -> v, None -> 0 as Int64 };
-        fail_if(nch != (0 as Int64), "arrow: nested fields are unsupported")?;
-        var kind = arrow_type_kind(&f)?;
+        fail_if(nch != (0), "arrow: nested fields are unsupported")?;
+        var kind = arrow_type_kind(borrow(f))?;
         out.push(ArrowField { name: name, kind: kind, nullable: nullable });
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(out);
 }
 
-fun arrow_blocks(footer: &FbTable): Result<Vec<ArrowBlock>, String> {
+fun arrow_blocks(footer: Reference<FbTable>): Result<Vec<ArrowBlock>, String> {
     var nb = fb_vector_len(footer, 3);
     var nok = match (nb) { Some(v) -> true, None -> false, };
-    fail_if(!nok, "arrow: missing record batch blocks")?;
+    fail_if(not nok, "arrow: missing record batch blocks")?;
     var n = match (fb_vector_len(footer, 3)) { Some(v) -> v, None -> 0 as Int64, };
-    fail_if(n != (1 as Int64), "arrow: expected exactly one record batch")?;
+    fail_if(n != (1), "arrow: expected exactly one record batch")?;
     var out: Write<Vec<ArrowBlock>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
-        var p = fb_vector_struct(footer, 3, i, 24 as Int64);
+        var p = fb_vector_struct(footer, 3, i, 24);
         var pok = match (p) { Some(v) -> true, None -> false, };
-        fail_if(!pok, "arrow: bad record batch block")?;
-        var at = match (fb_vector_struct(footer, 3, i, 24 as Int64)) { Some(v) -> v, None -> 0 as Int64 };
+        fail_if(not pok, "arrow: bad record batch block")?;
+        var at = match (fb_vector_struct(footer, 3, i, 24)) { Some(v) -> v, None -> 0 as Int64 };
         var off = fb_i64_at(footer, at);
         var ook = match (off) { Some(v) -> true, None -> false, };
-        fail_if(!ook, "arrow: missing block offset")?;
+        fail_if(not ook, "arrow: missing block offset")?;
         var offset = match (fb_i64_at(footer, at)) { Some(v) -> v, None -> 0 as Int64 };
-        var ml = fb_i32_at(footer, at + (8 as Int64));
+        var ml = fb_i32_at(footer, at + (8));
         var mok = match (ml) { Some(v) -> true, None -> false, };
-        fail_if(!mok, "arrow: missing block metadata length")?;
-        var meta_len = match (fb_i32_at(footer, at + (8 as Int64))) { Some(v) -> v, None -> 0 as Int64 };
-        var bl = fb_i64_at(footer, at + (16 as Int64));
+        fail_if(not mok, "arrow: missing block metadata length")?;
+        var meta_len = match (fb_i32_at(footer, at + (8))) { Some(v) -> v, None -> 0 as Int64 };
+        var bl = fb_i64_at(footer, at + (16));
         var bok = match (bl) { Some(v) -> true, None -> false, };
-        fail_if(!bok, "arrow: missing block body length")?;
-        var body_len = match (fb_i64_at(footer, at + (16 as Int64))) { Some(v) -> v, None -> 0 as Int64 };
+        fail_if(not bok, "arrow: missing block body length")?;
+        var body_len = match (fb_i64_at(footer, at + (16))) { Some(v) -> v, None -> 0 as Int64 };
         out.push(ArrowBlock { offset: offset, meta_len: meta_len, body_len: body_len });
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(out);
 }
 
-fun arrow_buffer(rb: &FbTable, index: Int64, body_len: Int64): Result<ArrowBuffer, String> {
-    var p = fb_vector_struct(rb, 2, index, 16 as Int64);
+fun arrow_buffer(rb: Reference<FbTable>, index: Int64, body_len: Int64): Result<ArrowBuffer, String> {
+    var p = fb_vector_struct(rb, 2, index, 16);
     var pok = match (p) { Some(v) -> true, None -> false, };
-    fail_if(!pok, "arrow: missing buffer")?;
-    var at = match (fb_vector_struct(rb, 2, index, 16 as Int64)) { Some(v) -> v, None -> 0 as Int64 };
+    fail_if(not pok, "arrow: missing buffer")?;
+    var at = match (fb_vector_struct(rb, 2, index, 16)) { Some(v) -> v, None -> 0 as Int64 };
     var off = fb_i64_at(rb, at);
     var ook = match (off) { Some(v) -> true, None -> false, };
-    fail_if(!ook, "arrow: bad buffer offset")?;
+    fail_if(not ook, "arrow: bad buffer offset")?;
     var offset = match (fb_i64_at(rb, at)) { Some(v) -> v, None -> 0 as Int64 };
-    var ln = fb_i64_at(rb, at + (8 as Int64));
+    var ln = fb_i64_at(rb, at + (8));
     var lok = match (ln) { Some(v) -> true, None -> false, };
-    fail_if(!lok, "arrow: bad buffer length")?;
-    var length = match (fb_i64_at(rb, at + (8 as Int64))) { Some(v) -> v, None -> 0 as Int64 };
-    fail_if(offset < (0 as Int64) || length < (0 as Int64) || offset + length > body_len, "arrow: buffer outside body")?;
+    fail_if(not lok, "arrow: bad buffer length")?;
+    var length = match (fb_i64_at(rb, at + (8))) { Some(v) -> v, None -> 0 as Int64 };
+    fail_if(offset < (0) or length < (0) or offset + length > body_len, "arrow: buffer outside body")?;
     return Ok(ArrowBuffer { offset: offset, length: length });
 }
 
-fun arrow_valid(file: &String, body_start: Int64, validity: ArrowBuffer, row: Int64): Result<Bool, String> {
-    if (validity.length == (0 as Int64)) {
+fun arrow_valid(file: Reference<String>, body_start: Int64, validity: ArrowBuffer, row: Int64): Result<Bool, String> {
+    if (validity.length == (0)) {
         return Ok(true);
     }
     fail_if(row / (8 as Int64) >= validity.length, "arrow: validity buffer too short")?;
-    var b = bytes_bit(file, (body_start + validity.offset) * (8 as Int64) + row);
+    var b = bytes_bit(file, (body_start + validity.offset) * (8) + row);
     var bok = match (b) { Some(v) -> true, None -> false, };
-    fail_if(!bok, "arrow: bad validity bit")?;
-    return Ok(match (bytes_bit(file, (body_start + validity.offset) * (8 as Int64) + row)) { Some(v) -> v, None -> false });
+    fail_if(not bok, "arrow: bad validity bit")?;
+    return Ok(match (bytes_bit(file, (body_start + validity.offset) * (8) + row)) { Some(v) -> v, None -> false });
 }
 
-fun arrow_int_col(file: &String, body_start: Int64, n: Int64, kind: Int64, validity: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
-    var width = if (kind == (1 as Int64)) { 8 as Int64 } else { 4 as Int64 };
+fun arrow_int_col(file: Reference<String>, body_start: Int64, n: Int64, kind: Int64, validity: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
+    var width = if (kind == (1)) { 8 as Int64 } else { 4 as Int64 };
     fail_if(data.length < n * width, "arrow: int data buffer too short")?;
     var out: Write<Vec<Missing<Int64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         var valid = arrow_valid(file, body_start, validity, i)?;
-        if (!valid) {
+        if (not valid) {
             out.push(Missing);
         } else {
             var at = body_start + data.offset + i * width;
-            if (kind == (1 as Int64)) {
+            if (kind == (1)) {
                 var v = bytes_i64_le(file, at);
                 var vok = match (v) { Some(x) -> true, None -> false, };
-                fail_if(!vok, "arrow: bad int64 value")?;
+                fail_if(not vok, "arrow: bad int64 value")?;
                 out.push(Missing::Present(match (bytes_i64_le(file, at)) { Some(x) -> x, None -> 0 as Int64 }));
             } else {
                 var v = bytes_i32_le(file, at);
                 var vok = match (v) { Some(x) -> true, None -> false, };
-                fail_if(!vok, "arrow: bad int32 value")?;
+                fail_if(not vok, "arrow: bad int32 value")?;
                 out.push(Missing::Present(match (bytes_i32_le(file, at)) { Some(x) -> x, None -> 0 as Int64 }));
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(Column::Int(out));
 }
 
-fun arrow_float_col(file: &String, body_start: Int64, n: Int64, validity: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
-    fail_if(data.length < n * (8 as Int64), "arrow: float data buffer too short")?;
+fun arrow_float_col(file: Reference<String>, body_start: Int64, n: Int64, validity: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
+    fail_if(data.length < n * (8), "arrow: float data buffer too short")?;
     var out: Write<Vec<Missing<Float64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         var valid = arrow_valid(file, body_start, validity, i)?;
-        if (!valid) {
+        if (not valid) {
             out.push(Missing);
         } else {
             var at = body_start + data.offset + i * (8 as Int64);
             var v = arrow_f64_exact(file, at);
             var vok = match (v) { Some(x) -> true, None -> false, };
-            fail_if(!vok, "arrow: bad float64 value")?;
+            fail_if(not vok, "arrow: bad float64 value")?;
             out.push(Missing::Present(match (arrow_f64_exact(file, at)) { Some(x) -> x, None -> 0.0 }));
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(Column::Float(out));
 }
 
-fun arrow_bool_col(file: &String, body_start: Int64, n: Int64, validity: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
+fun arrow_bool_col(file: Reference<String>, body_start: Int64, n: Int64, validity: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
     fail_if(data.length * (8 as Int64) < n, "arrow: bool data buffer too short")?;
     var out: Write<Vec<Missing<Bool>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         var valid = arrow_valid(file, body_start, validity, i)?;
-        if (!valid) {
+        if (not valid) {
             out.push(Missing);
         } else {
-            var b = bytes_bit(file, (body_start + data.offset) * (8 as Int64) + i);
+            var b = bytes_bit(file, (body_start + data.offset) * (8) + i);
             var bok = match (b) { Some(x) -> true, None -> false, };
-            fail_if(!bok, "arrow: bad bool value")?;
-            out.push(Missing::Present(match (bytes_bit(file, (body_start + data.offset) * (8 as Int64) + i)) { Some(x) -> x, None -> false }));
+            fail_if(not bok, "arrow: bad bool value")?;
+            out.push(Missing::Present(match (bytes_bit(file, (body_start + data.offset) * (8) + i)) { Some(x) -> x, None -> false }));
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(Column::Bool(out));
 }
 
-fun arrow_str_col(file: &String, body_start: Int64, n: Int64, validity: ArrowBuffer, offsets: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
-    fail_if(offsets.length < (n + (1 as Int64)) * (4 as Int64), "arrow: utf8 offsets buffer too short")?;
+fun arrow_str_col(file: Reference<String>, body_start: Int64, n: Int64, validity: ArrowBuffer, offsets: ArrowBuffer, data: ArrowBuffer): Result<Column, String> {
+    fail_if(offsets.length < (n + (1)) * (4), "arrow: utf8 offsets buffer too short")?;
     var out: Write<Vec<Missing<String>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         var valid = arrow_valid(file, body_start, validity, i)?;
-        if (!valid) {
+        if (not valid) {
             out.push(Missing);
         } else {
-            var a = bytes_i32_le(file, body_start + offsets.offset + i * (4 as Int64));
-            var b = bytes_i32_le(file, body_start + offsets.offset + (i + (1 as Int64)) * (4 as Int64));
+            var a = bytes_i32_le(file, body_start + offsets.offset + i * (4));
+            var b = bytes_i32_le(file, body_start + offsets.offset + (i + (1)) * (4));
             var aok = match (a) { Some(x) -> true, None -> false, };
             var bok = match (b) { Some(x) -> true, None -> false, };
-            fail_if(!aok || !bok, "arrow: bad utf8 offset")?;
-            var start = match (bytes_i32_le(file, body_start + offsets.offset + i * (4 as Int64))) { Some(x) -> x, None -> 0 as Int64 };
-            var end = match (bytes_i32_le(file, body_start + offsets.offset + (i + (1 as Int64)) * (4 as Int64))) { Some(x) -> x, None -> 0 as Int64 };
-            fail_if(start < (0 as Int64) || end < start || end > data.length, "arrow: bad utf8 slice")?;
+            fail_if(not aok or not bok, "arrow: bad utf8 offset")?;
+            var start = match (bytes_i32_le(file, body_start + offsets.offset + i * (4))) { Some(x) -> x, None -> 0 as Int64 };
+            var end = match (bytes_i32_le(file, body_start + offsets.offset + (i + (1)) * (4))) { Some(x) -> x, None -> 0 as Int64 };
+            fail_if(start < (0) or end < start or end > data.length, "arrow: bad utf8 slice")?;
             var v = bytes_slice(file, body_start + data.offset + start, body_start + data.offset + end);
             var vok = match (v) { Some(x) -> true, None -> false, };
-            fail_if(!vok, "arrow: bad utf8 value")?;
+            fail_if(not vok, "arrow: bad utf8 value")?;
             out.push(Missing::Present(match (bytes_slice(file, body_start + data.offset + start, body_start + data.offset + end)) { Some(x) -> x, None -> "".clone() }));
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(Column::Str(out));
 }
 
-fun arrow_columns(file: &String, fields: Vec<ArrowField>, block: ArrowBlock): Result<ArrowData, String> {
-    var n = (*file).len();
-    fail_if(block.offset < (0 as Int64) || block.meta_len < (8 as Int64) || block.body_len < (0 as Int64), "arrow: bad block bounds")?;
-    fail_if(block.offset + block.meta_len > n || block.offset + block.meta_len + block.body_len > n, "arrow: block outside file")?;
+fun arrow_columns(file: Reference<String>, fields: Vec<ArrowField>, block: ArrowBlock): Result<ArrowData, String> {
+    var n = (file.value).len();
+    fail_if(block.offset < (0) or block.meta_len < (8) or block.body_len < (0), "arrow: bad block bounds")?;
+    fail_if(block.offset + block.meta_len > n or block.offset + block.meta_len + block.body_len > n, "arrow: block outside file")?;
     var cont = bytes_u32_le(file, block.offset);
     var cok = match (cont) { Some(v) -> true, None -> false, };
-    fail_if(!cok, "arrow: missing message continuation")?;
+    fail_if(not cok, "arrow: missing message continuation")?;
     var contv = match (bytes_u32_le(file, block.offset)) { Some(v) -> v, None -> 0 as Int64 };
-    fail_if(contv != (4294967295 as Int64), "arrow: bad message continuation")?;
-    var mlen = bytes_u32_le(file, block.offset + (4 as Int64));
+    fail_if(contv != (4294967295), "arrow: bad message continuation")?;
+    var mlen = bytes_u32_le(file, block.offset + (4));
     var mok = match (mlen) { Some(v) -> true, None -> false, };
-    fail_if(!mok, "arrow: missing message length")?;
-    var meta_len = match (bytes_u32_le(file, block.offset + (4 as Int64))) { Some(v) -> v, None -> 0 as Int64 };
-    fail_if(meta_len <= (0 as Int64) || block.offset + (8 as Int64) + meta_len > block.offset + block.meta_len, "arrow: bad message length")?;
-    var ms = bytes_slice(file, block.offset + (8 as Int64), block.offset + (8 as Int64) + meta_len);
+    fail_if(not mok, "arrow: missing message length")?;
+    var meta_len = match (bytes_u32_le(file, block.offset + (4))) { Some(v) -> v, None -> 0 as Int64 };
+    fail_if(meta_len <= (0) or block.offset + (8 as Int64) + meta_len > block.offset + block.meta_len, "arrow: bad message length")?;
+    var ms = bytes_slice(file, block.offset + (8), block.offset + (8) + meta_len);
     var msok = match (ms) { Some(v) -> true, None -> false, };
-    fail_if(!msok, "arrow: bad message slice")?;
-    var msg_bytes = match (bytes_slice(file, block.offset + (8 as Int64), block.offset + (8 as Int64) + meta_len)) { Some(v) -> v, None -> "".clone() };
-    var root = fb_root(&msg_bytes);
+    fail_if(not msok, "arrow: bad message slice")?;
+    var msg_bytes = match (bytes_slice(file, block.offset + (8), block.offset + (8) + meta_len)) { Some(v) -> v, None -> "".clone() };
+    var root = fb_root(borrow(msg_bytes));
     var rok = match (root) { Some(v) -> true, None -> false, };
-    fail_if(!rok, "arrow: bad message flatbuffer")?;
-    var msg = match (fb_root(&msg_bytes)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 as Int64 } };
-    var ht = fb_u8(&msg, 1);
+    fail_if(not rok, "arrow: bad message flatbuffer")?;
+    var msg = match (fb_root(borrow(msg_bytes))) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 } };
+    var ht = fb_u8(borrow(msg), 1);
     var htok = match (ht) { Some(v) -> true, None -> false, };
-    fail_if(!htok, "arrow: missing message header type")?;
-    var htype = match (fb_u8(&msg, 1)) { Some(v) -> v, None -> 0 as Int64 };
-    fail_if(htype != (3 as Int64), "arrow: message is not a record batch")?;
-    var rbt = fb_table(&msg, 2);
+    fail_if(not htok, "arrow: missing message header type")?;
+    var htype = match (fb_u8(borrow(msg), 1)) { Some(v) -> v, None -> 0 as Int64 };
+    fail_if(htype != (3), "arrow: message is not a record batch")?;
+    var rbt = fb_table(borrow(msg), 2);
     var rbok = match (rbt) { Some(v) -> true, None -> false, };
-    fail_if(!rbok, "arrow: missing record batch header")?;
-    var rb = match (fb_table(&msg, 2)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 as Int64 } };
-    var ln = fb_i64(&rb, 0);
+    fail_if(not rbok, "arrow: missing record batch header")?;
+    var rb = match (fb_table(borrow(msg), 2)) { Some(v) -> v, None -> FbTable { data: "".clone(), pos: 0 } };
+    var ln = fb_i64(borrow(rb), 0);
     var lnok = match (ln) { Some(v) -> true, None -> false, };
-    fail_if(!lnok, "arrow: missing record batch length")?;
-    var nrows = match (fb_i64(&rb, 0)) { Some(v) -> v, None -> 0 as Int64 };
-    fail_if(nrows < (0 as Int64) || nrows > arrow_max_rows(), "arrow: bad row count")?;
-    var nn = fb_vector_len(&rb, 1);
+    fail_if(not lnok, "arrow: missing record batch length")?;
+    var nrows = match (fb_i64(borrow(rb), 0)) { Some(v) -> v, None -> 0 as Int64 };
+    fail_if(nrows < (0) or nrows > arrow_max_rows(), "arrow: bad row count")?;
+    var nn = fb_vector_len(borrow(rb), 1);
     var nnok = match (nn) { Some(v) -> true, None -> false, };
-    fail_if(!nnok, "arrow: missing field nodes")?;
-    var nodes = match (fb_vector_len(&rb, 1)) { Some(v) -> v, None -> 0 as Int64 };
+    fail_if(not nnok, "arrow: missing field nodes")?;
+    var nodes = match (fb_vector_len(borrow(rb), 1)) { Some(v) -> v, None -> 0 as Int64 };
     fail_if(nodes != fields.len(), "arrow: field node count mismatch")?;
-    var nb = fb_vector_len(&rb, 2);
+    var nb = fb_vector_len(borrow(rb), 2);
     var nbok = match (nb) { Some(v) -> true, None -> false, };
-    fail_if(!nbok, "arrow: missing buffers")?;
-    var nbuf = match (fb_vector_len(&rb, 2)) { Some(v) -> v, None -> 0 as Int64 };
+    fail_if(not nbok, "arrow: missing buffers")?;
+    var nbuf = match (fb_vector_len(borrow(rb), 2)) { Some(v) -> v, None -> 0 as Int64 };
     var body_start = block.offset + block.meta_len;
     var out: Write<Vec<Column>> = vec![];
-    var bi: Write<Int64> = 0 as Int64;
-    var i: Write<Int64> = 0 as Int64;
+    var bi: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
     while (i < fields.len()) {
-        var np = fb_vector_struct(&rb, 1, i, 16 as Int64);
+        var np = fb_vector_struct(borrow(rb), 1, i, 16);
         var npok = match (np) { Some(v) -> true, None -> false, };
-        fail_if(!npok, "arrow: bad field node")?;
-        var npos = match (fb_vector_struct(&rb, 1, i, 16 as Int64)) { Some(v) -> v, None -> 0 as Int64 };
-        var nl = fb_i64_at(&rb, npos);
+        fail_if(not npok, "arrow: bad field node")?;
+        var npos = match (fb_vector_struct(borrow(rb), 1, i, 16)) { Some(v) -> v, None -> 0 as Int64 };
+        var nl = fb_i64_at(borrow(rb), npos);
         var nlok = match (nl) { Some(v) -> true, None -> false, };
-        fail_if(!nlok, "arrow: bad node length")?;
-        var node_len = match (fb_i64_at(&rb, npos)) { Some(v) -> v, None -> 0 as Int64 };
-        var nc = fb_i64_at(&rb, npos + (8 as Int64));
+        fail_if(not nlok, "arrow: bad node length")?;
+        var node_len = match (fb_i64_at(borrow(rb), npos)) { Some(v) -> v, None -> 0 as Int64 };
+        var nc = fb_i64_at(borrow(rb), npos + (8));
         var ncok = match (nc) { Some(v) -> true, None -> false, };
-        fail_if(!ncok, "arrow: bad null count")?;
-        var null_count = match (fb_i64_at(&rb, npos + (8 as Int64))) { Some(v) -> v, None -> 0 as Int64 };
-        fail_if(node_len != nrows || null_count < (0 as Int64) || null_count > nrows, "arrow: bad node")?;
-        var validity = arrow_buffer(&rb, bi, block.body_len)?;
-        bi = bi + (1 as Int64);
-        if (fields[i].kind == (5 as Int64)) {
-            var offsets = arrow_buffer(&rb, bi, block.body_len)?;
-            bi = bi + (1 as Int64);
-            var data = arrow_buffer(&rb, bi, block.body_len)?;
-            bi = bi + (1 as Int64);
+        fail_if(not ncok, "arrow: bad null count")?;
+        var null_count = match (fb_i64_at(borrow(rb), npos + (8))) { Some(v) -> v, None -> 0 as Int64 };
+        fail_if(node_len != nrows or null_count < (0) or null_count > nrows, "arrow: bad node")?;
+        var validity = arrow_buffer(borrow(rb), bi, block.body_len)?;
+        bi = bi + (1);
+        if (fields[i].kind == (5)) {
+            var offsets = arrow_buffer(borrow(rb), bi, block.body_len)?;
+            bi = bi + (1);
+            var data = arrow_buffer(borrow(rb), bi, block.body_len)?;
+            bi = bi + (1);
             var col = arrow_str_col(file, body_start, nrows, validity, offsets, data)?;
             out.push(col);
         } else {
-            var data = arrow_buffer(&rb, bi, block.body_len)?;
-            bi = bi + (1 as Int64);
-            if (fields[i].kind == (1 as Int64) || fields[i].kind == (2 as Int64)) {
+            var data = arrow_buffer(borrow(rb), bi, block.body_len)?;
+            bi = bi + (1);
+            if (fields[i].kind == (1) or fields[i].kind == (2)) {
                 var col = arrow_int_col(file, body_start, nrows, fields[i].kind, validity, data)?;
                 out.push(col);
-            } else if (fields[i].kind == (3 as Int64)) {
+            } else if (fields[i].kind == (3)) {
                 var col = arrow_float_col(file, body_start, nrows, validity, data)?;
                 out.push(col);
             } else {
@@ -487,7 +487,7 @@ fun arrow_columns(file: &String, fields: Vec<ArrowField>, block: ArrowBlock): Re
                 out.push(col);
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     fail_if(bi != nbuf, "arrow: unexpected extra buffers")?;
     return Ok(ArrowData { cols: out, nrows: nrows });
@@ -499,30 +499,30 @@ fun arrow_load(path: String): Result<String, String> {
 
 pub fun read_arrow_schema(path: String): Result<Vec<String>, String> {
     var file = arrow_load(path)?;
-    var footer = arrow_footer(&file)?;
-    var fields = arrow_fields(&footer)?;
+    var footer = arrow_footer(borrow(file))?;
+    var fields = arrow_fields(borrow(footer))?;
     var out: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < fields.len()) {
         out.push(fields[i].name.clone());
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(out);
 }
 
 pub fun read_arrow(path: String): Result<TypedFrame, String> {
     var file = arrow_load(path)?;
-    var footer = arrow_footer(&file)?;
-    var fields = arrow_fields(&footer)?;
-    var blocks = arrow_blocks(&footer)?;
+    var footer = arrow_footer(borrow(file))?;
+    var fields = arrow_fields(borrow(footer))?;
+    var blocks = arrow_blocks(borrow(footer))?;
     var block = blocks[0];
     var names: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < fields.len()) {
         names.push(fields[i].name.clone());
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var data = arrow_columns(&file, fields, block)?;
+    var data = arrow_columns(borrow(file), fields, block)?;
     var ArrowData { cols, nrows } = data;
     return tf_new(names, cols, nrows);
 }
@@ -562,98 +562,98 @@ struct ArrowBufferOut {
     length: Int64,
 }
 
-fun arrow_any_missing_int(v: &Vec<Missing<Int64>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
+fun arrow_any_missing_int(v: Reference<Vec<Missing<Int64>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
             Missing::Present(x) -> { },
             Missing -> { return true; },
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
-fun arrow_any_missing_float(v: &Vec<Missing<Float64>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
+fun arrow_any_missing_float(v: Reference<Vec<Missing<Float64>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
             Missing::Present(x) -> { },
             Missing -> { return true; },
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
-fun arrow_any_missing_bool(v: &Vec<Missing<Bool>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
+fun arrow_any_missing_bool(v: Reference<Vec<Missing<Bool>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
             Missing::Present(x) -> { },
             Missing -> { return true; },
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
-fun arrow_any_missing_str(v: &Vec<Missing<String>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
+fun arrow_any_missing_str(v: Reference<Vec<Missing<String>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
             Missing::Present(x) -> { },
             Missing -> { return true; },
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
 fun arrow_write_int_col(name: String, v: Vec<Missing<Int64>>): ArrowWriteCol {
-    var opt = arrow_any_missing_int(&v);
+    var opt = arrow_any_missing_int(borrow(v));
     var f: Write<Vec<Missing<Float64>>> = vec![];
     var b: Write<Vec<Missing<Bool>>> = vec![];
     var s: Write<Vec<Missing<String>>> = vec![];
-    return ArrowWriteCol { name: name, kind: 1 as Int64, optional: opt, ints: v, floats: f, bools: b, strs: s };
+    return ArrowWriteCol { name: name, kind: 1, optional: opt, ints: v, floats: f, bools: b, strs: s };
 }
 
 fun arrow_write_float_col(name: String, v: Vec<Missing<Float64>>): ArrowWriteCol {
-    var opt = arrow_any_missing_float(&v);
+    var opt = arrow_any_missing_float(borrow(v));
     var i: Write<Vec<Missing<Int64>>> = vec![];
     var b: Write<Vec<Missing<Bool>>> = vec![];
     var s: Write<Vec<Missing<String>>> = vec![];
-    return ArrowWriteCol { name: name, kind: 3 as Int64, optional: opt, ints: i, floats: v, bools: b, strs: s };
+    return ArrowWriteCol { name: name, kind: 3, optional: opt, ints: i, floats: v, bools: b, strs: s };
 }
 
 fun arrow_write_bool_col(name: String, v: Vec<Missing<Bool>>): ArrowWriteCol {
-    var opt = arrow_any_missing_bool(&v);
+    var opt = arrow_any_missing_bool(borrow(v));
     var i: Write<Vec<Missing<Int64>>> = vec![];
     var f: Write<Vec<Missing<Float64>>> = vec![];
     var s: Write<Vec<Missing<String>>> = vec![];
-    return ArrowWriteCol { name: name, kind: 4 as Int64, optional: opt, ints: i, floats: f, bools: v, strs: s };
+    return ArrowWriteCol { name: name, kind: 4, optional: opt, ints: i, floats: f, bools: v, strs: s };
 }
 
 fun arrow_write_str_col(name: String, v: Vec<Missing<String>>): ArrowWriteCol {
-    var opt = arrow_any_missing_str(&v);
+    var opt = arrow_any_missing_str(borrow(v));
     var i: Write<Vec<Missing<Int64>>> = vec![];
     var f: Write<Vec<Missing<Float64>>> = vec![];
     var b: Write<Vec<Missing<Bool>>> = vec![];
-    return ArrowWriteCol { name: name, kind: 5 as Int64, optional: opt, ints: i, floats: f, bools: b, strs: v };
+    return ArrowWriteCol { name: name, kind: 5, optional: opt, ints: i, floats: f, bools: b, strs: v };
 }
 
 fun arrow_write_factor_col(name: String, f: Factor): ArrowWriteCol {
     var lv = f.levels();
     var cd = f.codes();
     var v: Write<Vec<Missing<String>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < cd.len()) {
-        if (cd[i] == (0 as Int32)) {
+        if (cd[i] == (0)) {
             v.push(Missing);
         } else {
             v.push(Missing::Present(lv[(cd[i] as Int64) - (1 as Int64)].clone()));
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return arrow_write_str_col(name, v);
 }
@@ -674,40 +674,40 @@ fun arrow_write_col(name: String, c: Column): Result<ArrowWriteCol, String> {
 
 fun arrow_col_body(c: ArrowWriteCol, n: Int64, body: Vec<Int64>): Result<ArrowBodyCol, String> {
     var out: Write<Vec<Int64>> = body;
-    var null_count: Write<Int64> = 0 as Int64;
-    var i: Write<Int64> = 0 as Int64;
+    var null_count: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
     while (i < n) {
         var present: Write<Bool> = true;
-        if (c.kind == (1 as Int64)) {
+        if (c.kind == (1)) {
             match (c.ints[i]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
-        } else if (c.kind == (3 as Int64)) {
+        } else if (c.kind == (3)) {
             match (c.floats[i]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
-        } else if (c.kind == (4 as Int64)) {
+        } else if (c.kind == (4)) {
             match (c.bools[i]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
         } else {
             match (c.strs[i]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
         }
-        if (!present) {
-            null_count = null_count + (1 as Int64);
+        if (not present) {
+            null_count = null_count + (1);
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var validity_off: Write<Int64> = 0 as Int64;
-    var validity_len: Write<Int64> = 0 as Int64;
-    if (null_count > (0 as Int64)) {
-        fbw_align(&mut out, 8 as Int64);
+    var validity_off: Write<Int64> = 0;
+    var validity_len: Write<Int64> = 0;
+    if (null_count > (0)) {
+        fbw_align(borrow_mut(out), 8);
         validity_off = out.len();
-        validity_len = (n + (7 as Int64)) / (8 as Int64);
-        var b: Write<Int64> = 0 as Int64;
-        var bit: Write<Int64> = 0 as Int64;
-        var r: Write<Int64> = 0 as Int64;
+        validity_len = (n + (7)) / (8);
+        var b: Write<Int64> = 0;
+        var bit: Write<Int64> = 0;
+        var r: Write<Int64> = 0;
         while (r < n) {
             var present: Write<Bool> = true;
-            if (c.kind == (1 as Int64)) {
+            if (c.kind == (1)) {
                 match (c.ints[r]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
-            } else if (c.kind == (3 as Int64)) {
+            } else if (c.kind == (3)) {
                 match (c.floats[r]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
-            } else if (c.kind == (4 as Int64)) {
+            } else if (c.kind == (4)) {
                 match (c.bools[r]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
             } else {
                 match (c.strs[r]) { Missing::Present(x) -> { }, Missing -> { present = false; } };
@@ -715,59 +715,59 @@ fun arrow_col_body(c: ArrowWriteCol, n: Int64, body: Vec<Int64>): Result<ArrowBo
             if (present) {
                 b = b + bytes_pow2(bit);
             }
-            bit = bit + (1 as Int64);
-            if (bit == (8 as Int64)) {
+            bit = bit + (1);
+            if (bit == (8)) {
                 out.push(b);
-                b = 0 as Int64;
-                bit = 0 as Int64;
+                b = 0;
+                bit = 0;
             }
-            r = r + (1 as Int64);
+            r = r + (1);
         }
-        if (bit != (0 as Int64)) {
+        if (bit != (0)) {
             out.push(b);
         }
     }
-    var data_off: Write<Int64> = 0 as Int64;
-    var data_len: Write<Int64> = 0 as Int64;
-    var offsets_off: Write<Int64> = 0 as Int64;
-    var offsets_len: Write<Int64> = 0 as Int64;
-    if (c.kind == (1 as Int64)) {
-        fbw_align(&mut out, 8 as Int64);
+    var data_off: Write<Int64> = 0;
+    var data_len: Write<Int64> = 0;
+    var offsets_off: Write<Int64> = 0;
+    var offsets_len: Write<Int64> = 0;
+    if (c.kind == (1)) {
+        fbw_align(borrow_mut(out), 8);
         data_off = out.len();
-        i = 0 as Int64;
+        i = 0;
         while (i < n) {
             match (c.ints[i]) {
-                Missing::Present(x) -> bytes_put_i64_le(&mut out, x),
-                Missing -> bytes_put_i64_le(&mut out, 0 as Int64),
+                Missing::Present(x) -> bytes_put_i64_le(borrow_mut(out), x),
+                Missing -> bytes_put_i64_le(borrow_mut(out), 0),
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
         data_len = out.len() - data_off;
-    } else if (c.kind == (3 as Int64)) {
-        fbw_align(&mut out, 8 as Int64);
+    } else if (c.kind == (3)) {
+        fbw_align(borrow_mut(out), 8);
         data_off = out.len();
-        i = 0 as Int64;
+        i = 0;
         while (i < n) {
             match (c.floats[i]) {
                 Missing::Present(x) -> {
-                    var ok = bytes_put_f64_le(&mut out, x)?;
+                    var ok = bytes_put_f64_le(borrow_mut(out), x)?;
                 },
                 Missing -> {
-                    var ok = bytes_put_f64_le(&mut out, 0.0)?;
+                    var ok = bytes_put_f64_le(borrow_mut(out), 0.0)?;
                 },
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
         data_len = out.len() - data_off;
-    } else if (c.kind == (4 as Int64)) {
-        fbw_align(&mut out, 8 as Int64);
+    } else if (c.kind == (4)) {
+        fbw_align(borrow_mut(out), 8);
         data_off = out.len();
         var nbytes = (n + (7 as Int64)) / (8 as Int64);
-        var g: Write<Int64> = 0 as Int64;
+        var g: Write<Int64> = 0;
         while (g < nbytes) {
-            var b: Write<Int64> = 0 as Int64;
-            var j: Write<Int64> = 0 as Int64;
-            while (j < (8 as Int64)) {
+            var b: Write<Int64> = 0;
+            var j: Write<Int64> = 0;
+            while (j < (8)) {
                 var row = g * (8 as Int64) + j;
                 if (row < n) {
                     var bit: Write<Bool> = false;
@@ -779,46 +779,46 @@ fun arrow_col_body(c: ArrowWriteCol, n: Int64, body: Vec<Int64>): Result<ArrowBo
                         b = b + bytes_pow2(j);
                     }
                 }
-                j = j + (1 as Int64);
+                j = j + (1);
             }
             out.push(b);
-            g = g + (1 as Int64);
+            g = g + (1);
         }
         data_len = out.len() - data_off;
     } else {
-        fbw_align(&mut out, 8 as Int64);
+        fbw_align(borrow_mut(out), 8);
         offsets_off = out.len();
-        var off: Write<Int64> = 0 as Int64;
-        i = 0 as Int64;
+        var off: Write<Int64> = 0;
+        i = 0;
         while (i < n) {
-            bytes_put_u32_le(&mut out, off);
+            bytes_put_u32_le(borrow_mut(out), off);
             match (c.strs[i]) {
                 Missing::Present(x) -> { off = off + x.len(); },
                 Missing -> { },
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        bytes_put_u32_le(&mut out, off);
+        bytes_put_u32_le(borrow_mut(out), off);
         offsets_len = out.len() - offsets_off;
-        fbw_align(&mut out, 8 as Int64);
+        fbw_align(borrow_mut(out), 8);
         data_off = out.len();
-        i = 0 as Int64;
+        i = 0;
         while (i < n) {
             match (c.strs[i]) {
                 Missing::Present(x) -> {
-                    var k: Write<Int64> = 0 as Int64;
+                    var k: Write<Int64> = 0;
                     while (k < x.len()) {
                         out.push(x.byte_at(k));
-                        k = k + (1 as Int64);
+                        k = k + (1);
                     }
                 },
                 Missing -> { },
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
         data_len = out.len() - data_off;
     }
-    fbw_align(&mut out, 8 as Int64);
+    fbw_align(borrow_mut(out), 8);
     return Ok(ArrowBodyCol {
         body: out,
         meta: ArrowBufOut {
@@ -839,233 +839,233 @@ struct ArrowTableStart {
     size: Int64,
 }
 
-fun arrow_table_start(out: &mut Vec<Int64>, maxid: Int64, body_size: Int64, align: Int64): ArrowTableStart {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    fbw_align(&mut bout, 2 as Int64);
+fun arrow_table_start(out: MutableReference<Vec<Int64>>, maxid: Int64, body_size: Int64, align: Int64): ArrowTableStart {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    fbw_align(borrow_mut(bout), 2);
     var vt = bout.len();
     var vtsize = 4 as Int64 + (maxid + (1 as Int64)) * (2 as Int64);
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < vtsize) {
-        bout.push(0 as Int64);
-        i = i + (1 as Int64);
+        bout.push(0);
+        i = i + (1);
     }
-    fbw_align(&mut bout, align);
+    fbw_align(borrow_mut(bout), align);
     var pos = bout.len();
-    var j: Write<Int64> = 0 as Int64;
+    var j: Write<Int64> = 0;
     while (j < body_size) {
-        bout.push(0 as Int64);
-        j = j + (1 as Int64);
+        bout.push(0);
+        j = j + (1);
     }
-    fbw_set_u16(&mut bout, vt, vtsize);
-    fbw_set_u16(&mut bout, vt + (2 as Int64), body_size);
-    fbw_set_i32(&mut bout, pos, pos - vt);
-        *out = bout;
+    fbw_set_u16(borrow_mut(bout), vt, vtsize);
+    fbw_set_u16(borrow_mut(bout), vt + (2), body_size);
+    fbw_set_i32(borrow_mut(bout), pos, pos - vt);
+        out.value = bout;
     return ArrowTableStart { vt: vt, pos: pos, size: body_size };
 }
 
-fun arrow_set_field(out: &mut Vec<Int64>, t: ArrowTableStart, id: Int64, off: Int64) {
-    fbw_set_u16(out, t.vt + (4 as Int64) + id * (2 as Int64), off);
+fun arrow_set_field(out: MutableReference<Vec<Int64>>, t: ArrowTableStart, id: Int64, off: Int64) {
+    fbw_set_u16(out, t.vt + (4) + id * (2), off);
 }
 
-fun arrow_patch_uoffset(out: &mut Vec<Int64>, at: Int64, target: Int64) {
+fun arrow_patch_uoffset(out: MutableReference<Vec<Int64>>, at: Int64, target: Int64) {
     fbw_set_u32(out, at, target - at);
 }
 
-fun arrow_append_empty_type(out: &mut Vec<Int64>): Int64 {
-    var t = arrow_table_start(out, 0 as Int64 - (1 as Int64), 4 as Int64, 4 as Int64);
+fun arrow_append_empty_type(out: MutableReference<Vec<Int64>>): Int64 {
+    var t = arrow_table_start(out, 0 - (1), 4, 4);
     return t.pos;
 }
 
-fun arrow_append_int_type(out: &mut Vec<Int64>, width: Int64): Int64 {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    var t = arrow_table_start(&mut bout, 1 as Int64, 12 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 0 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 1 as Int64, 8 as Int64);
-    fbw_set_i32(&mut bout, t.pos + (4 as Int64), width);
-    fbw_set_u8(&mut bout, t.pos + (8 as Int64), 1 as Int64);
-        *out = bout;
+fun arrow_append_int_type(out: MutableReference<Vec<Int64>>, width: Int64): Int64 {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    var t = arrow_table_start(borrow_mut(bout), 1, 12, 4);
+    arrow_set_field(borrow_mut(bout), t, 0, 4);
+    arrow_set_field(borrow_mut(bout), t, 1, 8);
+    fbw_set_i32(borrow_mut(bout), t.pos + (4), width);
+    fbw_set_u8(borrow_mut(bout), t.pos + (8), 1);
+        out.value = bout;
     return t.pos;
 }
 
-fun arrow_append_float_type(out: &mut Vec<Int64>): Int64 {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    var t = arrow_table_start(&mut bout, 0 as Int64, 8 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 0 as Int64, 4 as Int64);
-    fbw_set_u8(&mut bout, t.pos + (4 as Int64), 2 as Int64);
-        *out = bout;
+fun arrow_append_float_type(out: MutableReference<Vec<Int64>>): Int64 {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    var t = arrow_table_start(borrow_mut(bout), 0, 8, 4);
+    arrow_set_field(borrow_mut(bout), t, 0, 4);
+    fbw_set_u8(borrow_mut(bout), t.pos + (4), 2);
+        out.value = bout;
     return t.pos;
 }
 
-fun arrow_append_field(out: &mut Vec<Int64>, name: String, kind: Int64, nullable: Bool): Result<Int64, String> {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    var t = arrow_table_start(&mut bout, 3 as Int64, 16 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 0 as Int64, 8 as Int64);
-    arrow_set_field(&mut bout, t, 1 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 2 as Int64, 5 as Int64);
-    arrow_set_field(&mut bout, t, 3 as Int64, 12 as Int64);
-    fbw_set_u8(&mut bout, t.pos + (4 as Int64), if (nullable) { 1 as Int64 } else { 0 as Int64 });
-    var tt: Write<Int64> = 0 as Int64;
-    if (kind == (1 as Int64)) {
-        tt = 2 as Int64;
-    } else if (kind == (3 as Int64)) {
-        tt = 3 as Int64;
-    } else if (kind == (4 as Int64)) {
-        tt = 6 as Int64;
+fun arrow_append_field(out: MutableReference<Vec<Int64>>, name: String, kind: Int64, nullable: Bool): Result<Int64, String> {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    var t = arrow_table_start(borrow_mut(bout), 3, 16, 4);
+    arrow_set_field(borrow_mut(bout), t, 0, 8);
+    arrow_set_field(borrow_mut(bout), t, 1, 4);
+    arrow_set_field(borrow_mut(bout), t, 2, 5);
+    arrow_set_field(borrow_mut(bout), t, 3, 12);
+    fbw_set_u8(borrow_mut(bout), t.pos + (4), if (nullable) { 1 } else { 0 });
+    var tt: Write<Int64> = 0;
+    if (kind == (1)) {
+        tt = 2;
+    } else if (kind == (3)) {
+        tt = 3;
+    } else if (kind == (4)) {
+        tt = 6;
     } else {
-        tt = 5 as Int64;
+        tt = 5;
     }
-    fbw_set_u8(&mut bout, t.pos + (5 as Int64), tt);
-    var name_pos = fbw_append_string(&mut bout, name);
-    arrow_patch_uoffset(&mut bout, t.pos + (8 as Int64), name_pos);
-    var type_pos: Write<Int64> = 0 as Int64;
-    if (kind == (1 as Int64)) {
-        type_pos = arrow_append_int_type(&mut bout, 64 as Int64);
-    } else if (kind == (3 as Int64)) {
-        type_pos = arrow_append_float_type(&mut bout);
+    fbw_set_u8(borrow_mut(bout), t.pos + (5), tt);
+    var name_pos = fbw_append_string(borrow_mut(bout), name);
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (8), name_pos);
+    var type_pos: Write<Int64> = 0;
+    if (kind == (1)) {
+        type_pos = arrow_append_int_type(borrow_mut(bout), 64);
+    } else if (kind == (3)) {
+        type_pos = arrow_append_float_type(borrow_mut(bout));
     } else {
-        type_pos = arrow_append_empty_type(&mut bout);
+        type_pos = arrow_append_empty_type(borrow_mut(bout));
     }
-    arrow_patch_uoffset(&mut bout, t.pos + (12 as Int64), type_pos);
-        *out = bout;
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (12), type_pos);
+        out.value = bout;
     return Ok(t.pos);
 }
 
-fun arrow_append_schema(out: &mut Vec<Int64>, cols: Vec<ArrowWriteCol>): Result<Int64, String> {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    var t = arrow_table_start(&mut bout, 1 as Int64, 8 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 1 as Int64, 4 as Int64);
-    fbw_align(&mut bout, 4 as Int64);
+fun arrow_append_schema(out: MutableReference<Vec<Int64>>, cols: Vec<ArrowWriteCol>): Result<Int64, String> {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    var t = arrow_table_start(borrow_mut(bout), 1, 8, 4);
+    arrow_set_field(borrow_mut(bout), t, 1, 4);
+    fbw_align(borrow_mut(bout), 4);
     var vecpos = bout.len();
-    fbw_push_u32(&mut bout, cols.len());
-    var i: Write<Int64> = 0 as Int64;
+    fbw_push_u32(borrow_mut(bout), cols.len());
+    var i: Write<Int64> = 0;
     while (i < cols.len()) {
-        bout.push(0 as Int64);
-        bout.push(0 as Int64);
-        bout.push(0 as Int64);
-        bout.push(0 as Int64);
-        i = i + (1 as Int64);
+        bout.push(0);
+        bout.push(0);
+        bout.push(0);
+        bout.push(0);
+        i = i + (1);
     }
-    i = 0 as Int64;
+    i = 0;
     while (i < cols.len()) {
         var c = cols[i];
-        var fp = arrow_append_field(&mut bout, c.name.clone(), c.kind, c.optional)?;
-        arrow_patch_uoffset(&mut bout, vecpos + (4 as Int64) + i * (4 as Int64), fp);
-        i = i + (1 as Int64);
+        var fp = arrow_append_field(borrow_mut(bout), c.name.clone(), c.kind, c.optional)?;
+        arrow_patch_uoffset(borrow_mut(bout), vecpos + (4) + i * (4), fp);
+        i = i + (1);
     }
-    arrow_patch_uoffset(&mut bout, t.pos + (4 as Int64), vecpos);
-        *out = bout;
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (4), vecpos);
+        out.value = bout;
     return Ok(t.pos);
 }
 
-fun arrow_append_record_batch(out: &mut Vec<Int64>, nrows: Int64, nodes: Vec<ArrowNodeOut>, buffers: Vec<ArrowBufferOut>): Result<Int64, String> {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    var t = arrow_table_start(&mut bout, 2 as Int64, 24 as Int64, 8 as Int64);
-    arrow_set_field(&mut bout, t, 0 as Int64, 8 as Int64);
-    arrow_set_field(&mut bout, t, 1 as Int64, 16 as Int64);
-    arrow_set_field(&mut bout, t, 2 as Int64, 20 as Int64);
-    fbw_set_i64(&mut bout, t.pos + (8 as Int64), nrows);
-    fbw_align(&mut bout, 8 as Int64);
+fun arrow_append_record_batch(out: MutableReference<Vec<Int64>>, nrows: Int64, nodes: Vec<ArrowNodeOut>, buffers: Vec<ArrowBufferOut>): Result<Int64, String> {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    var t = arrow_table_start(borrow_mut(bout), 2, 24, 8);
+    arrow_set_field(borrow_mut(bout), t, 0, 8);
+    arrow_set_field(borrow_mut(bout), t, 1, 16);
+    arrow_set_field(borrow_mut(bout), t, 2, 20);
+    fbw_set_i64(borrow_mut(bout), t.pos + (8), nrows);
+    fbw_align(borrow_mut(bout), 8);
     var npos = bout.len();
-    fbw_push_u32(&mut bout, nodes.len());
-    var i: Write<Int64> = 0 as Int64;
+    fbw_push_u32(borrow_mut(bout), nodes.len());
+    var i: Write<Int64> = 0;
     while (i < nodes.len()) {
-        fbw_push_i64(&mut bout, nodes[i].length);
-        fbw_push_i64(&mut bout, nodes[i].null_count);
-        i = i + (1 as Int64);
+        fbw_push_i64(borrow_mut(bout), nodes[i].length);
+        fbw_push_i64(borrow_mut(bout), nodes[i].null_count);
+        i = i + (1);
     }
-    arrow_patch_uoffset(&mut bout, t.pos + (16 as Int64), npos);
-    fbw_align(&mut bout, 8 as Int64);
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (16), npos);
+    fbw_align(borrow_mut(bout), 8);
     var bpos = bout.len();
-    fbw_push_u32(&mut bout, buffers.len());
-    i = 0 as Int64;
+    fbw_push_u32(borrow_mut(bout), buffers.len());
+    i = 0;
     while (i < buffers.len()) {
-        fbw_push_i64(&mut bout, buffers[i].offset);
-        fbw_push_i64(&mut bout, buffers[i].length);
-        i = i + (1 as Int64);
+        fbw_push_i64(borrow_mut(bout), buffers[i].offset);
+        fbw_push_i64(borrow_mut(bout), buffers[i].length);
+        i = i + (1);
     }
-    arrow_patch_uoffset(&mut bout, t.pos + (20 as Int64), bpos);
-        *out = bout;
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (20), bpos);
+        out.value = bout;
     return Ok(t.pos);
 }
 
-fun arrow_append_message(out: &mut Vec<Int64>, body_len: Int64, nrows: Int64, nodes: Vec<ArrowNodeOut>, buffers: Vec<ArrowBufferOut>): Result<Int64, String> {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    var t = arrow_table_start(&mut bout, 3 as Int64, 24 as Int64, 8 as Int64);
-    arrow_set_field(&mut bout, t, 1 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 2 as Int64, 16 as Int64);
-    arrow_set_field(&mut bout, t, 3 as Int64, 8 as Int64);
-    fbw_set_u8(&mut bout, t.pos + (4 as Int64), 3 as Int64);
-    fbw_set_i64(&mut bout, t.pos + (8 as Int64), body_len);
-    var rb = arrow_append_record_batch(&mut bout, nrows, nodes, buffers)?;
-    arrow_patch_uoffset(&mut bout, t.pos + (16 as Int64), rb);
-        *out = bout;
+fun arrow_append_message(out: MutableReference<Vec<Int64>>, body_len: Int64, nrows: Int64, nodes: Vec<ArrowNodeOut>, buffers: Vec<ArrowBufferOut>): Result<Int64, String> {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    var t = arrow_table_start(borrow_mut(bout), 3, 24, 8);
+    arrow_set_field(borrow_mut(bout), t, 1, 4);
+    arrow_set_field(borrow_mut(bout), t, 2, 16);
+    arrow_set_field(borrow_mut(bout), t, 3, 8);
+    fbw_set_u8(borrow_mut(bout), t.pos + (4), 3);
+    fbw_set_i64(borrow_mut(bout), t.pos + (8), body_len);
+    var rb = arrow_append_record_batch(borrow_mut(bout), nrows, nodes, buffers)?;
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (16), rb);
+        out.value = bout;
     return Ok(t.pos);
 }
 
-fun arrow_append_footer(out: &mut Vec<Int64>, cols: Vec<ArrowWriteCol>, block_offset: Int64, block_meta_len: Int64, block_body_len: Int64): Result<Int64, String> {
-    var bout: Write<Vec<Int64>> = (*out).clone();
-    var t = arrow_table_start(&mut bout, 3 as Int64, 12 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 1 as Int64, 4 as Int64);
-    arrow_set_field(&mut bout, t, 3 as Int64, 8 as Int64);
-    var sp = arrow_append_schema(&mut bout, cols)?;
-    arrow_patch_uoffset(&mut bout, t.pos + (4 as Int64), sp);
-    fbw_align(&mut bout, 8 as Int64);
+fun arrow_append_footer(out: MutableReference<Vec<Int64>>, cols: Vec<ArrowWriteCol>, block_offset: Int64, block_meta_len: Int64, block_body_len: Int64): Result<Int64, String> {
+    var bout: Write<Vec<Int64>> = (out.value).clone();
+    var t = arrow_table_start(borrow_mut(bout), 3, 12, 4);
+    arrow_set_field(borrow_mut(bout), t, 1, 4);
+    arrow_set_field(borrow_mut(bout), t, 3, 8);
+    var sp = arrow_append_schema(borrow_mut(bout), cols)?;
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (4), sp);
+    fbw_align(borrow_mut(bout), 8);
     var bpos = bout.len();
-    fbw_push_u32(&mut bout, 1 as Int64);
-    fbw_push_i64(&mut bout, block_offset);
-    fbw_push_i32(&mut bout, block_meta_len);
-    fbw_push_u32(&mut bout, 0 as Int64);
-    fbw_push_i64(&mut bout, block_body_len);
-    arrow_patch_uoffset(&mut bout, t.pos + (8 as Int64), bpos);
-        *out = bout;
+    fbw_push_u32(borrow_mut(bout), 1);
+    fbw_push_i64(borrow_mut(bout), block_offset);
+    fbw_push_i32(borrow_mut(bout), block_meta_len);
+    fbw_push_u32(borrow_mut(bout), 0);
+    fbw_push_i64(borrow_mut(bout), block_body_len);
+    arrow_patch_uoffset(borrow_mut(bout), t.pos + (8), bpos);
+        out.value = bout;
     return Ok(t.pos);
 }
 
 fun arrow_message_meta(body_len: Int64, nrows: Int64, nodes: Vec<ArrowNodeOut>, buffers: Vec<ArrowBufferOut>): Result<String, String> {
     var out: Write<Vec<Int64>> = vec![];
-    fbw_push_u32(&mut out, 0 as Int64);
-    var msg = arrow_append_message(&mut out, body_len, nrows, nodes, buffers)?;
-    fbw_set_u32(&mut out, 0 as Int64, msg);
+    fbw_push_u32(borrow_mut(out), 0);
+    var msg = arrow_append_message(borrow_mut(out), body_len, nrows, nodes, buffers)?;
+    fbw_set_u32(borrow_mut(out), 0, msg);
     return fbw_finish(out);
 }
 
 fun arrow_footer_meta(cols: Vec<ArrowWriteCol>, block_offset: Int64, block_meta_len: Int64, block_body_len: Int64): Result<String, String> {
     var out: Write<Vec<Int64>> = vec![];
-    fbw_push_u32(&mut out, 0 as Int64);
-    var f = arrow_append_footer(&mut out, cols, block_offset, block_meta_len, block_body_len)?;
-    fbw_set_u32(&mut out, 0 as Int64, f);
+    fbw_push_u32(borrow_mut(out), 0);
+    var f = arrow_append_footer(borrow_mut(out), cols, block_offset, block_meta_len, block_body_len)?;
+    fbw_set_u32(borrow_mut(out), 0, f);
     return fbw_finish(out);
 }
 
-fun arrow_append_vec(out: &mut Vec<Int64>, v: Vec<Int64>) {
-    var i: Write<Int64> = 0 as Int64;
+fun arrow_append_vec(out: MutableReference<Vec<Int64>>, v: Vec<Int64>) {
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
-        (*out).push(v[i]);
-        i = i + (1 as Int64);
+        (out.value).push(v[i]);
+        i = i + (1);
     }
 }
 
-pub fun write_arrow(f: &TypedFrame, path: String): Result<Int64, String> {
+pub fun write_arrow(f: Reference<TypedFrame>, path: String): Result<Int64, String> {
     var names = tf_names(f);
     var nrows = tf_nrows(f);
     fail_if(names.len() > arrow_max_cols(), "arrow: too many columns")?;
-    fail_if(nrows < (0 as Int64) || nrows > arrow_max_rows(), "arrow: too many rows")?;
+    fail_if(nrows < (0) or nrows > arrow_max_rows(), "arrow: too many rows")?;
     var wcols: Write<Vec<ArrowWriteCol>> = vec![];
     var empty_int: Write<Vec<Missing<Int64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < names.len()) {
         var c = tf_col_at(f, i);
         var cok = match (c) { Some(v) -> true, None -> false, };
-        fail_if(!cok, "arrow: missing column")?;
+        fail_if(not cok, "arrow: missing column")?;
         var col = match (tf_col_at(f, i)) { Some(v) -> v, None -> Column::Int(empty_int) };
         var wc = arrow_write_col(names[i].clone(), col)?;
         wcols.push(wc);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var body: Write<Vec<Int64>> = vec![];
     var metas: Write<Vec<ArrowBufOut>> = vec![];
     var nodes: Write<Vec<ArrowNodeOut>> = vec![];
-    i = 0 as Int64;
+    i = 0;
     while (i < wcols.len()) {
         var c = wcols[i];
         var bc = arrow_col_body(c, nrows, body)?;
@@ -1074,36 +1074,36 @@ pub fun write_arrow(f: &TypedFrame, path: String): Result<Int64, String> {
         body = bc.body;
         metas.push(m);
         nodes.push(ArrowNodeOut { length: nrows, null_count: nc });
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var buffers: Write<Vec<ArrowBufferOut>> = vec![];
-    i = 0 as Int64;
+    i = 0;
     while (i < wcols.len()) {
         var m = metas[i];
         buffers.push(ArrowBufferOut { offset: m.validity_off, length: m.validity_len });
-        if (wcols[i].kind == (5 as Int64)) {
+        if (wcols[i].kind == (5)) {
             buffers.push(ArrowBufferOut { offset: m.offsets_off, length: m.offsets_len });
             buffers.push(ArrowBufferOut { offset: m.data_off, length: m.data_len });
         } else {
             buffers.push(ArrowBufferOut { offset: m.data_off, length: m.data_len });
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var meta = arrow_message_meta(body.len(), nrows, nodes, buffers)?;
     var file: Write<Vec<Int64>> = vec![];
-    fbw_append_bytes(&mut file, "ARROW1".clone());
-    fbw_push_u16(&mut file, 0 as Int64);
+    fbw_append_bytes(borrow_mut(file), "ARROW1".clone());
+    fbw_push_u16(borrow_mut(file), 0);
     var block_offset = file.len();
-    fbw_push_u32(&mut file, 4294967295 as Int64);
-    fbw_push_u32(&mut file, meta.len());
-    fbw_append_bytes(&mut file, meta.clone());
-    fbw_align(&mut file, 8 as Int64);
+    fbw_push_u32(borrow_mut(file), 4294967295);
+    fbw_push_u32(borrow_mut(file), meta.len());
+    fbw_append_bytes(borrow_mut(file), meta.clone());
+    fbw_align(borrow_mut(file), 8);
     var block_meta_len = file.len() - block_offset;
-    arrow_append_vec(&mut file, body);
+    arrow_append_vec(borrow_mut(file), body);
     var footer = arrow_footer_meta(wcols, block_offset, block_meta_len, file.len() - block_offset - block_meta_len)?;
-    fbw_append_bytes(&mut file, footer.clone());
-    fbw_push_u32(&mut file, footer.len());
-    fbw_append_bytes(&mut file, "ARROW1".clone());
+    fbw_append_bytes(borrow_mut(file), footer.clone());
+    fbw_push_u32(borrow_mut(file), footer.len());
+    fbw_append_bytes(borrow_mut(file), "ARROW1".clone());
     fail_if(file.len() > arrow_max_file(), "arrow: file exceeds cap")?;
     var data = fbw_finish(file)?;
     return write_file(path, data);

@@ -41,17 +41,17 @@ struct RightIndex {
 }
 
 fun vec_contains(v: Vec<String>, s: String): Bool {
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         if (v[i] == s) {
             return true;
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
-fun key_kind(f: &TypedFrame, name: String): String {
+fun key_kind(f: Reference<TypedFrame>, name: String): String {
     var k = tf_kind(f, name);
     match (k) {
         Some(v) -> v,
@@ -59,15 +59,15 @@ fun key_kind(f: &TypedFrame, name: String): String {
     }
 }
 
-fun validate_keys(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<Bool, String> {
+fun validate_keys(left: Reference<TypedFrame>, lkeys: Vec<String>, right: Reference<TypedFrame>, rkeys: Vec<String>): Result<Bool, String> {
     if (lkeys.len() != rkeys.len()) {
         return Err("typed join: key count mismatch");
     }
-    if (lkeys.len() == (0 as Int64)) {
+    if (lkeys.len() == (0)) {
         return Err("typed join: at least one key is required");
     }
     var lseen = StringIndex::new();
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < lkeys.len()) {
         if (key_kind(left, lkeys[i].clone()) == "") {
             return Err("typed join: left key column not found: " + lkeys[i].clone());
@@ -76,10 +76,10 @@ fun validate_keys(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rke
         if (p != i) {
             return Err("typed join: duplicate left key: " + lkeys[i].clone());
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var rseen = StringIndex::new();
-    i = 0 as Int64;
+    i = 0;
     while (i < rkeys.len()) {
         if (key_kind(right, rkeys[i].clone()) == "") {
             return Err("typed join: right key column not found: " + rkeys[i].clone());
@@ -88,75 +88,75 @@ fun validate_keys(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rke
         if (p != i) {
             return Err("typed join: duplicate right key: " + rkeys[i].clone());
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    i = 0 as Int64;
+    i = 0;
     while (i < lkeys.len()) {
         var lk = key_kind(left, lkeys[i].clone());
         var rk = key_kind(right, rkeys[i].clone());
         if (lk != rk) {
             return Err("typed join: key type mismatch: " + lkeys[i].clone() + " " + lk + " vs " + rkeys[i].clone() + " " + rk);
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(true);
 }
 
-fun build_key_table(f: &TypedFrame, keys: Vec<String>): Result<KeyTable, String> {
+fun build_key_table(f: Reference<TypedFrame>, keys: Vec<String>): Result<KeyTable, String> {
     var token_cols: Write<Vec<Vec<String>>> = vec![];
-    var k: Write<Int64> = 0 as Int64;
+    var k: Write<Int64> = 0;
     while (k < keys.len()) {
         var c = tf_require_col(f, keys[k].clone())?;
         token_cols.push(col_key_tokens(c));
-        k = k + (1 as Int64);
+        k = k + (1);
     }
     var missing: Write<Vec<Bool>> = vec![];
     var n = tf_nrows(f);
-    var r: Write<Int64> = 0 as Int64;
+    var r: Write<Int64> = 0;
     while (r < n) {
         var miss: Write<Bool> = false;
-        k = 0 as Int64;
+        k = 0;
         while (k < token_cols.len()) {
             if (token_cols[k][r] == "M") {
                 miss = true;
             }
-            k = k + (1 as Int64);
+            k = k + (1);
         }
         missing.push(miss);
-        r = r + (1 as Int64);
+        r = r + (1);
     }
     return Ok(KeyTable { keys: keys, missing: missing });
 }
 
-fun row_key(f: &TypedFrame, keys: Vec<String>, row: Int64): Result<String, String> {
+fun row_key(f: Reference<TypedFrame>, keys: Vec<String>, row: Int64): Result<String, String> {
     var s: Write<String> = "";
-    var k: Write<Int64> = 0 as Int64;
+    var k: Write<Int64> = 0;
     while (k < keys.len()) {
         var c = tf_require_col(f, keys[k].clone())?;
         var toks = col_key_tokens(c);
-        if (row < (0 as Int64) || row >= toks.len()) {
+        if (row < (0) or row >= toks.len()) {
             return Err("typed join: row out of range");
         }
         var t = toks[row].clone();
         s = s + to_string(t.len()) + ":" + t;
-        k = k + (1 as Int64);
+        k = k + (1);
     }
     return Ok(s);
 }
 
-fun build_right_index(right: &TypedFrame, rkeys: Vec<String>, kt: &KeyTable): Result<RightIndex, String> {
+fun build_right_index(right: Reference<TypedFrame>, rkeys: Vec<String>, kt: Reference<KeyTable>): Result<RightIndex, String> {
     var idx = StringIndex::new();
     var heads: Write<Vec<Int64>> = vec![];
     var tails: Write<Vec<Int64>> = vec![];
     var next: Write<Vec<Int64>> = vec![];
-    var r: Write<Int64> = 0 as Int64;
+    var r: Write<Int64> = 0;
     while (r < tf_nrows(right)) {
-        next.push(0 - (1 as Int64));
-        r = r + (1 as Int64);
+        next.push(0 - (1));
+        r = r + (1);
     }
-    r = 0 as Int64;
+    r = 0;
     while (r < tf_nrows(right)) {
-        if (!kt.missing[r]) {
+        if (not kt.missing[r]) {
             var key = row_key(right, rkeys.clone(), r)?;
             var g = idx.get_or_insert(key);
             if (g == heads.len()) {
@@ -167,142 +167,142 @@ fun build_right_index(right: &TypedFrame, rkeys: Vec<String>, kt: &KeyTable): Re
                 tails[g] = r;
             }
         }
-        r = r + (1 as Int64);
+        r = r + (1);
     }
     return Ok(RightIndex { ids: idx, heads: heads, tails: tails, next: next });
 }
 
-fun output_names(left: &TypedFrame, right: &TypedFrame, rkeys: Vec<String>): Result<Vec<String>, String> {
+fun output_names(left: Reference<TypedFrame>, right: Reference<TypedFrame>, rkeys: Vec<String>): Result<Vec<String>, String> {
     var names = left.names.clone();
     var used = StringIndex::new();
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < names.len()) {
         var p0 = used.get_or_insert(names[i].clone());
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var j: Write<Int64> = 0 as Int64;
+    var j: Write<Int64> = 0;
     while (j < right.names.len()) {
         var base = right.names[j].clone();
-        if (!vec_contains(rkeys.clone(), base.clone())) {
+        if (not vec_contains(rkeys.clone(), base.clone())) {
             var cand: Write<String> = base.clone();
             if (used.contains(cand.clone())) {
                 cand = base.clone() + "_right";
-                var n: Write<Int64> = 2 as Int64;
+                var n: Write<Int64> = 2;
                 while (used.contains(cand.clone())) {
                     cand = base.clone() + "_" + to_string(n);
-                    n = n + (1 as Int64);
+                    n = n + (1);
                 }
             }
             names.push(cand.clone());
             var p1 = used.get_or_insert(cand);
         }
-        j = j + (1 as Int64);
+        j = j + (1);
     }
     return Ok(names);
 }
 
-fun build_output_columns(left: &TypedFrame, right: &TypedFrame, rkeys: Vec<String>, lrows: Vec<Int64>, rrows: Vec<Int64>): Vec<Column> {
+fun build_output_columns(left: Reference<TypedFrame>, right: Reference<TypedFrame>, rkeys: Vec<String>, lrows: Vec<Int64>, rrows: Vec<Int64>): Vec<Column> {
     var cols: Write<Vec<Column>> = vec![];
-    var c: Write<Int64> = 0 as Int64;
+    var c: Write<Int64> = 0;
     while (c < left.names.len()) {
         var b: Write<ColBuild> = col_builder(left.cols[c]);
-        var o: Write<Int64> = 0 as Int64;
+        var o: Write<Int64> = 0;
         while (o < lrows.len()) {
-            if (lrows[o] >= (0 as Int64)) {
-                col_build_push(&mut b, left.cols[c], lrows[o]);
+            if (lrows[o] >= (0)) {
+                col_build_push(borrow_mut(b), left.cols[c], lrows[o]);
             } else {
-                col_build_push_missing(&mut b);
+                col_build_push_missing(borrow_mut(b));
             }
-            o = o + (1 as Int64);
+            o = o + (1);
         }
         cols.push(col_build_finish(b));
-        c = c + (1 as Int64);
+        c = c + (1);
     }
-    var j: Write<Int64> = 0 as Int64;
+    var j: Write<Int64> = 0;
     while (j < right.names.len()) {
-        if (!vec_contains(rkeys.clone(), right.names[j].clone())) {
+        if (not vec_contains(rkeys.clone(), right.names[j].clone())) {
             var b: Write<ColBuild> = col_builder(right.cols[j]);
-            var o: Write<Int64> = 0 as Int64;
+            var o: Write<Int64> = 0;
             while (o < rrows.len()) {
-                if (rrows[o] >= (0 as Int64)) {
-                    col_build_push(&mut b, right.cols[j], rrows[o]);
+                if (rrows[o] >= (0)) {
+                    col_build_push(borrow_mut(b), right.cols[j], rrows[o]);
                 } else {
-                    col_build_push_missing(&mut b);
+                    col_build_push_missing(borrow_mut(b));
                 }
-                o = o + (1 as Int64);
+                o = o + (1);
             }
             cols.push(col_build_finish(b));
         }
-        j = j + (1 as Int64);
+        j = j + (1);
     }
     return cols;
 }
 
-fun join_core(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>, kind: JoinKind): Result<TypedJoinResult, String> {
+fun join_core(left: Reference<TypedFrame>, lkeys: Vec<String>, right: Reference<TypedFrame>, rkeys: Vec<String>, kind: JoinKind): Result<TypedJoinResult, String> {
     validate_keys(left, lkeys.clone(), right, rkeys.clone())?;
     var kind_code = match (kind) { JoinKind::Inner -> 0 as Int64, JoinKind::Left -> 1 as Int64, JoinKind::Right -> 2 as Int64, JoinKind::Full -> 3 as Int64, };
     var lkt = build_key_table(left, lkeys.clone())?;
     var rkt = build_key_table(right, rkeys.clone())?;
-    var ridx = build_right_index(right, rkeys.clone(), &rkt)?;
+    var ridx = build_right_index(right, rkeys.clone(), borrow(rkt))?;
     var onames = output_names(left, right, rkeys.clone())?;
     var out_lrows: Write<Vec<Int64>> = vec![];
     var out_rrows: Write<Vec<Int64>> = vec![];
     var right_matched: Write<Vec<Bool>> = vec![];
-    var q: Write<Int64> = 0 as Int64;
+    var q: Write<Int64> = 0;
     while (q < tf_nrows(right)) {
         right_matched.push(false);
-        q = q + (1 as Int64);
+        q = q + (1);
     }
-    var matched: Write<Int64> = 0 as Int64;
-    var left_only: Write<Int64> = 0 as Int64;
-    var right_only: Write<Int64> = 0 as Int64;
-    var out_rows: Write<Int64> = 0 as Int64;
-    var lrow: Write<Int64> = 0 as Int64;
+    var matched: Write<Int64> = 0;
+    var left_only: Write<Int64> = 0;
+    var right_only: Write<Int64> = 0;
+    var out_rows: Write<Int64> = 0;
+    var lrow: Write<Int64> = 0;
     while (lrow < tf_nrows(left)) {
-        var gid: Write<Int64> = 0 - (1 as Int64);
+        var gid: Write<Int64> = 0 - (1);
         var has_group: Write<Bool> = false;
-        if (!lkt.missing[lrow]) {
+        if (not lkt.missing[lrow]) {
             var key = row_key(left, lkeys.clone(), lrow)?;
             var found = ridx.ids.get(key);
             var have = match (found) { Some(v) -> true, None -> false, };
             if (have) {
-                gid = match (ridx.ids.get(row_key(left, lkeys.clone(), lrow)?)) { Some(v) -> v, None -> 0 - (1 as Int64), };
+                gid = match (ridx.ids.get(row_key(left, lkeys.clone(), lrow)?)) { Some(v) -> v, None -> 0 - (1), };
                 has_group = true;
             }
         }
         if (has_group) {
             var rr: Write<Int64> = ridx.heads[gid];
             var any: Write<Bool> = false;
-            while (rr >= (0 as Int64)) {
+            while (rr >= (0)) {
                 any = true;
                 out_lrows.push(lrow);
                 out_rrows.push(rr);
                 right_matched[rr] = true;
-                matched = matched + (1 as Int64);
+                matched = matched + (1);
                 rr = ridx.next[rr];
             }
-            if (!any) {
-                left_only = left_only + (1 as Int64);
+            if (not any) {
+                left_only = left_only + (1);
             }
         } else {
-            left_only = left_only + (1 as Int64);
-            if (kind_code == (1 as Int64) || kind_code == (3 as Int64)) {
+            left_only = left_only + (1);
+            if (kind_code == (1) or kind_code == (3)) {
                 out_lrows.push(lrow);
-                out_rrows.push(0 - (1 as Int64));
+                out_rrows.push(0 - (1));
             }
         }
-        lrow = lrow + (1 as Int64);
+        lrow = lrow + (1);
     }
-    var rr2: Write<Int64> = 0 as Int64;
+    var rr2: Write<Int64> = 0;
     while (rr2 < tf_nrows(right)) {
-        if (!right_matched[rr2]) {
-            right_only = right_only + (1 as Int64);
-            if (kind_code == (2 as Int64) || kind_code == (3 as Int64)) {
-                out_lrows.push(0 - (1 as Int64));
+        if (not right_matched[rr2]) {
+            right_only = right_only + (1);
+            if (kind_code == (2) or kind_code == (3)) {
+                out_lrows.push(0 - (1));
                 out_rrows.push(rr2);
             }
         }
-        rr2 = rr2 + (1 as Int64);
+        rr2 = rr2 + (1);
     }
     out_rows = out_lrows.len();
     var ocols = build_output_columns(left, right, rkeys.clone(), out_lrows, out_rrows);
@@ -311,26 +311,26 @@ fun join_core(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: 
     return Ok(TypedJoinResult { frame: frame, audit: audit });
 }
 
-pub fun tf_join_inner(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+pub fun tf_join_inner(left: Reference<TypedFrame>, lkeys: Vec<String>, right: Reference<TypedFrame>, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Inner);
 }
 
-pub fun tf_join_left(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+pub fun tf_join_left(left: Reference<TypedFrame>, lkeys: Vec<String>, right: Reference<TypedFrame>, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Left);
 }
 
-pub fun tf_join_right(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+pub fun tf_join_right(left: Reference<TypedFrame>, lkeys: Vec<String>, right: Reference<TypedFrame>, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Right);
 }
 
-pub fun tf_join_full(left: &TypedFrame, lkeys: Vec<String>, right: &TypedFrame, rkeys: Vec<String>): Result<TypedJoinResult, String> {
+pub fun tf_join_full(left: Reference<TypedFrame>, lkeys: Vec<String>, right: Reference<TypedFrame>, rkeys: Vec<String>): Result<TypedJoinResult, String> {
     return join_core(left, lkeys, right, rkeys, JoinKind::Full);
 }
 
-pub fun tf_join_frame(r: &TypedJoinResult): TypedFrame {
-    return tf_clone(&r.frame);
+pub fun tf_join_frame(r: Reference<TypedJoinResult>): TypedFrame {
+    return tf_clone(borrow(r.frame));
 }
 
-pub fun tf_join_audit_summary(r: &TypedJoinResult): String {
-    return audit_summary(&r.audit);
+pub fun tf_join_audit_summary(r: Reference<TypedJoinResult>): String {
+    return audit_summary(borrow(r.audit));
 }

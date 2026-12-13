@@ -39,7 +39,7 @@ Gap: `stdlib/model.cremona` has `Formula` (`model.cremona:23`), `model_frame`
 3. No core changes. No EBNF change.
 
 Risks: none structural. `names` alignment between fit and new frame is by
-position (document; R matches by name — note as limitation).
+position (document; R matches by name - note as limitation).
 
 ---
 
@@ -54,7 +54,7 @@ unsuffixed literals can adopt (Rust precedent; sound; no mode change).
 
 1. `S`, numeric `BinOp::Add | Sub` arm (~`S:6470-6495`) and `BinOp::Mul |
    Div` arm (~`S:6495-6520`): when exactly one side is an unsuffixed
-   integer/float literal (`Self::is_dimless_literal` exists — reuse it) and
+   integer/float literal (`Self::is_dimless_literal` exists - reuse it) and
    the other side is `Int32|Int64|Float64`, coerce the LITERAL side to the
    other's type instead of erroring. Suffixed literals (`1i32` → Cast node,
    Batch C1) keep erroring on mismatch (explicit means explicit).
@@ -66,13 +66,13 @@ unsuffixed literals can adopt (Rust precedent; sound; no mode change).
    - Update the help text on the remaining error to mention pinning:
      `"unsuffixed literals adopt the other side; suffixed literals and variables convert explicitly"`.
 2. Fixtures: `arith_literal_pin.cremona` (`1 + (2 as Int64)`, `2.0 * (3 as
-   Int64)`... note `2.0` Float64 vs Int64 still errors — pinning is
+   Int64)`... note `2.0` Float64 vs Int64 still errors - pinning is
    int-literal-to-int/float and float-literal-to-float only; mixed
    int-literal with Float64 side pins to Float64, allowed). Reject fixtures:
    `1i32 + (2 as Int64)` still E0201; `x + y` mismatched vars still E0201.
 3. Unit tests in `crates/cremona_core/tests/front_end.rs` for each case.
 
-Risks: `is_dimless_literal` coverage (literals in parens/casts?) — read it
+Risks: `is_dimless_literal` coverage (literals in parens/casts?) - read it
 during implementation; restrict to direct literals on v1, document.
 
 ---
@@ -97,13 +97,13 @@ match exactly. R recycles length-1 (and warns on fractional recycling).
 3. Fixtures: pass (equal, scalar-length) + trap fixture (`[1,2] + [1,2,3]`
    → abort, `.exit -1` sidecar) + Python oracle for values.
 
-Risks: kernel lookup by instantiation — follow the existing `has_inst` /
+Risks: kernel lookup by instantiation - follow the existing `has_inst` /
 `emit_vec_fns` pattern; audit every Vec kernel call site for the new length
 contract (grep `vvec_.*_add\|vvec_.*_mul` in `C`).
 
 ---
 
-## R3: formula depth — `*`, `:`, `I()`, `.` (stdlib only)
+## R3: formula depth - `*`, `:`, `I()`, `.` (stdlib only)
 
 Gap: `Formula { response, terms }` (`model.cremona:23`) and `formula_parse`
 (`:29`, splits on `~` then `+` only).
@@ -112,10 +112,10 @@ Gap: `Formula { response, terms }` (`model.cremona:23`) and `formula_parse`
 
 1. `stdlib/model.cremona`:
    - Extend `Formula` with `interactions: Vec<(String, String)>` (for `*`
-     and `:`) — keep `terms` for plain effects (backward compatible).
+     and `:`) - keep `terms` for plain effects (backward compatible).
    - `formula_parse`: handle `a*b` → terms `[a, b]` + interaction `(a,b)`;
      `a:b` → interaction only; `I(expr)` → literal term (passed through,
-     evaluated as a column expression — document limits); `.` → all columns
+     evaluated as a column expression - document limits); `.` → all columns
      except response (needs the frame: resolve at `model_frame` time, so
      keep `.` unexpanded in `Formula` and expand in `model_frame` via
      `frame_names`).

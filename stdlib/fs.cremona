@@ -51,3 +51,255 @@ pub fun rename(src: String, dst: String): Result<Int64, String> {
 pub fun chdir(path: String): Result<Int64, String> {
     return fs_chdir(path);
 }
+
+// --- Typed paths (pathlib-style; String APIs above stay supported) ---
+
+pub struct Path {
+    s: String,
+}
+
+pub fun path_of(s: String): Path {
+    return Path { s: s };
+}
+
+pub fun path_str(p: Reference<Path>): String {
+    return (p.value).s.clone();
+}
+
+fun strip_trailing_slashes(s: String): String {
+    var end: Write<Int64> = s.len();
+    while (end > 1 and s.slice(end - 1, end) == "/") {
+        end = end - 1;
+    }
+    return s.slice(0, end);
+}
+
+fun strip_leading_slashes(s: String): String {
+    var start: Write<Int64> = 0;
+    while (start < s.len() and s.slice(start, start + 1) == "/") {
+        start = start + 1;
+    }
+    return s.slice(start, s.len());
+}
+
+pub fun path_join(a: Reference<Path>, b: Reference<Path>): Path {
+    var left = strip_trailing_slashes((a.value).s.clone());
+    var right = strip_leading_slashes((b.value).s.clone());
+    if (left.len() == 0) {
+        return Path { s: right };
+    }
+    if (right.len() == 0) {
+        return Path { s: left };
+    }
+    return Path { s: left + "/" + right };
+}
+
+fun last_slash(s: Reference<String>): Int64 {
+    var i: Write<Int64> = (s.value).len() - 1;
+    while (i >= 0) {
+        if ((s.value).slice(i, i + 1) == "/") {
+            return i;
+        }
+        i = i - 1;
+    }
+    return -1;
+}
+
+pub fun path_parent(p: Reference<Path>): Option<Path> {
+    var s = strip_trailing_slashes((p.value).s.clone());
+    var idx = last_slash(borrow(s));
+    if (idx < 0) {
+        return None;
+    }
+    if (idx == 0) {
+        return Some(Path { s: "/".clone() });
+    }
+    return Some(Path { s: s.slice(0, idx) });
+}
+
+pub fun path_file_name(p: Reference<Path>): Option<String> {
+    var s = strip_trailing_slashes((p.value).s.clone());
+    if (s.len() == 0) {
+        return None;
+    }
+    var idx = last_slash(borrow(s));
+    if (idx < 0) {
+        return Some(s);
+    }
+    var name = s.slice(idx + 1, s.len());
+    if (name.len() == 0) {
+        return None;
+    }
+    return Some(name);
+}
+
+pub fun path_extension(p: Reference<Path>): Option<String> {
+    let Some(name) = path_file_name(p) else {
+        return None;
+    };
+    var i: Write<Int64> = name.len() - 1;
+    while (i > 0) {
+        if (name.slice(i, i + 1) == ".") {
+            return Some(name.slice(i + 1, name.len()));
+        }
+        i = i - 1;
+    }
+    return None;
+}
+
+pub fun exists_path(p: Reference<Path>): Bool {
+    return fs_exists((p.value).s.clone());
+}
+
+pub fun is_file_path(p: Reference<Path>): Bool {
+    return fs_is_file((p.value).s.clone());
+}
+
+pub fun is_dir_path(p: Reference<Path>): Bool {
+    return fs_is_dir((p.value).s.clone());
+}
+
+// --- Atomic write + error context ---
+
+/// Write to `path + ".tmp-cremona"` then rename over `path`, so a
+/// crash or error mid-write leaves the previous file intact
+/// (the tempfile + `os.replace` pattern). Not fsynced.
+pub fun write_file_atomic(path: String, content: String): Result<Int64, String> {
+    var tmp = path.clone() + ".tmp-cremona";
+    var written = write_file(tmp.clone(), content)?;
+    rename(tmp, path)?;
+    return Ok(written);
+}
+
+/// Prefix an error with context (Rust `anyhow` `Context` idea):
+/// `Err(e)` becomes `Err(ctx + ": " + e)`; `Ok` passes through.
+/// Cremona has no generic functions (E0800), so concrete variants
+/// cover the `Result` shapes the stdlib file APIs actually return.
+/// (Match-arm constructors elaborate against the return type.)
+pub fun with_context_s(r: Result<String, String>, ctx: String): Result<String, String> {
+    match (r) {
+        Ok(v) -> Ok(v),
+        Err(e) -> Err(ctx + ": " + e),
+    }
+}
+
+pub fun with_context_i(r: Result<Int64, String>, ctx: String): Result<Int64, String> {
+    match (r) {
+        Ok(v) -> Ok(v),
+        Err(e) -> Err(ctx + ": " + e),
+    }
+}
+
+// --- Streaming line reader + buffered writer (Phase 3 builtins) ---
+
+pub struct LineReader {
+    path: String,
+    offset: Int64,
+    buffer: String,
+    eof: Bool,
+}
+
+pub fun lines_open(path: String): Result<LineReader, String> {
+    var probe = read_file_range(path.clone(), 0 as Int64, 0 as Int64)?;
+    var unused = probe.len();
+    return Ok(LineReader { path: path, offset: 0, buffer: "".clone(), eof: false });
+}
+
+fun find_newline(s: Reference<String>): Int64 {
+    var i: Write<Int64> = 0;
+    while (i < (s.value).len()) {
+        if ((s.value).slice(i, i + 1) == "\n") {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+/// Next line without its terminator (`\n`, optional `\r` stripped),
+/// or `None` at EOF. A final unterminated line is returned once.
+/// I/O errors after open surface as EOF (no partial-line loss: any
+/// buffered partial line is returned first).
+pub fun lines_next(r: MutableReference<LineReader>): Option<String> {
+    while (true) {
+        var nl = find_newline(&(r.value).buffer);
+        if (nl >= 0) {
+            var line: Write<String> = (r.value).buffer.slice(0, nl);
+            if (line.len() > 0 and line.slice(line.len() - 1, line.len()) == "\r") {
+                line = line.slice(0, line.len() - 1);
+            }
+            (r.value).buffer = (r.value).buffer.slice(nl + 1, (r.value).buffer.len());
+            return Some(line);
+        }
+        if ((r.value).eof) {
+            if ((r.value).buffer.len() == 0) {
+                return None;
+            }
+            var rest = (r.value).buffer.clone();
+            (r.value).buffer = "".clone();
+            return Some(rest);
+        }
+        var chunk_res = read_file_range((r.value).path.clone(), (r.value).offset, 8192 as Int64);
+        match (chunk_res) {
+            Ok(chunk) -> {
+                if (chunk.len() == 0) {
+                    (r.value).eof = true;
+                }
+                (r.value).buffer = (r.value).buffer + chunk.clone();
+                (r.value).offset = (r.value).offset + chunk.len();
+            },
+            Err(_) -> { (r.value).eof = true; },
+        }
+    }
+    return None;
+}
+
+pub struct FileWriter {
+    path: String,
+    buffer: String,
+}
+
+pub fun writer_new(path: String): FileWriter {
+    return FileWriter { path: path, buffer: "".clone() };
+}
+
+pub fun writer_write(w: MutableReference<FileWriter>, s: String) {
+    (w.value).buffer = (w.value).buffer + s;
+}
+
+/// Append buffered bytes; the buffer is kept on error (retryable)
+/// and cleared on success. Returns bytes appended by this flush.
+pub fun writer_flush(w: MutableReference<FileWriter>): Result<Int64, String> {
+    if ((w.value).buffer.len() == 0) {
+        return Ok(0 as Int64);
+    }
+    var n = append_file((w.value).path.clone(), (w.value).buffer.clone())?;
+    (w.value).buffer = "".clone();
+    return Ok(n);
+}
+
+// --- FileHandle: positioned I/O with scope-exit close ---
+// `FileHandle` is an owned OS handle (core type): reads/writes are
+// positioned (`pread`/`pwrite` - no shared file offset), and the
+// handle closes automatically at scope exit via its drop helper,
+// like every other owned value. Explicit `file_close` zeroes the
+// slot; a second close is a runtime `Err`, accepted by the drop.
+
+pub fun file_open(path: String): Result<FileHandle, String> {
+    return sys_open(path);
+}
+
+pub fun file_read_at(f: Reference<FileHandle>, lo: Int64, n: Int64): Result<String, String> {
+    return (f.value).read_at(lo, n);
+}
+
+pub fun file_write_at(f: Reference<FileHandle>, lo: Int64, data: String): Result<Int64, String> {
+    return (f.value).write_at(lo, data);
+}
+
+/// Close by value: the handle is consumed, so a second close (or
+/// any later use) is use-after-move at compile time (E0301). The
+/// scope-exit drop still closes handles that were never closed.
+pub fun file_close(f: FileHandle): Result<Int64, String> {
+    return f.close();
+}

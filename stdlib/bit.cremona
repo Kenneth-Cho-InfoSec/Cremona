@@ -11,3 +11,5 @@ pub fun arshift(a: Int64, n: Int64): Int64 { return bit_arshift(a, n); }
 pub fun rotl32(a: Int64, n: Int64): Int64 { return bit_rotl32(a, n); }
 pub fun rotr32(a: Int64, n: Int64): Int64 { return bit_rotr32(a, n); }
 pub fun rotr64(a: Int64, n: Int64): Int64 { return bit_rotr64(a, n); }
+pub fun lshift32(a: Int64, n: Int64): Int64 { return bit_and(bit_lshift(a, n), 4294967295); }
+pub fun rshift32(a: Int64, n: Int64): Int64 { return bit_and(bit_rshift(a, n), 4294967295); }

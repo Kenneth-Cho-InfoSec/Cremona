@@ -25,7 +25,7 @@ fun bigint_make(sign: Int64, limbs: Vec<Int64>): BigInt {
     var zero: Write<Int64> = 0;
     var negative: Write<Int64> = -1;
     var positive: Write<Int64> = 1;
-    while (digits.len() > 0 && digits[digits.len() - 1] == zero) {
+    while (digits.len() > 0 and digits[digits.len() - 1] == zero) {
         digits.resize(digits.len() - 1, zero);
     }
     if (digits.len() == (0)) {
@@ -56,27 +56,27 @@ pub fun bigint_from_i64(x: Int64): BigInt {
     return bigint_make(sign, digits);
 }
 
-pub fun bigint_clone(x: &BigInt): BigInt {
+pub fun bigint_clone(x: Reference<BigInt>): BigInt {
     return BigInt { sign: x.sign, limbs: x.limbs.clone() };
 }
 
-pub fun bigint_sign(x: &BigInt): Int64 {
+pub fun bigint_sign(x: Reference<BigInt>): Int64 {
     return x.sign;
 }
 
-pub fun bigint_is_zero(x: &BigInt): Bool {
+pub fun bigint_is_zero(x: Reference<BigInt>): Bool {
     return x.sign == (0);
 }
 
-pub fun bigint_neg(x: &BigInt): BigInt {
+pub fun bigint_neg(x: Reference<BigInt>): BigInt {
     return bigint_make((0) - x.sign, x.limbs.clone());
 }
 
-pub fun bigint_abs(x: &BigInt): BigInt {
+pub fun bigint_abs(x: Reference<BigInt>): BigInt {
     return bigint_make(1, x.limbs.clone());
 }
 
-fun bigint_abs_cmp(a: &BigInt, b: &BigInt): Int64 {
+fun bigint_abs_cmp(a: Reference<BigInt>, b: Reference<BigInt>): Int64 {
     if (a.limbs.len() < b.limbs.len()) {
         return (0) - (1);
     }
@@ -96,7 +96,7 @@ fun bigint_abs_cmp(a: &BigInt, b: &BigInt): Int64 {
     return 0;
 }
 
-pub fun bigint_cmp(a: &BigInt, b: &BigInt): Int64 {
+pub fun bigint_cmp(a: Reference<BigInt>, b: Reference<BigInt>): Int64 {
     if (a.sign < b.sign) {
         return (0) - (1);
     }
@@ -113,7 +113,7 @@ pub fun bigint_cmp(a: &BigInt, b: &BigInt): Int64 {
     return mag;
 }
 
-fun bigint_add_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
+fun bigint_add_abs(a: Reference<BigInt>, b: Reference<BigInt>): Vec<Int64> {
     var n = if (a.limbs.len() > b.limbs.len()) { a.limbs.len() } else { b.limbs.len() };
     var out = Vec<Int64>::with_capacity(n + (1));
     var zero: Write<Int64> = 0;
@@ -134,7 +134,7 @@ fun bigint_add_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
 }
 
 // Precondition: |a| >= |b|.
-fun bigint_sub_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
+fun bigint_sub_abs(a: Reference<BigInt>, b: Reference<BigInt>): Vec<Int64> {
     var out = Vec<Int64>::with_capacity(a.limbs.len());
     var zero: Write<Int64> = 0;
     var borrow: Write<Int64> = 0;
@@ -155,7 +155,7 @@ fun bigint_sub_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
     return out;
 }
 
-pub fun bigint_add(a: &BigInt, b: &BigInt): BigInt {
+pub fun bigint_add(a: Reference<BigInt>, b: Reference<BigInt>): BigInt {
     if (a.sign == (0)) {
         return bigint_clone(b);
     }
@@ -175,15 +175,15 @@ pub fun bigint_add(a: &BigInt, b: &BigInt): BigInt {
     return bigint_make(b.sign, bigint_sub_abs(b, a));
 }
 
-pub fun bigint_sub(a: &BigInt, b: &BigInt): BigInt {
+pub fun bigint_sub(a: Reference<BigInt>, b: Reference<BigInt>): BigInt {
     var neg_b = bigint_neg(b);
-    return bigint_add(a, &neg_b);
+    return bigint_add(a, borrow(neg_b));
 }
 
-fun bigint_mul_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
+fun bigint_mul_abs(a: Reference<BigInt>, b: Reference<BigInt>): Vec<Int64> {
     var n = a.limbs.len();
     var m = b.limbs.len();
-    if (n == (0) || m == (0)) {
+    if (n == (0) or m == (0)) {
         return vec![];
     }
     var out: Write<Vec<Int64>> = Vec<Int64>::with_capacity(n + m);
@@ -205,7 +205,7 @@ fun bigint_mul_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
             j = j + (1);
         }
         var k: Write<Int64> = i + m;
-        while (carry > (0) && k < out.len()) {
+        while (carry > (0) and k < out.len()) {
             var cur = out[k] + carry;
             out[k] = cur % bigint_base();
             carry = cur / bigint_base();
@@ -216,15 +216,15 @@ fun bigint_mul_abs(a: &BigInt, b: &BigInt): Vec<Int64> {
     return out;
 }
 
-pub fun bigint_mul(a: &BigInt, b: &BigInt): BigInt {
-    if (a.sign == (0) || b.sign == (0)) {
+pub fun bigint_mul(a: Reference<BigInt>, b: Reference<BigInt>): BigInt {
+    if (a.sign == (0) or b.sign == (0)) {
         return bigint_zero();
     }
     return bigint_make(a.sign * b.sign, bigint_mul_abs(a, b));
 }
 
-fun bigint_mul_small(a: &BigInt, factor: Int64): BigInt {
-    if (factor == (0) || a.sign == (0)) {
+fun bigint_mul_small(a: Reference<BigInt>, factor: Int64): BigInt {
+    if (factor == (0) or a.sign == (0)) {
         return bigint_zero();
     }
     var out = Vec<Int64>::with_capacity(a.limbs.len() + (1));
@@ -242,14 +242,14 @@ fun bigint_mul_small(a: &BigInt, factor: Int64): BigInt {
     return bigint_make(a.sign, out);
 }
 
-fun bigint_add_small(a: &BigInt, amount: Int64): BigInt {
+fun bigint_add_small(a: Reference<BigInt>, amount: Int64): BigInt {
     if (amount == (0)) {
         return bigint_clone(a);
     }
     var out: Write<Vec<Int64>> = a.limbs.clone();
     var carry: Write<Int64> = amount;
     var i: Write<Int64> = 0;
-    while (carry > (0) && i < out.len()) {
+    while (carry > (0) and i < out.len()) {
         var cur = out[i] + carry;
         out[i] = cur % bigint_base();
         carry = cur / bigint_base();
@@ -261,7 +261,7 @@ fun bigint_add_small(a: &BigInt, amount: Int64): BigInt {
     return bigint_make(1, out);
 }
 
-fun bigint_shift_base_add(a: &BigInt, digit: Int64): BigInt {
+fun bigint_shift_base_add(a: Reference<BigInt>, digit: Int64): BigInt {
     var out = Vec<Int64>::with_capacity(a.limbs.len() + (1));
     out.push(digit);
     var i: Write<Int64> = 0;
@@ -272,7 +272,7 @@ fun bigint_shift_base_add(a: &BigInt, digit: Int64): BigInt {
     return bigint_make(1, out);
 }
 
-pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
+pub fun bigint_divmod(a: Reference<BigInt>, b: Reference<BigInt>): Option<BigIntDiv> {
     if (b.sign == (0)) {
         return None;
     }
@@ -292,15 +292,15 @@ pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
     var i: Write<Int64> = aa.limbs.len();
     while (i > (0)) {
         i = i - (1);
-        var shifted_rem = bigint_shift_base_add(&rem, aa.limbs[i]);
+        var shifted_rem = bigint_shift_base_add(borrow(rem), aa.limbs[i]);
         rem = shifted_rem;
         var lo: Write<Int64> = 0;
         var hi: Write<Int64> = bigint_base() - (1);
         var best: Write<Int64> = 0;
         while (lo <= hi) {
             var mid = lo + (hi - lo) / (2);
-            var product = bigint_mul_small(&bb, mid);
-            if (bigint_abs_cmp(&product, &rem) <= (0)) {
+            var product = bigint_mul_small(borrow(bb), mid);
+            if (bigint_abs_cmp(borrow(product), borrow(rem)) <= (0)) {
                 best = mid;
                 lo = mid + (1);
             } else if (mid == (0)) {
@@ -310,8 +310,8 @@ pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
             }
         }
         qdigits[i] = best;
-        var product = bigint_mul_small(&bb, best);
-        var next_rem = bigint_make(1, bigint_sub_abs(&rem, &product));
+        var product = bigint_mul_small(borrow(bb), best);
+        var next_rem = bigint_make(1, bigint_sub_abs(borrow(rem), borrow(product)));
         rem = next_rem;
     }
     var qsign = a.sign * b.sign;
@@ -320,7 +320,7 @@ pub fun bigint_divmod(a: &BigInt, b: &BigInt): Option<BigIntDiv> {
     return Some(BigIntDiv { quotient: quotient, remainder: remainder });
 }
 
-pub fun bigint_div_exact(a: &BigInt, b: &BigInt): Option<BigInt> {
+pub fun bigint_div_exact(a: Reference<BigInt>, b: Reference<BigInt>): Option<BigInt> {
     let Some(dm) = bigint_divmod(a, b) else {
         return None;
     };
@@ -332,7 +332,7 @@ pub fun bigint_div_exact(a: &BigInt, b: &BigInt): Option<BigInt> {
 
 // Integer Newton iteration. The initial power-of-base bound is above sqrt(n),
 // and iteration stops once the next integer estimate no longer decreases.
-pub fun bigint_isqrt_floor(n: &BigInt): Option<BigInt> {
+pub fun bigint_isqrt_floor(n: Reference<BigInt>): Option<BigInt> {
     if (n.sign < 0) {
         return None;
     }
@@ -353,15 +353,15 @@ pub fun bigint_isqrt_floor(n: &BigInt): Option<BigInt> {
     var estimate: Write<BigInt> = bigint_make(1, seed_digits);
     var two = bigint_from_i64(2);
     while (true) {
-        let Some(divided) = bigint_divmod(n, &estimate) else {
+        let Some(divided) = bigint_divmod(n, borrow(estimate)) else {
             return None;
         };
-        var total = bigint_add(&estimate, &divided.quotient);
-        let Some(halved) = bigint_divmod(&total, &two) else {
+        var total = bigint_add(borrow(estimate), borrow(divided.quotient));
+        let Some(halved) = bigint_divmod(borrow(total), borrow(two)) else {
             return None;
         };
         var next = halved.quotient;
-        if (bigint_cmp(&next, &estimate) >= 0) {
+        if (bigint_cmp(borrow(next), borrow(estimate)) >= 0) {
             return Some(estimate);
         }
         estimate = next;
@@ -369,28 +369,28 @@ pub fun bigint_isqrt_floor(n: &BigInt): Option<BigInt> {
     return None;
 }
 
-pub fun bigint_is_square(n: &BigInt): Bool {
+pub fun bigint_is_square(n: Reference<BigInt>): Bool {
     let Some(root) = bigint_isqrt_floor(n) else {
         return false;
     };
-    var square = bigint_mul(&root, &root);
-    return bigint_cmp(&square, n) == 0;
+    var square = bigint_mul(borrow(root), borrow(root));
+    return bigint_cmp(borrow(square), n) == 0;
 }
 
-pub fun bigint_gcd(a: &BigInt, b: &BigInt): BigInt {
+pub fun bigint_gcd(a: Reference<BigInt>, b: Reference<BigInt>): BigInt {
     var x: Write<BigInt> = bigint_abs(a);
     var y: Write<BigInt> = bigint_abs(b);
     while (y.sign != (0)) {
-        let Some(dm) = bigint_divmod(&x, &y) else {
+        let Some(dm) = bigint_divmod(borrow(x), borrow(y)) else {
             return bigint_zero();
         };
         x = y;
-        y = bigint_abs(&dm.remainder);
+        y = bigint_abs(borrow(dm.remainder));
     }
     return x;
 }
 
-pub fun bigint_to_i64(x: &BigInt): Option<Int64> {
+pub fun bigint_to_i64(x: Reference<BigInt>): Option<Int64> {
     var acc: Write<Int64> = 0;
     var i: Write<Int64> = x.limbs.len();
     while (i > (0)) {
@@ -413,7 +413,7 @@ fun bigint_accumulate_i64(acc: Int64, digit: Int64, negative: Bool): Option<Int6
     return checked_add_i64(mul, digit);
 }
 
-pub fun bigint_to_string(x: &BigInt): String {
+pub fun bigint_to_string(x: Reference<BigInt>): String {
     if (x.sign == (0)) {
         return "0";
     }
@@ -456,11 +456,11 @@ pub fun bigint_parse(s: String): Option<BigInt> {
     var value: Write<BigInt> = bigint_zero();
     while (i < n) {
         var code = s.byte_at(i);
-        if (code < 48 || code > 57) {
+        if (code < 48 or code > 57) {
             return None;
         }
-        var scaled = bigint_mul_small(&value, 10);
-        value = bigint_add_small(&scaled, code - 48);
+        var scaled = bigint_mul_small(borrow(value), 10);
+        value = bigint_add_small(borrow(scaled), code - 48);
         i = i + (1);
     }
     var sign: Write<Int64> = if (negative) { -1 } else { 1 };

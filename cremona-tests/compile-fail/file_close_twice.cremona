@@ -1,0 +1,13 @@
+import std::fs::file_open;
+import std::fs::file_close;
+
+fun main() {
+    var path = "/tmp/cremona_handle_test.txt".clone();
+    match (file_open(path.clone())) {
+        Ok(f) -> {
+            match (file_close(f)) { Ok(n) -> println(n), Err(e) -> println(e) };
+            match (file_close(f)) { Ok(n) -> println(n), Err(e) -> println(e) };
+        },
+        Err(e) -> println(e),
+    }
+}

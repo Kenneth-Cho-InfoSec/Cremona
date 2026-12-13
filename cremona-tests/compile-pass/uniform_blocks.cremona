@@ -1,0 +1,43 @@
+fun f(n: Int64): Int64 {
+    if n > 0 {
+        return 1;
+    }
+    return 0;
+}
+
+fun g(o: Option<Int64>): Int64 {
+    match (o) {
+        Some(v) -> {
+            if v > 5 {
+                return 99;
+            }
+            v
+        },
+        None -> 0,
+    }
+}
+
+fun h(o: Option<Int64>): Int64 {
+    if true {
+        let Some(v) = o else {
+            return -1;
+        };
+        return v;
+    }
+    return -2;
+}
+
+fun main() {
+    println(f(1));
+    println(f(0 - 1));
+    var ten: Int64 = 10;
+    println(g(Some(ten)));
+    var three: Int64 = 3;
+    println(g(Some(three)));
+    println(g(None));
+    println(h(None));
+    println(h(Some(three)));
+    match (f(1)) {
+        _ -> println("stmt arm")
+    }
+}

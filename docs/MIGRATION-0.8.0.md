@@ -1,5 +1,12 @@
 # Migrating to Cremona 0.8.0: Unified `var` and `Read<T>` / `Write<T>` Permissions
 
+> **Update (0.9.0):** the `func` keyword and the `->` return spelling
+> were removed. Declarations are always `fun name(args): Ret`
+> (with `Read<T>`/`Write<T>` permissions unchanged). The parser
+> rejects `func`/`->` returns with E0005; `cremona fmt` no longer
+> emits them. Examples below predate the removal - read `func` as
+> `fun` and `) -> T` as `): T`.
+
 Cremona `0.8.0` removes the legacy `val` keyword and replaces `val`/`var` with a unified `var` declaration keyword backed by compile-time permission qualifiers:
 
 - `Read<T>`: Read-only binding (default in `mode imp`). Cannot be reassigned or mutably borrowed (`&mut`).
@@ -20,7 +27,7 @@ global val PI: Float64 = 3.14;
 global var COUNT: Int64 = 0;
 ```
 
-### After (`0.8.0` — `mode imp`, default)
+### After (`0.8.0` - `mode imp`, default)
 
 In `mode imp`, types and permissions are inferred, defaulting to `Read<T>`. Use `Write<T>` whenever mutation is intended:
 
@@ -33,7 +40,7 @@ global var PI: Float64 = 3.14;   // defaults to Read<Float64>
 global var COUNT: Write<Int64> = 0;
 ```
 
-### After (`0.8.0` — `mode exp`)
+### After (`0.8.0` - `mode exp`)
 
 In `mode exp`, all `var` declarations, `global var` declarations, and non-reference function parameters must specify both an explicit type and an explicit `Read<T>` or `Write<T>` permission:
 

@@ -3,7 +3,7 @@ use std::process::Command;
 
 use cremona_core::{codegen, pipeline};
 
-const VERSION: &str = "0.8.0";
+const VERSION: &str = "0.9.0";
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -45,12 +45,46 @@ fn run(args: Vec<String>) -> i32 {
             std::env::set_var("CREMONA_FEATURES", v);
         }
     }
-    let args: Vec<String> = args
-        .into_iter()
-        .enumerate()
-        .filter(|(i, a)| *i >= dash || (a != "--offline" && a != "--allow-stdlib-shadow"))
-        .map(|(_, a)| a)
-        .collect();
+    // `--export <fun>` (repeatable, or `--export=<fun>`): emit a stable
+    // `cremona_export_<fun>` C wrapper per named kernel (codegen reads
+    // CREMONA_EXPORTS, like CREMONA_TARGET). Stripped like other
+    // driver flags so it never reaches the script or path parsing.
+    {
+        let mut names: Vec<String> = vec![];
+        let mut i = 0;
+        while i < dash {
+            if args[i] == "--export" && i + 1 < dash {
+                names.push(args[i + 1].clone());
+                i += 2;
+            } else if let Some(v) = args[i].strip_prefix("--export=") {
+                names.push(v.to_string());
+                i += 1;
+            } else {
+                i += 1;
+            }
+        }
+        if !names.is_empty() {
+            std::env::set_var("CREMONA_EXPORTS", names.join(","));
+        }
+    }
+    let args: Vec<String> = {
+        let mut kept: Vec<String> = vec![];
+        let mut skip_next = false;
+        for (i, a) in args.into_iter().enumerate() {
+            if i >= dash {
+                kept.push(a);
+            } else if skip_next {
+                skip_next = false;
+            } else if a == "--export" {
+                skip_next = true;
+            } else if a.starts_with("--export=") {
+                // dropped with its value inline
+            } else if a != "--offline" && a != "--allow-stdlib-shadow" {
+                kept.push(a);
+            }
+        }
+        kept
+    };
     let args = match apply_target(&args) {
         Ok(a) => a,
         Err(c) => return c,
@@ -159,7 +193,7 @@ fn get_path(args: &[String]) -> &str {
 }
 
 fn print_help() {
-    println!("cremona {} — Cremona language compiler (Core MVP)", VERSION);
+    println!("cremona {} - Cremona language compiler (Core MVP)", VERSION);
     println!();
     println!("USAGE:");
     println!("    cremona check <file>        parse and analyse without linking");
@@ -194,6 +228,7 @@ fn print_help() {
     println!("    run --hermetic               strict entry; deny subprocess, env, file I/O, cwd");
     println!("    --allow-stdlib-shadow        opt in to a local `std/` shadowing the stdlib");
     println!("    --features a,b / --all-features  enable manifest features");
+    println!("    --export <fun>               emit cremona_export_<fun> wrapper (repeatable)");
     println!("    --bench [--bench-max-ms N]   time fixture exes, bound them");
     println!("    cremona repl                  interactive session (definitions persist)");
     println!("    cremona -e 'expr'              evaluate a scriptlet and print its value");
@@ -226,9 +261,10 @@ fn cmd_explain(code: Option<&str>) -> i32 {
         "E0701" => "Module/import resolution failed (missing module, path, or non-empty imports in single-file mode).\nCompile the entry file so imports resolve on disk.",
         "W1006" => "Numeric literal suffixes (`1i64`) are deprecated.\nUse an `Int64`/`Float64` annotation or context instead.",
         "W1007" => "Bare `unsafe` without a `safety` clause.\nAdd `safety \"...\"`; `mode exp` promotes this to E0011.",
+        "I0001" => "Non-SI unit used (compiles fine).\nConsider the SI equivalent named in the hint; see `std.units` for the SI/non-SI classification.",
         _ => {
             eprintln!("error: unknown diagnostic code `{}`", code);
-            eprintln!("try one of: E0011 E0012 E0201 E0205 E0301 E0302 E0303 E0401 E0701 W1006 W1007");
+            eprintln!("try one of: E0011 E0012 E0201 E0205 E0301 E0302 E0303 E0401 E0701 W1006 W1007 I0001");
             return 2;
         }
     };
@@ -483,7 +519,7 @@ fn cmd_new(name: Option<&str>) -> i32 {
     }
     let main = dir.join("main.cremona");
     let template = "mode exp;
-func main() {
+fun main() {
     var answer: Read<Int32> = 42
     println(answer)
 }
@@ -573,6 +609,63 @@ fn valid_target_triple(triple: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'+'))
 }
 
+/// Resolve a wasi-sdk clang for `--target wasm32-wasi*`: returns the
+/// full `CREMONA_CC` value (program + `--sysroot`/`--target` args).
+/// Searches `$CREMONA_WASI_CLANG`, `/opt/wasi-sdk/bin/clang`,
+/// `~/wasi-sdk/bin/clang`, then PATH `clang` / `wasm32-wasi-clang`.
+fn wasip2_target() -> bool {
+    std::env::var("CREMONA_TARGET").is_ok_and(|t| t == "wasm32-wasip2")
+}
+
+fn wasithreads_target() -> bool {
+    std::env::var("CREMONA_TARGET").is_ok_and(|t| t == "wasm32-wasip1-threads")
+}
+
+fn resolve_wasi_cc(triple: &str) -> Option<String> {
+    let mut candidates: Vec<std::path::PathBuf> = vec![];
+    if let Ok(p) = std::env::var("CREMONA_WASI_CLANG") {
+        candidates.push(std::path::PathBuf::from(p));
+    }
+    candidates.push(std::path::PathBuf::from("/opt/wasi-sdk/bin/clang"));
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(std::path::Path::new(&home).join("wasi-sdk/bin/clang"));
+    }
+    let mut clang: Option<std::path::PathBuf> = None;
+    for c in &candidates {
+        if c.exists() {
+            clang = Some(c.clone());
+            break;
+        }
+    }
+    if clang.is_none() {
+        clang = codegen::find_program("clang")
+            .or_else(|| codegen::find_program("wasm32-wasi-clang"));
+    }
+    let clang = clang?;
+    let mut out = clang.to_string_lossy().to_string();
+    let sysroot = std::env::var("CREMONA_WASI_SYSROOT").ok().filter(|v| !v.is_empty()).or_else(|| {
+        clang
+            .parent()
+            .and_then(|bin| bin.parent())
+            .map(|root| root.join("share/wasi-sysroot"))
+            .filter(|p| p.exists())
+            .map(|p| p.to_string_lossy().to_string())
+    });
+    if let Some(sr) = sysroot {
+        out.push_str(&format!(" --sysroot={}", sr));
+    }
+    out.push_str(match triple {
+        "wasm32-wasip2" => " --target=wasm32-wasip2",
+        "wasm32-wasip1-threads" => " --target=wasm32-wasip1-threads -pthread -Wl,--import-memory -Wl,--shared-memory -Wl,--export-memory -Wl,--initial-memory=67108864 -Wl,--max-memory=67108864",
+        _ => " --target=wasm32-wasip1",
+    });
+    Some(out)
+}
+
+fn wasm_target() -> bool {
+    std::env::var("CREMONA_TARGET").is_ok_and(|t| t.starts_with("wasm32"))
+}
+
 /// `--target <triple>` resolves `<triple>-gcc` on PATH into CREMONA_CC.
 /// No shell is involved; the triple is validated before it becomes a
 /// program name, and `find_program` searches PATH directly.
@@ -585,6 +678,35 @@ fn apply_target(args: &[String]) -> Result<Vec<String>, i32> {
     let triple = args.get(p + 1).map(|s| s.as_str()).unwrap_or("");
     if triple.is_empty() {
         eprintln!("error: --target needs a triple");
+        return Err(2);
+    }
+    // WebAssembly (WASI preview1): resolve a wasi-sdk clang instead of
+    // the host `<triple>-gcc` driver convention.
+    if matches!(
+        triple,
+        "wasm32-wasi" | "wasm32-wasip1" | "wasm32-wasip2" | "wasm32-wasip1-threads"
+    ) {
+        let Some(cc_value) = resolve_wasi_cc(triple) else {
+            eprintln!(
+                "error: no WASI clang found (install wasi-sdk, or set CREMONA_WASI_CLANG); wasm32-unknown-unknown has no libc headers - use wasm32-wasi"
+            );
+            return Err(2);
+        };
+        std::env::set_var("CREMONA_CC", &cc_value);
+        std::env::set_var(
+            "CREMONA_TARGET",
+            match triple {
+                "wasm32-wasip2" => "wasm32-wasip2",
+                "wasm32-wasip1-threads" => "wasm32-wasip1-threads",
+                _ => "wasm32-wasi",
+            },
+        );
+        let mut out = args.to_vec();
+        out.drain(p..p + 2);
+        return Ok(out);
+    }
+    if triple == "wasm32-unknown-unknown" {
+        eprintln!("error: wasm32-unknown-unknown has no libc headers; use --target wasm32-wasi");
         return Err(2);
     }
     if !valid_target_triple(triple) {
@@ -605,6 +727,239 @@ fn apply_target(args: &[String]) -> Result<Vec<String>, i32> {
     Ok(out)
 }
 
+
+/// `--export` names from CREMONA_EXPORTS (set by the CLI flag).
+fn component_exports() -> Vec<String> {
+    std::env::var("CREMONA_EXPORTS")
+        .map(|v| {
+            v.split(',')
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// WIT scalar type for a Cremona type (component exports are
+/// scalar-only; String/Vec/struct kernels need hand-written glue).
+fn wit_scalar(ty: &cremona_core::ast::Ty) -> Option<&'static str> {
+    use cremona_core::ast::Ty;
+    Some(match ty {
+        Ty::Int32 => "s32",
+        Ty::Int64 => "s64",
+        Ty::Float64 => "f64",
+        Ty::Bool => "bool",
+        _ => return None,
+    })
+}
+
+fn c_scalar(ty: &cremona_core::ast::Ty) -> Option<&'static str> {
+    use cremona_core::ast::Ty;
+    Some(match ty {
+        Ty::Int32 => "int32_t",
+        Ty::Int64 => "int64_t",
+        Ty::Float64 => "double",
+        Ty::Bool => "int",
+        Ty::Unit => "void",
+        _ => return None,
+    })
+}
+
+/// Component build (S15 integrated): synthesize a WIT world from the
+/// `--export`ed kernels, generate wit-bindgen C glue delegating to
+/// the `cremona_export_<fun>` wrappers, and link a wasip2 component
+/// with the WASI clang. World is always `cremona:kernel/kernel`.
+fn build_component(
+    c_file: &Path,
+    exe: &Path,
+    stem: &str,
+    opts: &BuildOpts,
+    checked: &cremona_core::sema::Checked,
+    extras: &[cremona_core::foreign::LinkExtra],
+) -> Result<(), String> {
+    use cremona_core::ast::Ty;
+    let wit_bindgen = std::env::var_os("CREMONA_WIT_BINDGEN")
+        .map(PathBuf::from)
+        .filter(|p| p.exists())
+        .or_else(|| codegen::find_program("wit-bindgen"))
+        .ok_or_else(|| {
+            "wit-bindgen not found (install it, or set CREMONA_WIT_BINDGEN); \
+             component export needs the wit-bindgen C generator"
+                .to_string()
+        })?;
+    // Resolve exports to declarations (bare or qualified), in flag order.
+    let mut funs: Vec<&cremona_core::ast::FunDecl> = vec![];
+    for name in component_exports() {
+        let f = checked
+            .program
+            .funs
+            .iter()
+            .find(|f| {
+                f.name == name
+                    || cremona_core::resolver::qname(&f.module, &f.name) == name
+            })
+            .ok_or_else(|| format!("--export `{}` matches no function", name))?;
+        if funs.iter().any(|g| g.name == f.name) {
+            return Err(format!(
+                "duplicate export name `{}` (exports are by bare fun name)",
+                f.name
+            ));
+        }
+        funs.push(f);
+    }
+    let mut wit = String::from("package cremona:kernel;\nworld kernel {\n");
+    let mut impl_c = String::from("#include \"kernel.h\"\n#include <stdbool.h>\n");
+    for f in &funs {
+        let kebab = f.name.replace('_', "-");
+        let mut params = vec![];
+        let mut c_params = vec![];
+        let mut w_params = vec![];
+        for prm in &f.params {
+            let wt = wit_scalar(&prm.ty).ok_or_else(|| {
+                format!(
+                    "exported kernel `{}` param `{}` is not a component scalar \
+                     (String/Vec/struct exports need hand-written glue)",
+                    f.name, prm.name
+                )
+            })?;
+            let ct = c_scalar(&prm.ty).expect("scalar");
+            params.push(prm.name.clone());
+            c_params.push(format!("{} {}", ct, prm.name));
+            w_params.push(format!("{}: {}", prm.name, wt));
+        }
+        let (ret_wit, ret_c) = if f.ret == Ty::Unit {
+            (String::new(), "void")
+        } else {
+            let wt = wit_scalar(&f.ret).ok_or_else(|| {
+                format!(
+                    "exported kernel `{}` return is not a component scalar \
+                     (String/Vec/struct exports need hand-written glue)",
+                    f.name
+                )
+            })?;
+            (format!(" -> {}", wt), c_scalar(&f.ret).expect("scalar"))
+        };
+        wit.push_str(&format!(
+            "    export {}: func({}){};\n",
+            kebab,
+            w_params.join(", "),
+            ret_wit
+        ));
+        let args = params.join(", ");
+        let c_fn = format!("cremona_export_{}", f.name);
+        // Cremona-side declaration (types only; names are irrelevant).
+        let decl_params = if c_params.is_empty() {
+            "void".to_string()
+        } else {
+            c_params
+                .iter()
+                .map(|x| x.rsplit_once(' ').map(|(t, _)| t.to_string()).unwrap_or_else(|| x.clone()))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        impl_c.push_str(&format!("{} {}({});\n", ret_c, c_fn, decl_params));
+        let wit_ret_c = if f.ret == Ty::Unit {
+            "void".to_string()
+        } else if f.ret == Ty::Bool {
+            "bool".to_string()
+        } else {
+            ret_c.to_string()
+        };
+        let wit_params = if c_params.is_empty() {
+            "void".to_string()
+        } else {
+            c_params
+                .iter()
+                .map(|x| {
+                    let (t, n) = x.rsplit_once(' ').unwrap();
+                    if t == "int" {
+                        format!("bool {}", n)
+                    } else {
+                        x.clone()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let export_fn = format!("exports_kernel_{}", f.name.replace('-', "_"));
+        if f.ret == Ty::Unit {
+            impl_c.push_str(&format!(
+                "void {}({}) {{ {}({}); }}\n",
+                export_fn, wit_params, c_fn, args
+            ));
+        } else if f.ret == Ty::Bool {
+            impl_c.push_str(&format!(
+                "{} {}({}) {{ return {}({}) != 0; }}\n",
+                wit_ret_c, export_fn, wit_params, c_fn, args
+            ));
+        } else {
+            impl_c.push_str(&format!(
+                "{} {}({}) {{ return {}({}); }}\n",
+                wit_ret_c, export_fn, wit_params, c_fn, args
+            ));
+        }
+    }
+    wit.push_str("}\n");
+    let dir = exe.parent().unwrap_or_else(|| Path::new("."));
+    let gen = dir.join(format!("{}_wit", stem));
+    std::fs::create_dir_all(&gen).map_err(|e| format!("cannot create {}: {}", gen.display(), e))?;
+    let wit_path = gen.join("kernel.wit");
+    std::fs::write(&wit_path, &wit).map_err(|e| format!("cannot write {}: {}", wit_path.display(), e))?;
+    let out = Command::new(&wit_bindgen)
+        .arg("c")
+        .arg("--out-dir")
+        .arg(&gen)
+        .arg(&wit_path)
+        .output()
+        .map_err(|e| format!("cannot run wit-bindgen: {}", e))?;
+    if !out.status.success() {
+        return Err(format!(
+            "wit-bindgen failed:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    let impl_path = gen.join("impl.c");
+    std::fs::write(&impl_path, &impl_c)
+        .map_err(|e| format!("cannot write {}: {}", impl_path.display(), e))?;
+    // Link with the same WASI clang + prefix args as a normal build.
+    let cc_env = std::env::var("CREMONA_CC").unwrap_or_default();
+    let mut cc_tokens = cc_env.split_whitespace();
+    let cc_prog = cc_tokens.next().unwrap_or("");
+    let cc = if Path::new(cc_prog).exists() {
+        PathBuf::from(cc_prog)
+    } else {
+        codegen::find_program(cc_prog)
+            .or_else(codegen::find_cc)
+            .ok_or_else(|| "no C compiler found (set CREMONA_CC)".to_string())?
+    };
+    let mut cmd = Command::new(&cc);
+    cmd.args(cc_tokens);
+    cmd.args(codegen::cc_flags(&opts.profile, opts.lto))
+        .arg(format!("-I{}", gen.display()))
+        .arg(&impl_path)
+        .arg(gen.join("kernel.c"))
+        .arg(c_file)
+        .arg(gen.join("kernel_component_type.o"))
+        .arg("-o")
+        .arg(exe);
+    for ex in extras {
+        for a in &ex.archives {
+            cmd.arg(a);
+        }
+        for a in &ex.link_args {
+            cmd.arg(a);
+        }
+    }
+    let out = cmd.output().map_err(|e| format!("cannot run {}: {}", cc.display(), e))?;
+    if !out.status.success() {
+        return Err(format!(
+            "component link failed:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(())
+}
+
 fn build_exe(path: &str, opts: &BuildOpts) -> Result<PathBuf, i32> {
     let quiet = opts.quiet;
     let frozen = opts.frozen;
@@ -614,6 +969,18 @@ fn build_exe(path: &str, opts: &BuildOpts) -> Result<PathBuf, i32> {
         }
         1
     })?;
+    if let Ok(list) = std::env::var("CREMONA_EXPORTS") {
+        for name in list.split(',').map(|x| x.trim()).filter(|x| !x.is_empty()) {
+            let known = checked.program.funs.iter().any(|f| {
+                f.name == name
+                    || cremona_core::resolver::qname(&f.module, &f.name) == name
+            });
+            if !known {
+                eprintln!("error: --export `{}` matches no function in this program", name);
+                return Err(2);
+            }
+        }
+    }
     if !quiet {
         emit_warnings(&checked);
         // Reproducibility lock (Batch 4): sources plus toolchain, beside
@@ -634,7 +1001,11 @@ fn build_exe(path: &str, opts: &BuildOpts) -> Result<PathBuf, i32> {
         .and_then(|s| s.to_str())
         .unwrap_or("a");
     let dir = target_dir();
-    let exe = dir.join(stem);
+    let exe = if wasm_target() {
+        dir.join(format!("{}.wasm", stem))
+    } else {
+        dir.join(stem)
+    };
     let digest = exe_digest(path, &checked);
     let sidecar = sidecar_for(path, &dir, stem);
     // Sidecar holds the exe digest plus the lowered-C digest (early
@@ -663,6 +1034,16 @@ fn build_exe(path: &str, opts: &BuildOpts) -> Result<PathBuf, i32> {
     if let Some(kt) = &bundle.kotlin_source {
         c_hash_buf.extend_from_slice(kt.as_bytes());
     }
+    // The C hash must also cover the toolchain/target: identical C
+    // linked by a different driver (e.g. wasi clang) is a different exe.
+    c_hash_buf.push(0);
+    c_hash_buf.extend_from_slice(
+        std::env::var("CREMONA_CC").unwrap_or_default().as_bytes(),
+    );
+    c_hash_buf.push(0);
+    c_hash_buf.extend_from_slice(
+        std::env::var("CREMONA_TARGET").unwrap_or_default().as_bytes(),
+    );
     let c_hex = cremona_core::sha256::hex(&c_hash_buf);
     if exe.exists() && cached.get(1).is_some_and(|c| *c == c_hex) {
         if !quiet {
@@ -733,6 +1114,73 @@ fn build_exe(path: &str, opts: &BuildOpts) -> Result<PathBuf, i32> {
                 return Err(1);
             }
         }
+    }
+    // OpenSSL-wasi prefix (S17): link libssl/libcrypto statically.
+    if wasm_target() {
+        if let Ok(dir) = std::env::var("CREMONA_WASM_OPENSSL_DIR") {
+            if !dir.is_empty() {
+                let base = Path::new(&dir);
+                let mut archives = vec![];
+                for name in ["lib/libssl.a", "lib/libcrypto.a"] {
+                    let a = base.join(name);
+                    if !a.exists() {
+                        if !quiet {
+                            eprintln!("error: OpenSSL wasi archive not found: {} (run scripts/wasm_openssl_build.sh)", a.display());
+                        }
+                        return Err(1);
+                    }
+                    archives.push(a);
+                }
+                extras.push(cremona_core::foreign::LinkExtra {
+                    archives,
+                    // wasip2 clang does not auto-link the emulated
+                    // libs for the -D_WASI_EMULATED_* defines.
+                    link_args: vec![
+                        "-lwasi-emulated-getpid".to_string(),
+                        "-lwasi-emulated-signal".to_string(),
+                        "-lwasi-emulated-process-clocks".to_string(),
+                    ],
+                });
+            }
+        }
+    }
+    // Wasm static foreign archives (S18): user-supplied wasm .a files
+    // linked statically; dynamic loading stays unavailable.
+    if wasm_target() {
+        if let Ok(list) = std::env::var("CREMONA_WASM_FOREIGN_ARCHIVES") {
+            let mut archives = vec![];
+            for pth in std::env::split_paths(&list) {
+                if !pth.exists() {
+                    if !quiet {
+                        eprintln!("error: wasm foreign archive not found: {}", pth.display());
+                    }
+                    return Err(1);
+                }
+                archives.push(pth);
+            }
+            if !archives.is_empty() {
+                extras.push(cremona_core::foreign::LinkExtra {
+                    archives,
+                    link_args: vec![],
+                });
+            }
+        }
+    }
+    // Integrated component build: p2 + --export emits a component
+    // (world cremona:kernel/kernel) instead of a command module.
+    if wasip2_target() && !component_exports().is_empty() {
+        return match build_component(&c_file, &exe, stem, opts, &checked, &extras) {
+            Ok(()) => {
+                let _ = std::fs::write(&sidecar, format!("{}\n{}\n", digest, c_hex));
+                Ok(exe)
+            }
+            Err(e) => {
+                if !quiet {
+                    eprintln!("error: backend linking failed:\n{}", e);
+                }
+                Err(1)
+            }
+        };
     }
     if let Err(e) =
         codegen::cc_build_with_extras(&c_file, &exe, &opts.profile, opts.lto, &extras)
@@ -1099,6 +1547,10 @@ fn exe_digest(path: &str, checked: &cremona_core::sema::Checked) -> String {
     buf.push(0);
     buf.extend_from_slice(std::env::var("CREMONA_CC").unwrap_or_default().as_bytes());
     buf.push(0);
+    buf.extend_from_slice(std::env::var("CREMONA_TARGET").unwrap_or_default().as_bytes());
+    buf.push(0);
+    buf.extend_from_slice(std::env::var("CREMONA_EXPORTS").unwrap_or_default().as_bytes());
+    buf.push(0);
     buf.extend_from_slice(
         std::env::var("CREMONA_RUSTC")
             .unwrap_or_default()
@@ -1270,6 +1722,56 @@ fn cmd_run(path: &str, script_argv: Vec<String>, frozen: bool, cli_args: &[Strin
         Ok(e) => e,
         Err(c) => return c,
     };
+    if wasip2_target() && !component_exports().is_empty() {
+        eprintln!(
+            "error: component build (--export) has no `_start` to run;              call its exports from a host (see scripts/wasm_component_spike.sh)"
+        );
+        return 2;
+    }
+    if wasithreads_target() {
+        eprintln!(
+            "error: built `{}` for wasm32-wasip1-threads; the wasmtime CLI \
+             provides no `wasi::thread-spawn` host - run it via \
+             scripts/wasm_thread_host.py",
+            exe.display()
+        );
+        return 2;
+    }
+    if wasm_target() {
+        return match codegen::find_program("wasmtime") {
+            Some(wm) => {
+                let mut cmd = Command::new(&wm);
+                if wasip2_target() {
+                    // Wasmtime 48 denies sockets/DNS by default.
+                    cmd.arg("-Sinherit-network").arg("-Sallow-ip-name-lookup");
+                }
+                cmd.arg(&exe).args(&script_argv);
+                match cmd.status() {
+                    Ok(st) => st.code().unwrap_or(1),
+                    Err(e) => {
+                        eprintln!("error: cannot execute `{}`: {}", exe.display(), e);
+                        1
+                    }
+                }
+            }
+            None => {
+                if wasip2_target() {
+                    eprintln!(
+                        "error: built `{}` for wasm32-wasip2; install wasmtime to run it (`wasmtime run -Sinherit-network -Sallow-ip-name-lookup {}`)",
+                        exe.display(),
+                        exe.display()
+                    );
+                } else {
+                    eprintln!(
+                        "error: built `{}` for wasm32-wasi; install wasmtime to run it (`wasmtime {}`)",
+                        exe.display(),
+                        exe.display()
+                    );
+                }
+                1
+            }
+        };
+    }
     match Command::new(&exe).args(&script_argv).status() {
         Ok(st) => st.code().unwrap_or(1),
         Err(e) => {
@@ -1776,7 +2278,11 @@ fn cmd_fix(path: &str, verbose: bool) -> i32 {
             0
         }
         Err(fd) => {
-            let errs: Vec<_> = fd.diags.iter().filter(|d| !d.warning).collect();
+            let errs: Vec<_> = fd
+                .diags
+                .iter()
+                .filter(|d| !d.warning && !d.info)
+                .collect();
             if errs.is_empty() {
                 if verbose {
                     println!("fixed {} lint(s)", fixed);
@@ -2225,7 +2731,7 @@ fn cmd_repl() -> i32 {
 
     let interactive = std::io::stdin().is_terminal();
     if interactive {
-        println!("cremona repl — definitions persist, snippets run once. `:help` for commands.");
+        println!("cremona repl - definitions persist, snippets run once. `:help` for commands.");
     }
     let dir = target_dir();
     if let Err(e) = std::fs::create_dir_all(&dir) {

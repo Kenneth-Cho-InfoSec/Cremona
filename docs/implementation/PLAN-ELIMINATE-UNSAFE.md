@@ -114,13 +114,13 @@ give the exact code.
 ### Consolidated AST additions
 
 ```rust
-// ast.rs — Program gains:
+// ast.rs - Program gains:
 pub globals: Vec<GlobalDecl>,
 
-// ast.rs — Item gains:
+// ast.rs - Item gains:
 Global(GlobalDecl),
 
-// ast.rs — new struct:
+// ast.rs - new struct:
 pub struct GlobalDecl {
     pub id: NodeId,
     pub name: String,
@@ -134,11 +134,11 @@ pub struct GlobalDecl {
     pub span: Span,
 }
 
-// ast.rs — ExprKind gains:
+// ast.rs - ExprKind gains:
 Global(String),
 UnsafeBlock { body: Block, safety: Option<String> },
 
-// ast.rs — ForeignItem / InlineForeign gain:
+// ast.rs - ForeignItem / InlineForeign gain:
 pub safety: String,
 ```
 
@@ -180,12 +180,12 @@ if matches!(&rt, Ty::Generic { base, .. } if base == "F64x4" || base == "I32x8")
 Layout emission is not one function. New container types need **four** edits,
 or they silently fall into `LNode::Union` and get a tagged-union layout:
 
-1. `enum LNode` (`codegen.rs:824`) — add `Arena(String)`, `Idx(String)`,
+1. `enum LNode` (`codegen.rs:824`) - add `Arena(String)`, `Idx(String)`,
    `Map(String)`, `Pair(String)`, `Bytes(String)`, `Simd(String)`.
-2. `layout_order` (`codegen.rs:1805`) — in the `dep_of_ty` closure
+2. `layout_order` (`codegen.rs:1805`) - in the `dep_of_ty` closure
    (`1821`) and the `generic_insts` loop (`1864`), map each new `base` to its
    `LNode`, exactly like the existing `Vec`/`Mat`/`StringIndex` arms.
-3. `emit_adts` (`codegen.rs:2122`) — add the `LNode::*` match arms that call
+3. `emit_adts` (`codegen.rs:2122`) - add the `LNode::*` match arms that call
    the new `emit_*_layout` functions.
 4. Add `emit_arena_layout`, `emit_idx_layout`, `emit_map_layout`,
    `emit_pair_layout`, `emit_bytes_layout`, `emit_simd_layout` beside
@@ -198,7 +198,7 @@ Runtime helpers (`emit_arena_fns`, `emit_map_fns`, …) are called from
 
 ---
 
-## Phase 0 — Safety infrastructure (do first, ~1 week)
+## Phase 0 - Safety infrastructure (do first, ~1 week)
 
 ### 0.1 `safety "..."` clause on every unsafe construct
 
@@ -283,7 +283,7 @@ so the CLI and `--deny-unsafe` share one traversal.
 
 ---
 
-## Phase 1 — Iteration and disjoint `Vec` access (~2 weeks)
+## Phase 1 - Iteration and disjoint `Vec` access (~2 weeks)
 
 This kills the largest bucket: performance loops and "two mutable elements".
 
@@ -294,17 +294,17 @@ existing `"get"`, `"slice"`, `"sort"` arms:
 
 ```rust
 "swap" => {
-    // `v.swap(i, j)` — bounds-checked, no aliasing.
+    // `v.swap(i, j)` - bounds-checked, no aliasing.
     self.expect_int_args(args, 2, "swap");
     Ty::Unit
 }
 "get2" => {
-    // `v.get2(i, j) -> Option<Vec<T>>` — two owned copies (read-only).
+    // `v.get2(i, j) -> Option<Vec<T>>` - two owned copies (read-only).
     self.expect_int_args(args, 2, "get2");
     opt_of(vec_of(elem.clone()))
 }
 "set2" => {
-    // `v.set2(i, j, a, b)` — write two slots atomically w.r.t. bounds.
+    // `v.set2(i, j, a, b)` - write two slots atomically w.r.t. bounds.
     self.expect_int_args(args, 2, "set2");
     self.expect_ty_args(&args[2..], elem, "set2");
     Ty::Unit
@@ -502,7 +502,7 @@ else is copy-based.
 
 ---
 
-## Phase 2 — `Arena<T>` + `Idx<T>` (~3 weeks)
+## Phase 2 - `Arena<T>` + `Idx<T>` (~3 weeks)
 
 This removes the self-referential-struct / linked-list / graph bucket.
 
@@ -621,7 +621,7 @@ Because `Idx` is a value and `Arena::get` returns a copy, there is no
 
 ---
 
-## Phase 3 — `Map<K, V>` (~3 weeks)
+## Phase 3 - `Map<K, V>` (~3 weeks)
 
 Generalize `StringIndex` (`codegen.rs:3321`) into a real map. This finishes
 the get-or-create story.
@@ -716,7 +716,7 @@ Keep the old C symbol names for one release (W1008 deprecation), then delete.
 
 ---
 
-## Phase 4 — `Bytes` and checked byte views (~2 weeks)
+## Phase 4 - `Bytes` and checked byte views (~2 weeks)
 
 This replaces `transmute` / `bytemuck` for parsers.
 
@@ -794,7 +794,7 @@ so endianness and alignment are explicit). This is the safe replacement for
 
 ---
 
-## Phase 5 — Safe globals (~1 week)
+## Phase 5 - Safe globals (~1 week)
 
 ### 5.1 Syntax
 
@@ -864,7 +864,7 @@ lower to `g_@NAME@`; writes lower to the same lvalue.
 
 ---
 
-## Phase 6 — Bounds-check elision in canonical loops (~1 week)
+## Phase 6 - Bounds-check elision in canonical loops (~1 week)
 
 Safe by construction already; this removes the *performance* reason to reach
 for `get_unchecked`.
@@ -923,7 +923,7 @@ supports `build` output snapshots).
 
 ---
 
-## Phase 7 — Safe SIMD types (~3 weeks)
+## Phase 7 - Safe SIMD types (~3 weeks)
 
 ### 7.1 Types
 
@@ -979,7 +979,7 @@ bit-for-bit (same operation order).
 
 ---
 
-## Phase 8 — Shrink the FFI seam (~ongoing)
+## Phase 8 - Shrink the FFI seam (~ongoing)
 
 FFI, mmap, and asm cannot be eliminated. The goal is to make application code
 never write them.
@@ -1023,7 +1023,7 @@ larger change; the audited stdlib wrappers cover most needs first.
 
 ---
 
-## Phase 9 — Borrow checker improvements (~4 weeks)
+## Phase 9 - Borrow checker improvements (~4 weeks)
 
 ### 9.1 CFG-based liveness (Polonius-style)
 
@@ -1101,12 +1101,12 @@ failure; this plan touches that area, so fix it in Phase 0.
 
 | Milestone | Phases | Exit criterion |
 |---|---|---|
-| M1 — Audit | 0 | Every `unsafe` site has a `safety` clause; `--deny-unsafe` works |
-| M2 — Data structures | 1, 2 | Graph/tree code has no `unsafe`; `Vec` pair APIs ship |
-| M3 — Maps & bytes | 3, 4 | Parsers use `Bytes`; get-or-create uses `Map` |
-| M4 — State & speed | 5, 6 | No `static mut`; canonical loops elide checks |
-| M5 — SIMD & FFI | 7, 8 | `F64x4` axpy; stdlib wrappers cover OS/time/mmap |
-| M6 — Borrowck | 9 | CFG liveness; `Pair`/`BytesView` loans |
+| M1 - Audit | 0 | Every `unsafe` site has a `safety` clause; `--deny-unsafe` works |
+| M2 - Data structures | 1, 2 | Graph/tree code has no `unsafe`; `Vec` pair APIs ship |
+| M3 - Maps & bytes | 3, 4 | Parsers use `Bytes`; get-or-create uses `Map` |
+| M4 - State & speed | 5, 6 | No `static mut`; canonical loops elide checks |
+| M5 - SIMD & FFI | 7, 8 | `F64x4` axpy; stdlib wrappers cover OS/time/mmap |
+| M6 - Borrowck | 9 | CFG liveness; `Pair`/`BytesView` loans |
 
 ## What remains inherently `unsafe`
 

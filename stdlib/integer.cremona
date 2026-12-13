@@ -33,7 +33,7 @@ pub fun div_i64_checked(a: Int64, b: Int64): Option<Int64> {
     if (b == 0) {
         return None;
     }
-    if (a == i64_min_value() && b == -1) {
+    if (a == i64_min_value() and b == -1) {
         return None;
     }
     return Some(a / b);
@@ -43,7 +43,7 @@ pub fun rem_i64_checked(a: Int64, b: Int64): Option<Int64> {
     if (b == 0) {
         return None;
     }
-    if (a == i64_min_value() && b == -1) {
+    if (a == i64_min_value() and b == -1) {
         var zero: Write<Int64> = 0;
         return Some(zero);
     }

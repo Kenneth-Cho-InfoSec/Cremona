@@ -1,0 +1,23 @@
+import std::str::StrSplit;
+import std::str::str_find;
+import std::str::str_find_from;
+import std::str::str_split_once;
+import std::str::str_split;
+
+fun main() {
+    println(str_find("hello world".clone(), "world".clone()));
+    println(str_find("hello".clone(), "z".clone()));
+    println(str_find_from("aXbXc".clone(), "X".clone(), 2));
+    println(str_find("abc".clone(), "".clone()));
+    match (str_split_once("a=b=c".clone(), "=".clone())) {
+        Some(p) -> { println(p.head); println(p.tail); },
+        None -> println("none"),
+    }
+    match (str_split_once("abc".clone(), "=".clone())) {
+        Some(p) -> println(p.head),
+        None -> println("none"),
+    }
+    println(str_split("a,b,,c,".clone(), ",".clone()));
+    println(str_split("abc".clone(), "".clone()));
+    println(str_split("".clone(), ",".clone()));
+}

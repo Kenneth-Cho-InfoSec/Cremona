@@ -1,0 +1,22 @@
+fun inner(r: &mut Int64) {
+    *r = *r + 10;
+}
+
+fun middle(r: &mut Int64) {
+    inner(r);
+    inner(r);
+}
+
+fun read_it(r: &Int64): Int64 {
+    return *r;
+}
+
+fun main() {
+    var n: Write<Int64> = 1;
+    middle(&mut n);
+    println(n);
+    println(read_it(&mut n));
+    println(n);
+    middle(&mut n);
+    println(n);
+}

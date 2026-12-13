@@ -15,10 +15,10 @@ fun no_strs(): Vec<String> {
 
 pub fun parse_int_col(col: Vec<String>): Vec<Missing<Int64>> {
     var out: Write<Vec<Missing<Int64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (is_na(&cell)) {
+        if (is_na(borrow(cell))) {
             out.push(Missing);
         } else {
             match (cell.parse_int()) {
@@ -26,17 +26,17 @@ pub fun parse_int_col(col: Vec<String>): Vec<Missing<Int64>> {
                 None -> out.push(Missing),
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
 pub fun parse_float_col(col: Vec<String>): Vec<Missing<Float64>> {
     var out: Write<Vec<Missing<Float64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (is_na(&cell)) {
+        if (is_na(borrow(cell))) {
             out.push(Missing);
         } else {
             var v = match (cell.parse_float()) { Some(x) -> x, None -> 0.0, };
@@ -47,17 +47,17 @@ pub fun parse_float_col(col: Vec<String>): Vec<Missing<Float64>> {
                 out.push(Missing);
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
 pub fun parse_bool_col(col: Vec<String>): Vec<Missing<Bool>> {
     var out: Write<Vec<Missing<Bool>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (is_na(&cell)) {
+        if (is_na(borrow(cell))) {
             out.push(Missing);
         } else {
             if (cell == "true") {
@@ -70,81 +70,81 @@ pub fun parse_bool_col(col: Vec<String>): Vec<Missing<Bool>> {
                 }
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
 pub fun parse_str_col(col: Vec<String>): Vec<Missing<String>> {
     var out: Write<Vec<Missing<String>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (is_na(&cell)) {
+        if (is_na(borrow(cell))) {
             out.push(Missing);
         } else {
             out.push(Missing::Present(cell));
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
 pub fun parse_factor_col(col: Vec<String>): Factor {
     var out: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (is_na(&cell)) {
+        if (is_na(borrow(cell))) {
             out.push("");
         } else {
             out.push(cell);
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return factor_from_strings(out);
 }
 
 pub fun check_int_col(col: Vec<String>): Option<String> {
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (!is_na(&cell)) {
+        if (not is_na(borrow(cell))) {
             var ok = match (cell.parse_int()) { Some(v) -> true, None -> false, };
-            if (!ok) {
+            if (not ok) {
                 return Some("row " + to_string(i) + ": not int");
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return None;
 }
 
 pub fun check_float_col(col: Vec<String>): Option<String> {
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (!is_na(&cell)) {
+        if (not is_na(borrow(cell))) {
             var ok = match (cell.parse_float()) { Some(v) -> true, None -> false, };
-            if (!ok) {
+            if (not ok) {
                 return Some("row " + to_string(i) + ": not float");
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return None;
 }
 
 pub fun check_bool_col(col: Vec<String>): Option<String> {
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < col.len()) {
         var cell = col[i].clone();
-        if (!is_na(&cell)) {
-            if (cell != "true" && cell != "false") {
+        if (not is_na(borrow(cell))) {
+            if (cell != "true" and cell != "false") {
                 return Some("row " + to_string(i) + ": not bool");
             }
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return None;
 }

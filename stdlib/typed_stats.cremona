@@ -32,7 +32,7 @@ fun empty_int_values(): Vec<Missing<Int64>> {
     return vec![];
 }
 
-fun has_float_col(f: &TypedFrame, name: String): Bool {
+fun has_float_col(f: Reference<TypedFrame>, name: String): Bool {
     var c = tf_float_col(f, name);
     match (c) {
         Some(v) -> true,
@@ -40,9 +40,9 @@ fun has_float_col(f: &TypedFrame, name: String): Bool {
     }
 }
 
-fun require_float_col(f: &TypedFrame, name: String): Result<Vec<Missing<Float64>>, String> {
+fun require_float_col(f: Reference<TypedFrame>, name: String): Result<Vec<Missing<Float64>>, String> {
     var have = has_float_col(f, name.clone());
-    if (!have) {
+    if (not have) {
         return Err("typed stats: non-numeric column: " + name);
     }
     var c = tf_float_col(f, name);
@@ -65,21 +65,21 @@ fun opt_float(o: Option<Float64>): Missing<Float64> {
 }
 
 fun count_true(v: Vec<Bool>): Int64 {
-    var n: Write<Int64> = 0 as Int64;
-    var i: Write<Int64> = 0 as Int64;
+    var n: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         if (v[i]) {
-            n = n + (1 as Int64);
+            n = n + (1);
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return n;
 }
 
-pub fun tf_n_missing(f: &TypedFrame, col: String): Option<Int64> {
+pub fun tf_n_missing(f: Reference<TypedFrame>, col: String): Option<Int64> {
     var c = tf_col(f, col.clone());
     var have = match (c) { Some(v) -> true, None -> false, };
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c2 = tf_col(f, col);
@@ -88,58 +88,58 @@ pub fun tf_n_missing(f: &TypedFrame, col: String): Option<Int64> {
     return Some(count_true(mask));
 }
 
-pub fun tf_mean(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_mean(f: Reference<TypedFrame>, col: String, policy: MissingPolicy): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return mean(c, policy);
 }
 
-pub fun tf_sum(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_sum(f: Reference<TypedFrame>, col: String, policy: MissingPolicy): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return sum_v(c, policy);
 }
 
-pub fun tf_var(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_var(f: Reference<TypedFrame>, col: String, policy: MissingPolicy): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return var_v(c, policy);
 }
 
-pub fun tf_sd(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_sd(f: Reference<TypedFrame>, col: String, policy: MissingPolicy): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return sd(c, policy);
 }
 
-pub fun tf_quantile(f: &TypedFrame, col: String, policy: MissingPolicy, q: Float64): Option<Float64> {
+pub fun tf_quantile(f: Reference<TypedFrame>, col: String, policy: MissingPolicy, q: Float64): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return quantile(c, policy, q);
 }
 
-pub fun tf_cov(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_cov(f: Reference<TypedFrame>, x: String, y: String, policy: MissingPolicy): Option<Float64> {
     var hx = has_float_col(f, x.clone());
-    if (!hx) {
+    if (not hx) {
         return None;
     }
     var hy = has_float_col(f, y.clone());
-    if (!hy) {
+    if (not hy) {
         return None;
     }
     var cx = match (tf_float_col(f, x)) { Some(v) -> v, None -> empty_float_values() };
@@ -147,40 +147,40 @@ pub fun tf_cov(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Opt
     return cov(cx, cy, policy);
 }
 
-pub fun tf_min(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_min(f: Reference<TypedFrame>, col: String, policy: MissingPolicy): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return min_v(c, policy);
 }
 
-pub fun tf_max(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_max(f: Reference<TypedFrame>, col: String, policy: MissingPolicy): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return max_v(c, policy);
 }
 
-pub fun tf_median(f: &TypedFrame, col: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_median(f: Reference<TypedFrame>, col: String, policy: MissingPolicy): Option<Float64> {
     var have = has_float_col(f, col.clone());
-    if (!have) {
+    if (not have) {
         return None;
     }
     var c = match (tf_float_col(f, col)) { Some(v) -> v, None -> empty_float_values() };
     return median(c, policy);
 }
 
-pub fun tf_cor(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Option<Float64> {
+pub fun tf_cor(f: Reference<TypedFrame>, x: String, y: String, policy: MissingPolicy): Option<Float64> {
     var hx = has_float_col(f, x.clone());
-    if (!hx) {
+    if (not hx) {
         return None;
     }
     var hy = has_float_col(f, y.clone());
-    if (!hy) {
+    if (not hy) {
         return None;
     }
     var cx = match (tf_float_col(f, x)) { Some(v) -> v, None -> empty_float_values() };
@@ -188,11 +188,11 @@ pub fun tf_cor(f: &TypedFrame, x: String, y: String, policy: MissingPolicy): Opt
     return cor(cx, cy, policy);
 }
 
-pub fun tf_describe(f: &TypedFrame, cols: Vec<String>): Result<TypedFrame, String> {
+pub fun tf_describe(f: Reference<TypedFrame>, cols: Vec<String>): Result<TypedFrame, String> {
     return tf_describe_policy(f, cols, MissingPolicy::Skip);
 }
 
-pub fun tf_describe_policy(f: &TypedFrame, cols: Vec<String>, policy: MissingPolicy): Result<TypedFrame, String> {
+pub fun tf_describe_policy(f: Reference<TypedFrame>, cols: Vec<String>, policy: MissingPolicy): Result<TypedFrame, String> {
     var names: Write<Vec<Missing<String>>> = vec![];
     var counts: Write<Vec<Missing<Int64>>> = vec![];
     var missing: Write<Vec<Missing<Int64>>> = vec![];
@@ -200,7 +200,7 @@ pub fun tf_describe_policy(f: &TypedFrame, cols: Vec<String>, policy: MissingPol
     var sds: Write<Vec<Missing<Float64>>> = vec![];
     var mins: Write<Vec<Missing<Float64>>> = vec![];
     var maxs: Write<Vec<Missing<Float64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < cols.len()) {
         var name = cols[i].clone();
         var c = require_float_col(f, name.clone())?;
@@ -213,7 +213,7 @@ pub fun tf_describe_policy(f: &TypedFrame, cols: Vec<String>, policy: MissingPol
         sds.push(opt_float(sd(c.clone(), policy)));
         mins.push(opt_float(min_v(c.clone(), policy)));
         maxs.push(opt_float(max_v(c.clone(), policy)));
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var names2: Write<Vec<String>> = vec!["column", "n", "n_missing", "mean", "sd", "min", "max"];
     return tf_new(names2, vec![

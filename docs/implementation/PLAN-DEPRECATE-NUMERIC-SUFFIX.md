@@ -14,7 +14,7 @@ A suffix is *not* the same idea as a cast: the suffix types a literal, while
 `as` is a runtime conversion that can truncate or saturate. The deprecation
 therefore points users at typed bindings first and `as` second.
 
-## Phase 1 — deprecate (done)
+## Phase 1 - deprecate (done)
 
 - `Token::IntSuffix(NumSuffix)` still lexes `i32`/`i64`/`f64`, but the parser
   now emits `W1006` on the suffix span (expression and pattern positions).
@@ -41,7 +41,7 @@ therefore points users at typed bindings first and `as` second.
   `compile-fail/sugar_suffix_deprecated.cremona` (mode exp).
 - Docs: `README.md`, `PLAN-GAP-R.md`, `IMPLEMENTATION_STATUS.md`.
 
-## Phase 2 — migrate the tree (done)
+## Phase 2 - migrate the tree (done)
 
 - `examples/showcase.cremona` now uses `1 as Int64`, `-1 as Int64`, and a
   plain `3.14159`.
@@ -51,7 +51,7 @@ therefore points users at typed bindings first and `as` second.
 - `cremona-tests/compile-fail/sugar_suffix_range.cremona` stays as the
   out-of-range check.
 
-## Phase 3 — remove (pending, 0.7.0)
+## Phase 3 - remove (pending, 0.7.0)
 
 1. Delete `NumSuffix` and `Tok::IntSuffix` from `token.rs`.
 2. In `lexer.rs`, turn recognised suffixes into a targeted `E0010`:

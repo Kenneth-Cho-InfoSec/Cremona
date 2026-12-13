@@ -1,0 +1,11 @@
+import std::fs::write_file_atomic;
+import std::fs::remove;
+
+fun main() {
+    var path = "/tmp/cremona_atomic_test.txt".clone();
+    match (write_file_atomic(path.clone(), "hello atomic".clone())) { Ok(n) -> println(n), Err(e) -> println(e) };
+    match (read_file(path.clone())) { Ok(s) -> println(s), Err(e) -> println(e) };
+    match (write_file_atomic(path.clone(), "v2".clone())) { Ok(n) -> println(n), Err(e) -> println(e) };
+    match (read_file(path.clone())) { Ok(s) -> println(s), Err(e) -> println(e) };
+    match (remove(path)) { Ok(n) -> println(n), Err(e) -> println(e) };
+}

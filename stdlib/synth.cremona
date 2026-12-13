@@ -7,11 +7,11 @@ import std::schema::parse_float_col;
 pub fun synth_frame(names: Vec<String>, kinds: Vec<String>, n: Int64, seed: Int64): DynamicFrame {
     var rng = rng_seeded(seed);
     var cols: Write<Vec<Vec<String>>> = vec![];
-    var c: Write<Int64> = 0 as Int64;
+    var c: Write<Int64> = 0;
     while (c < names.len()) {
         var kind = if (c < kinds.len()) { kinds[c].clone() } else { "float" };
         var col: Write<Vec<String>> = vec![];
-        var i: Write<Int64> = 0 as Int64;
+        var i: Write<Int64> = 0;
         while (i < n) {
             var u = rng.next_f64();
             if (kind == "int") {
@@ -27,10 +27,10 @@ pub fun synth_frame(names: Vec<String>, kinds: Vec<String>, n: Int64, seed: Int6
                     }
                 }
             }
-            i = i + (1 as Int64);
+            i = i + (1);
         }
         cols.push(col);
-        c = c + (1 as Int64);
+        c = c + (1);
     }
     return DynamicFrame { names: names.clone(), cols: cols, nrows: n };
 }

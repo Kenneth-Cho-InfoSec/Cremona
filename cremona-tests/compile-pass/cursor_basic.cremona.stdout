@@ -1,0 +1,13 @@
+17
+Some(3)
+2
+Some(65)
+Some(-190)
+Some(-1)
+Some(1.5)
+17
+None
+Ok(0)
+Some([3, 0])
+[65, 66, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 248, 63]
+cursor: seek out of range

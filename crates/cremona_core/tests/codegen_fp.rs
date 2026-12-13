@@ -152,6 +152,33 @@ fn while_condition_temporaries_are_freed_before_break() {
 }
 
 #[test]
+fn export_flag_emits_stable_wrapper_names() {
+    // Unique kernel name: the env var is process-global, so the test
+    // must not be able to alias a wrapper onto another test's program.
+    std::env::set_var("CREMONA_EXPORTS", "export_probe_kernel");
+    let c = lower(
+        "pub fun export_probe_kernel(a: Int64, b: Float64): Bool { return a > 0; }\n\
+         pub fun other_kernel(a: Int64): Int64 { return a; }\n\
+         fun main() { println(export_probe_kernel(1, 2.0)); }\n",
+    );
+    std::env::remove_var("CREMONA_EXPORTS");
+    assert!(
+        c.contains("int cremona_export_export_probe_kernel(int64_t v_a, double v_b) { return v_export__probe__kernel_a2_fn(v_a, v_b); }"),
+        "stable wrapper must forward to the mangled kernel: {c}"
+    );
+    assert!(
+        !c.contains("cremona_export_other_kernel"),
+        "unexported kernels get no wrapper: {c}"
+    );
+    // Without the flag the same program emits no wrappers.
+    let plain = lower(
+        "pub fun export_probe_kernel(a: Int64, b: Float64): Bool { return a > 0; }\n\
+         fun main() { println(export_probe_kernel(1, 2.0)); }\n",
+    );
+    assert!(!plain.contains("cremona_export_"), "no flag, no wrapper");
+}
+
+#[test]
 fn matrix_shapes_use_checked_helpers() {
     let c = lower("fun main() { var m = mat_zeros(2, 2); println(m.rows()) }\n");
     assert!(c.contains("#define VMAT_MAX_ELEMENTS"));

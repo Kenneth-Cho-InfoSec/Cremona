@@ -2,11 +2,11 @@ mode imp
 
 region AudioArena(65536);
 
-func generate_sample(i: Int32, gain: Float64) -> Float64 noalloc {
+fun generate_sample(i: Int32, gain: Float64): Float64 noalloc {
     gain * sin((i as Float64) * 0.25)
 }
 
-func process_audio(
+fun process_audio(
     buffer: MutableReference<Vec<Float64, Capacity<8>, AudioArena>>,
     gain: Float64,
 ) noalloc {
@@ -20,7 +20,7 @@ func process_audio(
     var _r = scratch.push(buffer[0])
 }
 
-func main() {
+fun main() {
     // Preallocate an 8-sample audio buffer in AudioArena before entering noalloc DSP.
     var samples: Write<Vec<Float64, Capacity<8>, AudioArena>> = [0.0; 8]
     var ref_samples = borrow_mut(samples)

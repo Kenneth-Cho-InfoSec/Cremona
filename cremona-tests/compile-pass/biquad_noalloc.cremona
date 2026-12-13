@@ -1,0 +1,26 @@
+import std::audio::Biquad;
+import std::audio::biquad_lowpass;
+import std::audio::biquad_process;
+
+region AudioArena(65536);
+
+fun process_block(
+    buffer: MutableReference<Vec<Float64, Capacity<8>, AudioArena>>,
+) noalloc {
+    var filt: Write<Biquad> = biquad_lowpass(100.0, 8000.0, 0.7071);
+    var i: Write<Int32> = 0;
+    while (i < 8) {
+        if ((i as Int64) < buffer.value.len()) {
+            var y = biquad_process(&mut filt, buffer.value[i]);
+            buffer.value[i] = y;
+        }
+        i = i + 1;
+    }
+}
+
+fun main() {
+    var samples: Write<Vec<Float64, Capacity<8>, AudioArena>> = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+    process_block(borrow_mut(samples));
+    println(samples.len());
+    println(samples[7] > 0.1 && samples[7] < 0.2);
+}

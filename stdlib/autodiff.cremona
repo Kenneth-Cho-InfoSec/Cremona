@@ -27,7 +27,7 @@ pub fun dual_const(x: Float64): Dual {
 
 pub fun seed(x: Vec<Float64>, k: Int64): Vec<Dual> {
     var out: Write<Vec<Dual>> = vec![]
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < x.len()) {
         var d = if (i == k) { 1.0 } else { 0.0 };
         out.push(Dual { v: x[i], d: d });

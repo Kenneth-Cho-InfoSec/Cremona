@@ -1,0 +1,22 @@
+name: wasm
+on: [push, pull_request]
+jobs:
+  wasi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install wasi-sdk
+        run: |
+          mkdir -p "$HOME/wasi-sdk"
+          curl -sL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz | tar -xz -C "$HOME" --strip-components=1
+      - name: Install wasmtime
+        run: |
+          curl -sL https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-x86_64-linux.tar.xz | tar -xJ -C /tmp
+          cp /tmp/wasmtime-v48.0.11-x86_64-linux/wasmtime "$HOME/.local/bin/wasmtime"
+          chmod +x "$HOME/.local/bin/wasmtime"
+      - name: Build compiler
+        run: cargo build
+      - name: Wasm smoke (build + wasmtime run + determinism diffs)
+        run: ./scripts/wasm_smoke.sh

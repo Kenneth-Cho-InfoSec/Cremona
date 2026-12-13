@@ -16,282 +16,282 @@ pub fun filled(n: Int64, x: Float64): Vec<Float64> {
     v
 }
 
-pub fun clone(v: &Vec<Float64>): Vec<Float64> {
-    (*v).clone()
+pub fun clone(v: Reference<Vec<Float64>>): Vec<Float64> {
+    (v.value).clone()
 }
 
-pub fun copy_from(dst: &mut Vec<Float64>, src: &Vec<Float64>) {
-    (*dst).copy_from(*src);
+pub fun copy_from(dst: MutableReference<Vec<Float64>>, src: Reference<Vec<Float64>>) {
+    (dst.value).copy_from(src.value);
 }
 
-pub fun fill(dst: &mut Vec<Float64>, x: Float64) {
-    (*dst).fill(x);
+pub fun fill(dst: MutableReference<Vec<Float64>>, x: Float64) {
+    (dst.value).fill(x);
 }
 
-pub fun scale(a: Float64, x: &Vec<Float64>): Vec<Float64> {
-    var n = (*x).len();
+pub fun scale(a: Float64, x: Reference<Vec<Float64>>): Vec<Float64> {
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        out[i] = a * (*x)[i];
+        out[i] = a * (x.value)[i];
         i += 1 as Int64
     }
     out
 }
 
-pub fun scale_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>) {
-    var n = (*x).len();
-    var i: Write<Int64> = 0 as Int64
+pub fun scale_into(dst: MutableReference<Vec<Float64>>, a: Float64, x: Reference<Vec<Float64>>) {
+    var n = (x.value).len();
+    var i: Write<Int64> = 0
     while (i < n) {
-        (*dst)[i] = a * (*x)[i];
+        (dst.value)[i] = a * (x.value)[i];
         i += 1 as Int64
     }
 }
 
-pub fun axpy(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>): Vec<Float64> {
-    var n = (*x).len();
+pub fun axpy(a: Float64, x: Reference<Vec<Float64>>, b: Float64, y: Reference<Vec<Float64>>): Vec<Float64> {
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        out[i] = a * (*x)[i] + b * (*y)[i];
+        out[i] = a * (x.value)[i] + b * (y.value)[i];
         i += 1 as Int64
     }
     out
 }
 
-pub fun axpy_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>) {
-    var n = (*x).len();
-    var i: Write<Int64> = 0 as Int64
+pub fun axpy_into(dst: MutableReference<Vec<Float64>>, a: Float64, x: Reference<Vec<Float64>>, b: Float64, y: Reference<Vec<Float64>>) {
+    var n = (x.value).len();
+    var i: Write<Int64> = 0
     while (i < n) {
-        (*dst)[i] = a * (*x)[i] + b * (*y)[i];
+        (dst.value)[i] = a * (x.value)[i] + b * (y.value)[i];
         i += 1 as Int64
     }
 }
 
-pub fun axpy3(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>): Vec<Float64> {
-    var n = (*x).len();
+pub fun axpy3(a: Float64, x: Reference<Vec<Float64>>, b: Float64, y: Reference<Vec<Float64>>, c: Float64, z: Reference<Vec<Float64>>): Vec<Float64> {
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        out[i] = (a * (*x)[i] + b * (*y)[i]) + c * (*z)[i];
+        out[i] = (a * (x.value)[i] + b * (y.value)[i]) + c * (z.value)[i];
         i += 1 as Int64
     }
     out
 }
 
-pub fun axpy3_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>) {
-    var n = (*x).len();
-    var i: Write<Int64> = 0 as Int64
+pub fun axpy3_into(dst: MutableReference<Vec<Float64>>, a: Float64, x: Reference<Vec<Float64>>, b: Float64, y: Reference<Vec<Float64>>, c: Float64, z: Reference<Vec<Float64>>) {
+    var n = (x.value).len();
+    var i: Write<Int64> = 0
     while (i < n) {
-        (*dst)[i] = (a * (*x)[i] + b * (*y)[i]) + c * (*z)[i];
+        (dst.value)[i] = (a * (x.value)[i] + b * (y.value)[i]) + c * (z.value)[i];
         i += 1 as Int64
     }
 }
 
-pub fun axpy4(a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>, d: Float64, w: &Vec<Float64>): Vec<Float64> {
-    var n = (*x).len();
+pub fun axpy4(a: Float64, x: Reference<Vec<Float64>>, b: Float64, y: Reference<Vec<Float64>>, c: Float64, z: Reference<Vec<Float64>>, d: Float64, w: Reference<Vec<Float64>>): Vec<Float64> {
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        out[i] = ((a * (*x)[i] + b * (*y)[i]) + c * (*z)[i]) + d * (*w)[i];
+        out[i] = ((a * (x.value)[i] + b * (y.value)[i]) + c * (z.value)[i]) + d * (w.value)[i];
         i += 1 as Int64
     }
     out
 }
 
-pub fun axpy4_into(dst: &mut Vec<Float64>, a: Float64, x: &Vec<Float64>, b: Float64, y: &Vec<Float64>, c: Float64, z: &Vec<Float64>, d: Float64, w: &Vec<Float64>) {
-    var n = (*x).len();
-    var i: Write<Int64> = 0 as Int64
+pub fun axpy4_into(dst: MutableReference<Vec<Float64>>, a: Float64, x: Reference<Vec<Float64>>, b: Float64, y: Reference<Vec<Float64>>, c: Float64, z: Reference<Vec<Float64>>, d: Float64, w: Reference<Vec<Float64>>) {
+    var n = (x.value).len();
+    var i: Write<Int64> = 0
     while (i < n) {
-        (*dst)[i] = ((a * (*x)[i] + b * (*y)[i]) + c * (*z)[i]) + d * (*w)[i];
+        (dst.value)[i] = ((a * (x.value)[i] + b * (y.value)[i]) + c * (z.value)[i]) + d * (w.value)[i];
         i += 1 as Int64
     }
 }
 
-pub fun dot(x: &Vec<Float64>, y: &Vec<Float64>): Float64 {
+pub fun dot(x: Reference<Vec<Float64>>, y: Reference<Vec<Float64>>): Float64 {
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
-    var n = (*x).len();
+    var i: Write<Int64> = 0
+    var n = (x.value).len();
     while (i < n) {
-        acc = acc + (*x)[i] * (*y)[i];
+        acc = acc + (x.value)[i] * (y.value)[i];
         i += 1 as Int64
     }
     acc
 }
 
-pub fun norm2(x: &Vec<Float64>): Float64 {
+pub fun norm2(x: Reference<Vec<Float64>>): Float64 {
     sqrt(dot(x, x))
 }
 
-pub fun rms(x: &Vec<Float64>): Float64 {
-    var n = (*x).len();
+pub fun rms(x: Reference<Vec<Float64>>): Float64 {
+    var n = (x.value).len();
     if (n == 0) {
         return 0.0;
     }
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        acc = acc + (*x)[i] * (*x)[i];
+        acc = acc + (x.value)[i] * (x.value)[i];
         i += 1 as Int64
     }
     sqrt(acc / (n as Float64))
 }
 
-pub fun rms_parts(a: &Vec<Float64>, b: &Vec<Float64>): Float64 {
-    var na = (*a).len();
-    var nb = (*b).len();
+pub fun rms_parts(a: Reference<Vec<Float64>>, b: Reference<Vec<Float64>>): Float64 {
+    var na = (a.value).len();
+    var nb = (b.value).len();
     if (na + nb == 0) {
         return 0.0;
     }
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < na) {
-        acc = acc + (*a)[i] * (*a)[i];
+        acc = acc + (a.value)[i] * (a.value)[i];
         i += 1 as Int64
     }
     i = 0
     while (i < nb) {
-        acc = acc + (*b)[i] * (*b)[i];
+        acc = acc + (b.value)[i] * (b.value)[i];
         i += 1 as Int64
     }
     sqrt(acc / ((na + nb) as Float64))
 }
 
-pub fun scaled_residual(x: &Vec<Float64>, u0: &Vec<Float64>, u1: &Vec<Float64>, alpha: Float64, rho: Float64): Vec<Float64> {
-    var n = (*x).len();
+pub fun scaled_residual(x: Reference<Vec<Float64>>, u0: Reference<Vec<Float64>>, u1: Reference<Vec<Float64>>, alpha: Float64, rho: Float64): Vec<Float64> {
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        out[i] = (*x)[i] / (alpha + max(abs((*u0)[i]), abs((*u1)[i])) * rho);
+        out[i] = (x.value)[i] / (alpha + max(abs((u0.value)[i]), abs((u1.value)[i])) * rho);
         i += 1 as Int64
     }
     out
 }
 
-pub fun scaled_residual2(x: &Vec<Float64>, u0a: &Vec<Float64>, u1a: &Vec<Float64>, u0b: &Vec<Float64>, u1b: &Vec<Float64>, alpha: Float64, rho: Float64): Vec<Float64> {
-    var na = (*u0a).len();
-    var nb = (*u0b).len();
-    var n = (*x).len();
+pub fun scaled_residual2(x: Reference<Vec<Float64>>, u0a: Reference<Vec<Float64>>, u1a: Reference<Vec<Float64>>, u0b: Reference<Vec<Float64>>, u1b: Reference<Vec<Float64>>, alpha: Float64, rho: Float64): Vec<Float64> {
+    var na = (u0a.value).len();
+    var nb = (u0b.value).len();
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < na) {
-        out[i] = (*x)[i] / (alpha + max(abs((*u0a)[i]), abs((*u1a)[i])) * rho);
+        out[i] = (x.value)[i] / (alpha + max(abs((u0a.value)[i]), abs((u1a.value)[i])) * rho);
         i += 1 as Int64
     }
     i = 0
     while (i < nb) {
-        out[na + i] = (*x)[na + i] / (alpha + max(abs((*u0b)[i]), abs((*u1b)[i])) * rho);
+        out[na + i] = (x.value)[na + i] / (alpha + max(abs((u0b.value)[i]), abs((u1b.value)[i])) * rho);
         i += 1 as Int64
     }
     out
 }
 
-pub fun add(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
-    var n = (*x).len();
+pub fun add(x: Reference<Vec<Float64>>, y: Reference<Vec<Float64>>): Vec<Float64> {
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        out[i] = (*x)[i] + (*y)[i];
+        out[i] = (x.value)[i] + (y.value)[i];
         i += 1 as Int64
     }
     out
 }
 
-pub fun sub(x: &Vec<Float64>, y: &Vec<Float64>): Vec<Float64> {
-    var n = (*x).len();
+pub fun sub(x: Reference<Vec<Float64>>, y: Reference<Vec<Float64>>): Vec<Float64> {
+    var n = (x.value).len();
     var out: Write<Vec<Float64>> = zeros(n);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        out[i] = (*x)[i] - (*y)[i];
+        out[i] = (x.value)[i] - (y.value)[i];
         i += 1 as Int64
     }
     out
 }
 
-pub fun sum(x: &Vec<Float64>): Float64 {
+pub fun sum(x: Reference<Vec<Float64>>): Float64 {
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
-    var n = (*x).len();
+    var i: Write<Int64> = 0
+    var n = (x.value).len();
     while (i < n) {
-        acc = acc + (*x)[i];
+        acc = acc + (x.value)[i];
         i += 1 as Int64
     }
     acc
 }
 
-pub fun mean(x: &Vec<Float64>): Float64 {
-    var n = (*x).len();
+pub fun mean(x: Reference<Vec<Float64>>): Float64 {
+    var n = (x.value).len();
     if (n == 0) {
         return 0.0 / 0.0;
     }
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        acc = acc + (*x)[i];
+        acc = acc + (x.value)[i];
         i += 1 as Int64
     }
     acc / (n as Float64)
 }
 
-pub fun min_vec(x: &Vec<Float64>): Float64 {
-    var n = (*x).len();
+pub fun min_vec(x: Reference<Vec<Float64>>): Float64 {
+    var n = (x.value).len();
     if (n == 0) {
         return 0.0 / 0.0;
     }
-    var m: Write<Float64> = (*x)[0]
-    var i: Write<Int64> = 1 as Int64
+    var m: Write<Float64> = (x.value)[0]
+    var i: Write<Int64> = 1
     while (i < n) {
-        if ((*x)[i] < m) {
-            m = (*x)[i];
+        if ((x.value)[i] < m) {
+            m = (x.value)[i];
         }
         i += 1 as Int64
     }
     m
 }
 
-pub fun max_vec(x: &Vec<Float64>): Float64 {
-    var n = (*x).len();
+pub fun max_vec(x: Reference<Vec<Float64>>): Float64 {
+    var n = (x.value).len();
     if (n == 0) {
         return 0.0 / 0.0;
     }
-    var m: Write<Float64> = (*x)[0]
-    var i: Write<Int64> = 1 as Int64
+    var m: Write<Float64> = (x.value)[0]
+    var i: Write<Int64> = 1
     while (i < n) {
-        if ((*x)[i] > m) {
-            m = (*x)[i];
+        if ((x.value)[i] > m) {
+            m = (x.value)[i];
         }
         i += 1 as Int64
     }
     m
 }
 
-pub fun sum_sq(x: &Vec<Float64>, c: Float64): Float64 {
+pub fun sum_sq(x: Reference<Vec<Float64>>, c: Float64): Float64 {
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
-    var n = (*x).len();
+    var i: Write<Int64> = 0
+    var n = (x.value).len();
     while (i < n) {
-        acc = acc + ((*x)[i] - c) * ((*x)[i] - c);
+        acc = acc + ((x.value)[i] - c) * ((x.value)[i] - c);
         i += 1 as Int64
     }
     acc
 }
 
-pub fun sd(x: &Vec<Float64>): Float64 {
-    var n = (*x).len();
+pub fun sd(x: Reference<Vec<Float64>>): Float64 {
+    var n = (x.value).len();
     if (n < 2) {
         return 0.0;
     }
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
-        acc = acc + (*x)[i];
+        acc = acc + (x.value)[i];
         i += 1 as Int64
     }
     var m = acc / (n as Float64);
     var s: Write<Float64> = 0.0
     i = 0
     while (i < n) {
-        s = s + ((*x)[i] - m) * ((*x)[i] - m);
+        s = s + ((x.value)[i] - m) * ((x.value)[i] - m);
         i += 1 as Int64
     }
     sqrt(s / ((n - 1) as Float64))

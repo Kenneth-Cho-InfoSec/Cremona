@@ -20,7 +20,7 @@ pub struct PlotTheme {
 }
 
 pub fun plot_theme_default(): PlotTheme {
-    PlotTheme { accent: "#524ce9", fg: "black", grid: false, font_size: 10 as Int64 }
+    PlotTheme { accent: "#524ce9", fg: "black", grid: false, font_size: 10 }
 }
 
 pub fun plot_theme_make(accent: String, fg: String, grid: Bool, font_size: Int64): PlotTheme {
@@ -51,15 +51,15 @@ pub fun plot_points(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
         xs: xs,
         ys: ys,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -71,15 +71,15 @@ pub fun plot_line(xs: Vec<Float64>, ys: Vec<Float64>): PlotBuilder {
         xs: xs,
         ys: ys,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -91,15 +91,15 @@ pub fun plot_bar(labels: Vec<String>, vals: Vec<Float64>): PlotBuilder {
         xs: xs,
         ys: vals,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -113,13 +113,13 @@ pub fun plot_hist(vals: Vec<Float64>, bins: Int64): PlotBuilder {
         labels: labels,
         bins: bins,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -131,15 +131,15 @@ pub fun plot_box(vals: Vec<Float64>): PlotBuilder {
         xs: vals.clone(),
         ys: vals,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -152,15 +152,15 @@ pub fun plot_violin(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
         xs: vals,
         ys: ys,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: bandwidth,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -173,15 +173,15 @@ pub fun plot_density(vals: Vec<Float64>, bandwidth: Float64): PlotBuilder {
         xs: vals,
         ys: ys,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: bandwidth,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -194,15 +194,15 @@ pub fun plot_qq(vals: Vec<Float64>): PlotBuilder {
         xs: vals,
         ys: ys,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -212,15 +212,15 @@ pub fun plot_heatmap(m: Mat): PlotBuilder {
     var rows = m.rows()
     var cols = m.cols()
     var vals: Write<Vec<Float64>> = vec![];
-    var j: Write<Int64> = 0 as Int64;
+    var j: Write<Int64> = 0;
     while (j < cols) {
         var col = m.mat_col(j);
-        var i: Write<Int64> = 0 as Int64;
+        var i: Write<Int64> = 0;
         while (i < rows) {
             vals.push(col[i]);
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        j = j + (1 as Int64);
+        j = j + (1);
     }
     var labels: Write<Vec<String>> = vec![];
     var ys: Write<Vec<Float64>> = vec![];
@@ -230,10 +230,10 @@ pub fun plot_heatmap(m: Mat): PlotBuilder {
         xs: vals,
         ys: ys,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
@@ -249,15 +249,15 @@ pub fun plot_errorbar(xs: Vec<Float64>, ys: Vec<Float64>, errs: Vec<Float64>): P
         xs: xs,
         ys: ys,
         labels: labels,
-        bins: 10 as Int64,
+        bins: 10,
         title: "",
-        width: 400 as Int64,
-        height: 300 as Int64,
+        width: 400,
+        height: 300,
         errs: errs,
         bandwidth: 0.0,
         theme: plot_theme_default(),
-        grid_rows: 0 as Int64,
-        grid_cols: 0 as Int64,
+        grid_rows: 0,
+        grid_cols: 0,
     }
 }
 
@@ -318,9 +318,9 @@ pub fun plot_theme(p: PlotBuilder, t: PlotTheme): PlotBuilder {
 fun esc(s: String): String {
     var parts = s.split("&");
     var out: Write<String> = "";
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < parts.len()) {
-        if (i > (0 as Int64)) {
+        if (i > (0)) {
             out = out + "&amp;";
         }
         out = out + parts[i];
@@ -328,9 +328,9 @@ fun esc(s: String): String {
     }
     var lt = out.split("<");
     var o2: Write<String> = "";
-    var j: Write<Int64> = 0 as Int64
+    var j: Write<Int64> = 0
     while (j < lt.len()) {
-        if (j > (0 as Int64)) {
+        if (j > (0)) {
             o2 = o2 + "&lt;";
         }
         o2 = o2 + lt[j];
@@ -341,7 +341,7 @@ fun esc(s: String): String {
 
 fun fmin(v: Vec<Float64>): Float64 {
     var best: Write<Float64> = v[0]
-    var i: Write<Int64> = 1 as Int64
+    var i: Write<Int64> = 1
     while (i < v.len()) {
         if (v[i] < best) {
             best = v[i];
@@ -353,7 +353,7 @@ fun fmin(v: Vec<Float64>): Float64 {
 
 fun fmax(v: Vec<Float64>): Float64 {
     var best: Write<Float64> = v[0]
-    var i: Write<Int64> = 1 as Int64
+    var i: Write<Int64> = 1
     while (i < v.len()) {
         if (v[i] > best) {
             best = v[i];
@@ -371,7 +371,7 @@ fun fmin2(a: Float64, b: Float64): Float64 {
 }
 
 fun has_nan(v: Vec<Float64>): Bool {
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     var found: Write<Bool> = false
     while (i < v.len()) {
         if (v[i] != v[i]) {
@@ -384,7 +384,7 @@ fun has_nan(v: Vec<Float64>): Bool {
 
 fun fmean(v: Vec<Float64>): Float64 {
     var s: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < v.len()) {
         s = s + v[i]
         i += 1 as Int64
@@ -395,12 +395,12 @@ fun fmean(v: Vec<Float64>): Float64 {
 // Sample standard deviation (ddof = 1); 0.0 below n = 2.
 fun fsd(v: Vec<Float64>): Float64 {
     var n = v.len()
-    if (n < (2 as Int64)) {
+    if (n < (2)) {
         return 0.0;
     }
     var m = fmean(v.clone())
     var s: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
         s = s + (v[i] - m) * (v[i] - m)
         i += 1 as Int64
@@ -411,10 +411,10 @@ fun fsd(v: Vec<Float64>): Float64 {
 // Type-7 (R default, numpy `linear`) quantile of an ASCENDING-sorted vec.
 fun plot_quantile(s: Vec<Float64>, q: Float64): Float64 {
     var n = s.len()
-    if (n == (0 as Int64)) {
+    if (n == (0)) {
         return 0.0;
     }
-    if (n == (1 as Int64)) {
+    if (n == (1)) {
         return s[0];
     }
     var h = q * ((n - (1 as Int64)) as Float64)
@@ -431,14 +431,14 @@ fun plot_quantile(s: Vec<Float64>, q: Float64): Float64 {
 pub fun kde_auto_bandwidth(vals: Vec<Float64>): Float64 {
     var n = vals.len()
     var h: Write<Float64> = 1.0
-    if (n >= (2 as Int64)) {
+    if (n >= (2)) {
         var s = vals.clone()
         s.sort()
         var iqr = plot_quantile(s.clone(), 0.75) - plot_quantile(s, 0.25)
         var sd = fsd(vals.clone())
         h = 0.9 * fmin2(sd, iqr / 1.34) * pow(n as Float64, 0.0 - 0.2)
     }
-    if (is_nan_f(h) || h < 1.0) {
+    if (is_nan_f(h) or h < 1.0) {
         h = 1.0;
     }
     h
@@ -448,15 +448,15 @@ pub fun kde_auto_bandwidth(vals: Vec<Float64>): Float64 {
 // the Silverman rule. Empty data gives NaN.
 pub fun kde_density(vals: Vec<Float64>, bandwidth: Float64, x: Float64): Float64 {
     var n = vals.len()
-    if (n == (0 as Int64)) {
+    if (n == (0)) {
         return 0.0 / 0.0;
     }
     var h: Write<Float64> = bandwidth
-    if (is_nan_f(h) || h <= 0.0) {
+    if (is_nan_f(h) or h <= 0.0) {
         h = kde_auto_bandwidth(vals.clone())
     }
     var acc: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
         var z = (x - vals[i]) / h
         acc = acc + exp(0.0 - 0.5 * z * z)
@@ -473,7 +473,7 @@ pub fun qq_standardized(vals: Vec<Float64>): Vec<Float64> {
     var m = fmean(vals.clone())
     var sd = fsd(vals)
     var out: Write<Vec<Float64>> = vec![]
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < s.len()) {
         out.push((s[i] - m) / sd)
         i += 1 as Int64
@@ -484,7 +484,7 @@ pub fun qq_standardized(vals: Vec<Float64>): Vec<Float64> {
 // Theoretical normal quantiles at (i + 0.5) / n, i = 0..n-1 (Blom).
 pub fun qq_theoretical(n: Int64): Vec<Float64> {
     var out: Write<Vec<Float64>> = vec![]
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
         var p = ((i as Float64) + 0.5) / (n as Float64)
         out.push(normal_quantile(p, 0.0, 1.0))
@@ -494,49 +494,49 @@ pub fun qq_theoretical(n: Int64): Vec<Float64> {
 }
 
 fun hex_digit(d: Int64): String {
-    if (d == (0 as Int64)) {
+    if (d == (0)) {
         return "0";
     }
-    if (d == (1 as Int64)) {
+    if (d == (1)) {
         return "1";
     }
-    if (d == (2 as Int64)) {
+    if (d == (2)) {
         return "2";
     }
-    if (d == (3 as Int64)) {
+    if (d == (3)) {
         return "3";
     }
-    if (d == (4 as Int64)) {
+    if (d == (4)) {
         return "4";
     }
-    if (d == (5 as Int64)) {
+    if (d == (5)) {
         return "5";
     }
-    if (d == (6 as Int64)) {
+    if (d == (6)) {
         return "6";
     }
-    if (d == (7 as Int64)) {
+    if (d == (7)) {
         return "7";
     }
-    if (d == (8 as Int64)) {
+    if (d == (8)) {
         return "8";
     }
-    if (d == (9 as Int64)) {
+    if (d == (9)) {
         return "9";
     }
-    if (d == (10 as Int64)) {
+    if (d == (10)) {
         return "a";
     }
-    if (d == (11 as Int64)) {
+    if (d == (11)) {
         return "b";
     }
-    if (d == (12 as Int64)) {
+    if (d == (12)) {
         return "c";
     }
-    if (d == (13 as Int64)) {
+    if (d == (13)) {
         return "d";
     }
-    if (d == (14 as Int64)) {
+    if (d == (14)) {
         return "e";
     }
     "f"
@@ -544,11 +544,11 @@ fun hex_digit(d: Int64): String {
 
 fun hex2(v: Int64): String {
     var x: Write<Int64> = v
-    if (x < (0 as Int64)) {
-        x = 0 as Int64;
+    if (x < (0)) {
+        x = 0;
     }
-    if (x > (255 as Int64)) {
-        x = 255 as Int64;
+    if (x > (255)) {
+        x = 255;
     }
     var hi = x / (16 as Int64)
     var lo = x - hi * (16 as Int64)
@@ -597,7 +597,7 @@ fun ymap(y: Float64, lo: Float64, hi: Float64, h: Float64): Float64 {
     h - pad - (y - lo) / (hi - lo) * (h - pad * 2.0)
 }
 
-fun head(p: &PlotBuilder): String {
+fun head(p: Reference<PlotBuilder>): String {
     var s: Write<String> = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"";
     s = s + to_string(p.width);
     s = s + "\" height=\"";
@@ -611,7 +611,7 @@ fun head(p: &PlotBuilder): String {
     s
 }
 
-fun frame_axes(p: &PlotBuilder, xlo: Float64, xhi: Float64, ylo: Float64, yhi: Float64, w: Float64, h: Float64): String {
+fun frame_axes(p: Reference<PlotBuilder>, xlo: Float64, xhi: Float64, ylo: Float64, yhi: Float64, w: Float64, h: Float64): String {
     var s: Write<String> = "<line x1=\"";
     s = s + to_string(xmap(xlo, xlo, xhi, w));
     s = s + "\" y1=\"";
@@ -635,8 +635,8 @@ fun frame_axes(p: &PlotBuilder, xlo: Float64, xhi: Float64, ylo: Float64, yhi: F
     s = s + p.theme.fg.clone();
     s = s + "\"/>";
     if (p.theme.grid) {
-        var gi: Write<Int64> = 1 as Int64
-        while (gi < (5 as Int64)) {
+        var gi: Write<Int64> = 1
+        while (gi < (5)) {
             var gx = xlo + (xhi - xlo) * (gi as Float64) / 5.0
             s = s + "<line x1=\"";
             s = s + to_string(xmap(gx, xlo, xhi, w));
@@ -649,8 +649,8 @@ fun frame_axes(p: &PlotBuilder, xlo: Float64, xhi: Float64, ylo: Float64, yhi: F
             s = s + "\" stroke=\"#dddddd\"/>";
             gi += 1 as Int64
         }
-        var gj: Write<Int64> = 1 as Int64
-        while (gj < (5 as Int64)) {
+        var gj: Write<Int64> = 1
+        while (gj < (5)) {
             var gy = ylo + (yhi - ylo) * (gj as Float64) / 5.0
             s = s + "<line x1=\"";
             s = s + to_string(xmap(xlo, xlo, xhi, w));
@@ -685,7 +685,7 @@ fun frame_axes(p: &PlotBuilder, xlo: Float64, xhi: Float64, ylo: Float64, yhi: F
     s
 }
 
-fun draw_points(p: &PlotBuilder): String {
+fun draw_points(p: Reference<PlotBuilder>): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var xlo = fmin(p.xs.clone())
@@ -693,7 +693,7 @@ fun draw_points(p: &PlotBuilder): String {
     var ylo = fmin(p.ys.clone())
     var yhi = fmax(p.ys.clone())
     var s: Write<String> = frame_axes(p, xlo, xhi, ylo, yhi, w, h);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < p.xs.len()) {
         s = s + "<circle cx=\"";
         s = s + to_string(xmap(p.xs[i], xlo, xhi, w));
@@ -707,7 +707,7 @@ fun draw_points(p: &PlotBuilder): String {
     s
 }
 
-fun draw_line(p: &PlotBuilder): String {
+fun draw_line(p: Reference<PlotBuilder>): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var xlo = fmin(p.xs.clone())
@@ -716,9 +716,9 @@ fun draw_line(p: &PlotBuilder): String {
     var yhi = fmax(p.ys.clone())
     var s: Write<String> = frame_axes(p, xlo, xhi, ylo, yhi, w, h);
     var pts: Write<String> = "";
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < p.xs.len()) {
-        if (i > (0 as Int64)) {
+        if (i > (0)) {
             pts = pts + " ";
         }
         pts = pts + to_string(xmap(p.xs[i], xlo, xhi, w));
@@ -734,14 +734,14 @@ fun draw_line(p: &PlotBuilder): String {
     s
 }
 
-fun draw_bar(p: &PlotBuilder): String {
+fun draw_bar(p: Reference<PlotBuilder>): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var ylo = 0.0
     var yhi = fmax(p.ys.clone())
     var s: Write<String> = frame_axes(p, 0.0, p.labels.len() as Float64, ylo, yhi, w, h);
     var n = p.labels.len()
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < n) {
         var bx = xmap(i as Float64, 0.0, n as Float64, w);
         var bw = (w - 80.0) / (n as Float64);
@@ -772,31 +772,31 @@ fun draw_bar(p: &PlotBuilder): String {
     s
 }
 
-fun draw_hist(p: &PlotBuilder): String {
+fun draw_hist(p: Reference<PlotBuilder>): String {
     var lo = fmin(p.xs.clone())
     var hi = fmax(p.xs.clone())
     var nb = p.bins
     var span = hi - lo
     var wdt = if (span == 0.0) { 1.0 } else { span / (nb as Float64) };
     var counts: Write<Vec<Int64>> = vec![]
-    var b: Write<Int64> = 0 as Int64
+    var b: Write<Int64> = 0
     while (b < nb) {
-        counts.push(0 as Int64);
+        counts.push(0);
         b += 1 as Int64
     }
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < p.xs.len()) {
         var bi: Write<Int64> = ((p.xs[i] - lo) / wdt) as Int64;
         if (bi >= nb) {
-            bi = nb - (1 as Int64);
+            bi = nb - (1);
         }
-        if (bi >= (0 as Int64)) {
-            counts[bi] = counts[bi] + (1 as Int64);
+        if (bi >= (0)) {
+            counts[bi] = counts[bi] + (1);
         }
         i += 1 as Int64
     }
-    var top: Write<Int64> = 0 as Int64
-    var k: Write<Int64> = 0 as Int64
+    var top: Write<Int64> = 0
+    var k: Write<Int64> = 0
     while (k < nb) {
         if (counts[k] > top) {
             top = counts[k];
@@ -806,7 +806,7 @@ fun draw_hist(p: &PlotBuilder): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var s: Write<String> = frame_axes(p, lo, hi, 0.0, top as Float64, w, h);
-    var j: Write<Int64> = 0 as Int64
+    var j: Write<Int64> = 0
     while (j < nb) {
         var bx = xmap(lo + (j as Float64) * wdt, lo, hi, w);
         var bw = (w - 80.0) / (nb as Float64);
@@ -828,9 +828,9 @@ fun draw_hist(p: &PlotBuilder): String {
     s
 }
 
-fun draw_box(p: &PlotBuilder): String {
+fun draw_box(p: Reference<PlotBuilder>): String {
     var mv: Write<Vec<Missing<Float64>>> = vec![]
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < p.xs.len()) {
         mv.push(Missing::Present(p.xs[i]));
         i += 1 as Int64
@@ -891,20 +891,20 @@ struct KdeGrid {
     dmax: Float64,
 }
 
-fun kde_h(p: &PlotBuilder): Float64 {
+fun kde_h(p: Reference<PlotBuilder>): Float64 {
     var hb: Write<Float64> = p.bandwidth
-    if (is_nan_f(hb) || hb <= 0.0) {
+    if (is_nan_f(hb) or hb <= 0.0) {
         hb = kde_auto_bandwidth(p.xs.clone());
     }
     hb
 }
 
-fun kde_grid(p: &PlotBuilder, hb: Float64, lo: Float64, hi: Float64): KdeGrid {
+fun kde_grid(p: Reference<PlotBuilder>, hb: Float64, lo: Float64, hi: Float64): KdeGrid {
     var gx: Write<Vec<Float64>> = vec![]
     var gd: Write<Vec<Float64>> = vec![]
     var dmax: Write<Float64> = 0.0
-    var i: Write<Int64> = 0 as Int64
-    while (i < (100 as Int64)) {
+    var i: Write<Int64> = 0
+    while (i < (100)) {
         var g = if (hi == lo) { lo } else { lo + ((i as Float64) / 99.0) * (hi - lo) }
         var d = kde_density(p.xs.clone(), hb, g)
         gx.push(g)
@@ -920,7 +920,7 @@ fun kde_grid(p: &PlotBuilder, hb: Float64, lo: Float64, hi: Float64): KdeGrid {
     KdeGrid { gx: gx, gd: gd, dmax: dmax }
 }
 
-fun draw_violin(p: &PlotBuilder): String {
+fun draw_violin(p: Reference<PlotBuilder>): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var lo = fmin(p.xs.clone())
@@ -928,9 +928,9 @@ fun draw_violin(p: &PlotBuilder): String {
     var grid = kde_grid(p, kde_h(p), lo, hi)
     var s: Write<String> = frame_axes(p, lo, hi, lo, hi, w, h);
     var pts: Write<String> = ""
-    var k: Write<Int64> = 0 as Int64
-    while (k < (100 as Int64)) {
-        if (k > (0 as Int64)) {
+    var k: Write<Int64> = 0
+    while (k < (100)) {
+        if (k > (0)) {
             pts = pts + " ";
         }
         var half = (grid.gd[k] / grid.dmax) * 40.0
@@ -939,14 +939,14 @@ fun draw_violin(p: &PlotBuilder): String {
         pts = pts + to_string(ymap(grid.gx[k], lo, hi, h))
         k += 1 as Int64
     }
-    var kk: Write<Int64> = 99 as Int64
-    while (kk >= (0 as Int64)) {
+    var kk: Write<Int64> = 99
+    while (kk >= (0)) {
         var half = (grid.gd[kk] / grid.dmax) * 40.0
         pts = pts + " "
         pts = pts + to_string((w / 2.0) - half)
         pts = pts + ","
         pts = pts + to_string(ymap(grid.gx[kk], lo, hi, h))
-        kk = kk - (1 as Int64)
+        kk = kk - (1)
     }
     s = s + "<polygon points=\""
     s = s + pts
@@ -958,7 +958,7 @@ fun draw_violin(p: &PlotBuilder): String {
     s
 }
 
-fun draw_density(p: &PlotBuilder): String {
+fun draw_density(p: Reference<PlotBuilder>): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var lo = fmin(p.xs.clone())
@@ -966,9 +966,9 @@ fun draw_density(p: &PlotBuilder): String {
     var grid = kde_grid(p, kde_h(p), lo, hi)
     var s: Write<String> = frame_axes(p, lo, hi, 0.0, grid.dmax, w, h);
     var pts: Write<String> = ""
-    var k: Write<Int64> = 0 as Int64
-    while (k < (100 as Int64)) {
-        if (k > (0 as Int64)) {
+    var k: Write<Int64> = 0
+    while (k < (100)) {
+        if (k > (0)) {
             pts = pts + " ";
         }
         pts = pts + to_string(xmap(grid.gx[k], lo, hi, w))
@@ -984,7 +984,7 @@ fun draw_density(p: &PlotBuilder): String {
     s
 }
 
-fun draw_qq(p: &PlotBuilder): String {
+fun draw_qq(p: Reference<PlotBuilder>): String {
     var z = qq_standardized(p.xs.clone())
     var t = qq_theoretical(z.len())
     var w = p.width as Float64
@@ -994,7 +994,7 @@ fun draw_qq(p: &PlotBuilder): String {
     var zlo = fmin(z.clone())
     var zhi = fmax(z.clone())
     var s: Write<String> = frame_axes(p, tlo, thi, zlo, zhi, w, h);
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < z.len()) {
         s = s + "<circle cx=\""
         s = s + to_string(xmap(t[i], tlo, thi, w))
@@ -1024,7 +1024,7 @@ fun draw_qq(p: &PlotBuilder): String {
     s
 }
 
-fun draw_heatmap(p: &PlotBuilder): String {
+fun draw_heatmap(p: Reference<PlotBuilder>): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var rows = p.grid_rows
@@ -1033,7 +1033,7 @@ fun draw_heatmap(p: &PlotBuilder): String {
     var rh = rows as Float64
     var vmin: Write<Float64> = p.xs[0]
     var vmax: Write<Float64> = p.xs[0]
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < p.xs.len()) {
         if (p.xs[i] < vmin) {
             vmin = p.xs[i];
@@ -1044,9 +1044,9 @@ fun draw_heatmap(p: &PlotBuilder): String {
         i += 1 as Int64
     }
     var s: Write<String> = frame_axes(p, 0.0, cw, 0.0, rh, w, h);
-    var ii: Write<Int64> = 0 as Int64
+    var ii: Write<Int64> = 0
     while (ii < rows) {
-        var jj: Write<Int64> = 0 as Int64
+        var jj: Write<Int64> = 0
         while (jj < cols) {
             var v = p.xs[jj * rows + ii]
             var t = if (vmax == vmin) { 0.5 } else { (v - vmin) / (vmax - vmin) }
@@ -1072,14 +1072,14 @@ fun draw_heatmap(p: &PlotBuilder): String {
     s
 }
 
-fun draw_errorbar(p: &PlotBuilder): String {
+fun draw_errorbar(p: Reference<PlotBuilder>): String {
     var w = p.width as Float64
     var h = p.height as Float64
     var xlo = fmin(p.xs.clone())
     var xhi = fmax(p.xs.clone())
     var ylo: Write<Float64> = p.ys[0] - p.errs[0]
     var yhi: Write<Float64> = p.ys[0] + p.errs[0]
-    var i: Write<Int64> = 0 as Int64
+    var i: Write<Int64> = 0
     while (i < p.ys.len()) {
         var a = p.ys[i] - p.errs[i]
         var b = p.ys[i] + p.errs[i]
@@ -1093,7 +1093,7 @@ fun draw_errorbar(p: &PlotBuilder): String {
     }
     var s: Write<String> = frame_axes(p, xlo, xhi, ylo, yhi, w, h);
     var cap = 4.0
-    var k: Write<Int64> = 0 as Int64
+    var k: Write<Int64> = 0
     while (k < p.xs.len()) {
         var xp = xmap(p.xs[k], xlo, xhi, w)
         var yt = ymap(p.ys[k] + p.errs[k], ylo, yhi, h)
@@ -1137,16 +1137,16 @@ fun draw_errorbar(p: &PlotBuilder): String {
 }
 
 pub fun plot_svg(p: PlotBuilder): Result<String, String> {
-    if (p.kind != "points" && p.kind != "line" && p.kind != "bar" && p.kind != "hist" && p.kind != "box" && p.kind != "violin" && p.kind != "density" && p.kind != "qq" && p.kind != "heatmap" && p.kind != "errorbar") {
+    if (p.kind != "points" and p.kind != "line" and p.kind != "bar" and p.kind != "hist" and p.kind != "box" and p.kind != "violin" and p.kind != "density" and p.kind != "qq" and p.kind != "heatmap" and p.kind != "errorbar") {
         return Err("unknown plot kind");
     }
     if (p.kind == "bar") {
-        if (p.labels.len() != p.ys.len() || p.ys.len() == (0 as Int64)) {
+        if (p.labels.len() != p.ys.len() or p.ys.len() == (0)) {
             return Err("bar needs matching non-empty labels and values");
         }
     }
     if (p.kind == "violin") {
-        if (p.xs.len() == (0 as Int64)) {
+        if (p.xs.len() == (0)) {
             return Err("violin needs non-empty data");
         }
         if (has_nan(p.xs.clone())) {
@@ -1154,7 +1154,7 @@ pub fun plot_svg(p: PlotBuilder): Result<String, String> {
         }
     }
     if (p.kind == "density") {
-        if (p.xs.len() == (0 as Int64)) {
+        if (p.xs.len() == (0)) {
             return Err("density needs non-empty data");
         }
         if (has_nan(p.xs.clone())) {
@@ -1162,7 +1162,7 @@ pub fun plot_svg(p: PlotBuilder): Result<String, String> {
         }
     }
     if (p.kind == "qq") {
-        if (p.xs.len() < (2 as Int64)) {
+        if (p.xs.len() < (2)) {
             return Err("qq needs at least two values");
         }
         if (has_nan(p.xs.clone())) {
@@ -1173,7 +1173,7 @@ pub fun plot_svg(p: PlotBuilder): Result<String, String> {
         }
     }
     if (p.kind == "heatmap") {
-        if (p.grid_rows <= (0 as Int64) || p.grid_cols <= (0 as Int64)) {
+        if (p.grid_rows <= (0) or p.grid_cols <= (0)) {
             return Err("heatmap needs positive rows and cols");
         }
         if (p.xs.len() != p.grid_rows * p.grid_cols) {
@@ -1184,16 +1184,16 @@ pub fun plot_svg(p: PlotBuilder): Result<String, String> {
         }
     }
     if (p.kind == "errorbar") {
-        if (p.xs.len() != p.ys.len() || p.ys.len() != p.errs.len() || p.xs.len() == (0 as Int64)) {
+        if (p.xs.len() != p.ys.len() or p.ys.len() != p.errs.len() or p.xs.len() == (0)) {
             return Err("errorbar needs matching non-empty xs, ys, and errs");
         }
         var nx = has_nan(p.xs.clone());
         var ny = has_nan(p.ys.clone());
         var ne = has_nan(p.errs.clone());
-        if (nx || ny || ne) {
+        if (nx or ny or ne) {
             return Err("plot data must not contain NaN");
         }
-        var ei: Write<Int64> = 0 as Int64
+        var ei: Write<Int64> = 0
         while (ei < p.errs.len()) {
             if (p.errs[ei] < 0.0) {
                 return Err("errorbar needs non-negative errors");
@@ -1201,44 +1201,44 @@ pub fun plot_svg(p: PlotBuilder): Result<String, String> {
             ei += 1 as Int64
         }
     }
-    if (p.kind == "points" || p.kind == "line" || p.kind == "hist" || p.kind == "box") {
-        if (p.xs.len() != p.ys.len() || p.xs.len() == (0 as Int64)) {
+    if (p.kind == "points" or p.kind == "line" or p.kind == "hist" or p.kind == "box") {
+        if (p.xs.len() != p.ys.len() or p.xs.len() == (0)) {
             return Err("plot needs matching non-empty x and y");
         }
     }
-    if (p.kind == "hist" && p.bins <= (0 as Int64)) {
+    if (p.kind == "hist" and p.bins <= (0)) {
         return Err("hist needs positive bins");
     }
-    var s: Write<String> = head(&p);
+    var s: Write<String> = head(borrow(p));
     if (p.kind == "points") {
-        s = s + draw_points(&p);
+        s = s + draw_points(borrow(p));
     }
     if (p.kind == "line") {
-        s = s + draw_line(&p);
+        s = s + draw_line(borrow(p));
     }
     if (p.kind == "bar") {
-        s = s + draw_bar(&p);
+        s = s + draw_bar(borrow(p));
     }
     if (p.kind == "hist") {
-        s = s + draw_hist(&p);
+        s = s + draw_hist(borrow(p));
     }
     if (p.kind == "box") {
-        s = s + draw_box(&p);
+        s = s + draw_box(borrow(p));
     }
     if (p.kind == "violin") {
-        s = s + draw_violin(&p);
+        s = s + draw_violin(borrow(p));
     }
     if (p.kind == "density") {
-        s = s + draw_density(&p);
+        s = s + draw_density(borrow(p));
     }
     if (p.kind == "qq") {
-        s = s + draw_qq(&p);
+        s = s + draw_qq(borrow(p));
     }
     if (p.kind == "heatmap") {
-        s = s + draw_heatmap(&p);
+        s = s + draw_heatmap(borrow(p));
     }
     if (p.kind == "errorbar") {
-        s = s + draw_errorbar(&p);
+        s = s + draw_errorbar(borrow(p));
     }
     s = s + "</svg>";
     return Ok(s);
@@ -1272,7 +1272,7 @@ pub fun plot_new(f: DynamicFrame): Plot {
     var kinds: Write<Vec<String>> = vec![];
     var xcols: Write<Vec<String>> = vec![];
     var ycols: Write<Vec<String>> = vec![];
-    Plot { frame: f, kinds: kinds, xcols: xcols, ycols: ycols, title: "", width: 400 as Int64, height: 300 as Int64, log_x: false, facet: "" }
+    Plot { frame: f, kinds: kinds, xcols: xcols, ycols: ycols, title: "", width: 400, height: 300, log_x: false, facet: "" }
 }
 
 fun plot_push_layer(p: Plot, kind: String, x: String, y: String): Plot {
@@ -1313,33 +1313,33 @@ pub fun plot_heading(p: Plot, t: String): Plot {
     Plot { frame: f, kinds: p.kinds.clone(), xcols: p.xcols.clone(), ycols: p.ycols.clone(), title: t, width: p.width, height: p.height, log_x: p.log_x, facet: p.facet.clone() }
 }
 
-fun plot_numcol(frame: &DynamicFrame, col: String, rows: Vec<Int64>): Vec<Float64> {
+fun plot_numcol(frame: Reference<DynamicFrame>, col: String, rows: Vec<Int64>): Vec<Float64> {
     var empty: Write<Vec<String>> = vec![];
     var c = match (frame_col(frame, col)) { Some(v) -> v, None -> empty, };
     var out: Write<Vec<Float64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < rows.len()) {
         var r = rows[i];
-        if (r >= (0 as Int64) && r < c.len()) {
+        if (r >= (0) and r < c.len()) {
             var v = match (c[r].parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
             out.push(v);
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
-fun plot_strcol(frame: &DynamicFrame, col: String, rows: Vec<Int64>): Vec<String> {
+fun plot_strcol(frame: Reference<DynamicFrame>, col: String, rows: Vec<Int64>): Vec<String> {
     var empty: Write<Vec<String>> = vec![];
     var c = match (frame_col(frame, col)) { Some(v) -> v, None -> empty, };
     var out: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < rows.len()) {
         var r = rows[i];
-        if (r >= (0 as Int64) && r < c.len()) {
+        if (r >= (0) and r < c.len()) {
             out.push(c[r]);
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
@@ -1360,26 +1360,26 @@ fun plot_layer_body(kind: String, xnums: Vec<Float64>, ystrs: Vec<String>, vals:
     if (kind == "bar") {
         var fy: Write<Vec<Float64>> = vec![];
         var fl: Write<Vec<String>> = vec![];
-        var i: Write<Int64> = 0 as Int64;
-        while (i < labels.len() && i < vals.len()) {
-            if (!is_nan_f(vals[i])) {
+        var i: Write<Int64> = 0;
+        while (i < labels.len() and i < vals.len()) {
+            if (not is_nan_f(vals[i])) {
                 fl.push(labels[i]);
                 fy.push(vals[i]);
             }
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        if (fl.len() != (0 as Int64)) {
+        if (fl.len() != (0)) {
             var b = plot_size(plot_title(plot_bar(fl, fy), ptitle), w, h);
-            out = draw_bar(&b);
+            out = draw_bar(borrow(b));
         }
     } else {
         var fx: Write<Vec<Float64>> = vec![];
         var fy2: Write<Vec<Float64>> = vec![];
-        var i: Write<Int64> = 0 as Int64;
-        while (i < xnums.len() && i < ystrs.len()) {
+        var i: Write<Int64> = 0;
+        while (i < xnums.len() and i < ystrs.len()) {
             var xv = xnums[i];
             var yv = match (ystrs[i].parse_float()) { Some(y) -> y, None -> 0.0 / 0.0, };
-            if (!is_nan_f(xv) && !is_nan_f(yv)) {
+            if (not is_nan_f(xv) and not is_nan_f(yv)) {
                 if (log_x) {
                     if (xv > 0.0) {
                         fx.push(log10_f(xv));
@@ -1390,15 +1390,15 @@ fun plot_layer_body(kind: String, xnums: Vec<Float64>, ystrs: Vec<String>, vals:
                     fy2.push(yv);
                 }
             }
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        if (fx.len() != (0 as Int64)) {
+        if (fx.len() != (0)) {
             if (kind == "line") {
                 var b = plot_size(plot_title(plot_line(fx.clone(), fy2.clone()), ptitle.clone()), w, h);
-                out = draw_line(&b);
+                out = draw_line(borrow(b));
             } else {
                 var b = plot_size(plot_title(plot_points(fx, fy2), ptitle), w, h);
-                out = draw_points(&b);
+                out = draw_points(borrow(b));
             }
         }
     }
@@ -1415,62 +1415,62 @@ pub fun plot_render(p: Plot): Result<String, String> {
     var plogx = p.log_x;
     var pfacet = p.facet.clone();
     var frame = DynamicFrame { names: p.frame.names.clone(), cols: p.frame.cols.clone(), nrows: p.frame.nrows };
-    if (kinds.len() == (0 as Int64)) {
+    if (kinds.len() == (0)) {
         return Err("plot has no layers");
     }
     // Facet values in first-appearance order; "" or a missing column
     // means one panel over all rows.
     var panels: Write<Vec<String>> = vec![];
     var all_rows: Write<Vec<Int64>> = vec![];
-    var r: Write<Int64> = 0 as Int64;
+    var r: Write<Int64> = 0;
     while (r < frame.nrows) {
         all_rows.push(r);
-        r = r + (1 as Int64);
+        r = r + (1);
     }
     if (pfacet == "") {
         panels.push("");
     } else {
-        var fc = plot_strcol(&frame, pfacet.clone(), all_rows.clone());
-        var i: Write<Int64> = 0 as Int64;
+        var fc = plot_strcol(borrow(frame), pfacet.clone(), all_rows.clone());
+        var i: Write<Int64> = 0;
         while (i < fc.len()) {
             var seen: Write<Bool> = false;
-            var j: Write<Int64> = 0 as Int64;
+            var j: Write<Int64> = 0;
             while (j < panels.len()) {
                 if (panels[j] == fc[i]) {
                     seen = true;
                 }
-                j = j + (1 as Int64);
+                j = j + (1);
             }
-            if (!seen) {
+            if (not seen) {
                 panels.push(fc[i]);
             }
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        if (panels.len() == (0 as Int64)) {
+        if (panels.len() == (0)) {
             panels.push("");
         }
     }
     var d_errs: Write<Vec<Float64>> = vec![];
-    var dummy = PlotBuilder { kind: "points", xs: vec![0.0], ys: vec![0.0], labels: vec![""], bins: 10 as Int64, title: ptitle_main, width: pw, height: ph * panels.len(), errs: d_errs, bandwidth: 0.0, theme: plot_theme_default(), grid_rows: 0 as Int64, grid_cols: 0 as Int64 };
-    var st: Write<String> = head(&dummy);
-    var pi: Write<Int64> = 0 as Int64;
+    var dummy = PlotBuilder { kind: "points", xs: vec![0.0], ys: vec![0.0], labels: vec![""], bins: 10, title: ptitle_main, width: pw, height: ph * panels.len(), errs: d_errs, bandwidth: 0.0, theme: plot_theme_default(), grid_rows: 0, grid_cols: 0 };
+    var st: Write<String> = head(borrow(dummy));
+    var pi: Write<Int64> = 0;
     while (pi < panels.len()) {
         var pv = panels[pi].clone();
         var rows: Write<Vec<Int64>> = vec![];
-        if (pfacet == "" || pv == "") {
+        if (pfacet == "" or pv == "") {
             rows = all_rows.clone();
         } else {
-            var fc = plot_strcol(&frame, pfacet.clone(), all_rows.clone());
-            var i: Write<Int64> = 0 as Int64;
-            while (i < fc.len() && i < all_rows.len()) {
+            var fc = plot_strcol(borrow(frame), pfacet.clone(), all_rows.clone());
+            var i: Write<Int64> = 0;
+            while (i < fc.len() and i < all_rows.len()) {
                 if (fc[i] == pv) {
                     rows.push(all_rows[i]);
                 }
-                i = i + (1 as Int64);
+                i = i + (1);
             }
         }
         var body: Write<String> = "";
-        var li: Write<Int64> = 0 as Int64;
+        var li: Write<Int64> = 0;
         while (li < kinds.len()) {
             var kind = kinds[li].clone();
             var xc = xcols[li].clone();
@@ -1480,50 +1480,50 @@ pub fun plot_render(p: Plot): Result<String, String> {
                 ptitle = pv.clone();
             }
             if (kind == "bar") {
-                var labels = plot_strcol(&frame, xc, rows.clone());
-                var vals = plot_numcol(&frame, yc, rows.clone());
+                var labels = plot_strcol(borrow(frame), xc, rows.clone());
+                var vals = plot_numcol(borrow(frame), yc, rows.clone());
                 var ex: Write<Vec<Float64>> = vec![];
                 body = body + plot_layer_body(kind, ex, labels.clone(), vals, labels, pw, ph, ptitle, plogx);
             } else {
-                var ys = plot_strcol(&frame, yc, rows.clone());
-                var xnums = plot_numcol(&frame, xc, rows.clone());
+                var ys = plot_strcol(borrow(frame), yc, rows.clone());
+                var xnums = plot_numcol(borrow(frame), xc, rows.clone());
                 var ev: Write<Vec<Float64>> = vec![];
                 var es: Write<Vec<String>> = vec![];
                 body = body + plot_layer_body(kind, xnums, ys, ev, es, pw, ph, ptitle, plogx);
             }
-            li = li + (1 as Int64);
+            li = li + (1);
         }
         st = st + "<g transform=\"translate(0,";
         st = st + to_string(pi * ph);
         st = st + ")\">";
         st = st + body;
         st = st + "</g>";
-        pi = pi + (1 as Int64);
+        pi = pi + (1);
     }
     st = st + "</svg>";
     return Ok(st);
 }
 
-pub fun plot_pairs(df: &DynamicFrame, cols: Vec<String>): PlotBuilder {
+pub fun plot_pairs(df: Reference<DynamicFrame>, cols: Vec<String>): PlotBuilder {
     var xs: Write<Vec<Float64>> = vec![];
     var ys: Write<Vec<Float64>> = vec![];
     var e_pp: Write<Vec<String>> = vec![];
-    var ci: Write<Int64> = 0 as Int64;
+    var ci: Write<Int64> = 0;
     while (ci < cols.len()) {
         var col = match (frame_col(df, cols[ci].clone())) { Some(v) -> v, None -> e_pp.clone(), };
-        var i: Write<Int64> = 0 as Int64;
+        var i: Write<Int64> = 0;
         while (i < col.len()) {
             var v = match (col[i].parse_float()) { Some(x) -> x, None -> 0.0 / 0.0, };
             if (v == v) {
-                if (ci % (2 as Int64) == (0 as Int64)) {
+                if (ci % (2 as Int64) == (0)) {
                     xs.push(v);
                 } else {
                     ys.push(v);
                 }
             }
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        ci = ci + (1 as Int64);
+        ci = ci + (1);
     }
     while (ys.len() < xs.len()) {
         ys.push(0.0);
@@ -1536,11 +1536,11 @@ pub fun plot_ecdf(vals: Vec<Float64>): PlotBuilder {
     s.sort();
     var xs: Write<Vec<Float64>> = vec![];
     var ys: Write<Vec<Float64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < s.len()) {
         xs.push(s[i]);
         ys.push(((i + (1 as Int64)) as Float64) / (s.len() as Float64));
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return plot_line(xs, ys);
 }
@@ -1549,35 +1549,35 @@ pub fun plot_correlogram(v: Vec<Float64>, max_lag: Int64): PlotBuilder {
     var xs: Write<Vec<Float64>> = vec![];
     var ys: Write<Vec<Float64>> = vec![];
     var m: Write<Float64> = 0.0;
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
         m = m + v[i];
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     m = m / (v.len() as Float64);
     var den: Write<Float64> = 0.0;
-    var j: Write<Int64> = 0 as Int64;
+    var j: Write<Int64> = 0;
     while (j < v.len()) {
         den = den + (v[j] - m) * (v[j] - m);
-        j = j + (1 as Int64);
+        j = j + (1);
     }
-    var lag: Write<Int64> = 0 as Int64;
-    while (lag <= max_lag && lag < v.len()) {
+    var lag: Write<Int64> = 0;
+    while (lag <= max_lag and lag < v.len()) {
         var num: Write<Float64> = 0.0;
-        var k: Write<Int64> = 0 as Int64;
+        var k: Write<Int64> = 0;
         while (k + lag < v.len()) {
             num = num + (v[k] - m) * (v[k + lag] - m);
-            k = k + (1 as Int64);
+            k = k + (1);
         }
         xs.push(lag as Float64);
         ys.push(if (den == 0.0) { 0.0 / 0.0 } else { num / den });
-        lag = lag + (1 as Int64);
+        lag = lag + (1);
     }
     var labels: Write<Vec<String>> = vec![];
-    var li: Write<Int64> = 0 as Int64;
+    var li: Write<Int64> = 0;
     while (li < ys.len()) {
         labels.push(to_string(li));
-        li = li + (1 as Int64);
+        li = li + (1);
     }
     return plot_bar(labels, ys);
 }

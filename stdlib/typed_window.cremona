@@ -44,50 +44,50 @@ pub fun window_spec(partition: Vec<String>, order_by: Vec<SortKey>): WindowSpec 
 
 fun window_plan(expr: WindowExpr): WindowPlan {
     match (expr) {
-        WindowExpr::Lag(c, k) -> WindowPlan { kind: 0 as Int64, col: c, k: k },
-        WindowExpr::Lead(c, k) -> WindowPlan { kind: 1 as Int64, col: c, k: k },
-        WindowExpr::RowNum -> WindowPlan { kind: 2 as Int64, col: "", k: 0 as Int64 },
-        WindowExpr::Cumsum(c) -> WindowPlan { kind: 3 as Int64, col: c, k: 0 as Int64 },
-        WindowExpr::Rank(c) -> WindowPlan { kind: 4 as Int64, col: c, k: 0 as Int64 },
+        WindowExpr::Lag(c, k) -> WindowPlan { kind: 0, col: c, k: k },
+        WindowExpr::Lead(c, k) -> WindowPlan { kind: 1, col: c, k: k },
+        WindowExpr::RowNum -> WindowPlan { kind: 2, col: "", k: 0 },
+        WindowExpr::Cumsum(c) -> WindowPlan { kind: 3, col: c, k: 0 },
+        WindowExpr::Rank(c) -> WindowPlan { kind: 4, col: c, k: 0 },
     }
 }
 
 fun empty_int(n: Int64): Vec<Missing<Int64>> {
     var out: Write<Vec<Missing<Int64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         out.push(Missing);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
 fun empty_float(n: Int64): Vec<Missing<Float64>> {
     var out: Write<Vec<Missing<Float64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         out.push(Missing);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
 fun empty_bool(n: Int64): Vec<Missing<Bool>> {
     var out: Write<Vec<Missing<Bool>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         out.push(Missing);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
 
 fun empty_str(n: Int64): Vec<Missing<String>> {
     var out: Write<Vec<Missing<String>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         out.push(Missing);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return out;
 }
@@ -102,72 +102,72 @@ fun missing_float_value(): Missing<Float64> {
 
 fun shift_int(v: Vec<Missing<Int64>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
     var out: Write<Vec<Missing<Int64>>> = empty_int(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             var srcp = if (lead) { p + k } else { p - k };
-            if (srcp >= (0 as Int64) && srcp < rows.len()) {
+            if (srcp >= (0) and srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Int(out);
 }
 
 fun shift_float(v: Vec<Missing<Float64>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
     var out: Write<Vec<Missing<Float64>>> = empty_float(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             var srcp = if (lead) { p + k } else { p - k };
-            if (srcp >= (0 as Int64) && srcp < rows.len()) {
+            if (srcp >= (0) and srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Float(out);
 }
 
 fun shift_bool(v: Vec<Missing<Bool>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
     var out: Write<Vec<Missing<Bool>>> = empty_bool(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             var srcp = if (lead) { p + k } else { p - k };
-            if (srcp >= (0 as Int64) && srcp < rows.len()) {
+            if (srcp >= (0) and srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Bool(out);
 }
 
 fun shift_str(v: Vec<Missing<String>>, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
     var out: Write<Vec<Missing<String>>> = empty_str(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             var srcp = if (lead) { p + k } else { p - k };
-            if (srcp >= (0 as Int64) && srcp < rows.len()) {
+            if (srcp >= (0) and srcp < rows.len()) {
                 out[rows[p]] = v[rows[srcp]];
             }
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Str(out);
 }
@@ -175,23 +175,23 @@ fun shift_str(v: Vec<Missing<String>>, parts: Vec<Vec<Int64>>, k: Int64, lead: B
 fun shift_factor(f: Factor, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: Int64): Column {
     var src = f.as_strings();
     var out: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < n) {
         out.push("");
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             var srcp = if (lead) { p + k } else { p - k };
-            if (srcp >= (0 as Int64) && srcp < rows.len()) {
+            if (srcp >= (0) and srcp < rows.len()) {
                 out[rows[p]] = src[rows[srcp]].clone();
             }
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Factor(factor_from_strings(out));
 }
@@ -208,27 +208,27 @@ fun window_shift(src: Column, parts: Vec<Vec<Int64>>, k: Int64, lead: Bool, n: I
 
 fun window_rownum(parts: Vec<Vec<Int64>>, n: Int64): Column {
     var out: Write<Vec<Missing<Int64>>> = empty_int(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             out[rows[p]] = Missing::Present(p + (1 as Int64));
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Int(out);
 }
 
 fun cumsum_int(v: Vec<Missing<Int64>>, parts: Vec<Vec<Int64>>, n: Int64): Column {
     var out: Write<Vec<Missing<Int64>>> = empty_int(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
-        var acc: Write<Int64> = 0 as Int64;
+        var acc: Write<Int64> = 0;
         var bad: Write<Bool> = false;
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             var r = rows[p];
             match (v[r]) {
@@ -245,26 +245,26 @@ fun cumsum_int(v: Vec<Missing<Int64>>, parts: Vec<Vec<Int64>>, n: Int64): Column
                     out[r] = missing_int_value();
                 },
             };
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Int(out);
 }
 
 fun cumsum_float(v: Vec<Missing<Float64>>, parts: Vec<Vec<Int64>>, n: Int64): Column {
     var out: Write<Vec<Missing<Float64>>> = empty_float(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
         var acc: Write<Float64> = 0.0;
         var bad: Write<Bool> = false;
-        var p: Write<Int64> = 0 as Int64;
+        var p: Write<Int64> = 0;
         while (p < rows.len()) {
             var r = rows[p];
             match (v[r]) {
                 Missing::Present(x) -> {
-                    if (bad || x != x) {
+                    if (bad or x != x) {
                         bad = true;
                         out[r] = missing_float_value();
                     } else {
@@ -277,46 +277,46 @@ fun cumsum_float(v: Vec<Missing<Float64>>, parts: Vec<Vec<Int64>>, n: Int64): Co
                     out[r] = missing_float_value();
                 },
             };
-            p = p + (1 as Int64);
+            p = p + (1);
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Column::Float(out);
 }
 
-fun window_rank(f: &TypedFrame, source: String, parts: Vec<Vec<Int64>>, n: Int64): Result<Column, String> {
+fun window_rank(f: Reference<TypedFrame>, source: String, parts: Vec<Vec<Int64>>, n: Int64): Result<Column, String> {
     var kk = match (tf_kind(f, source.clone())) { Some(v) -> v, None -> "", };
-    if (kk != "int" && kk != "float") {
+    if (kk != "int" and kk != "float") {
         return Err("typed window: rank requires numeric column: " + source);
     }
     var src = match (tf_float_col(f, source.clone())) { Some(v) -> v, None -> empty_float(n), };
     var out: Write<Vec<Missing<Float64>>> = empty_float(n);
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < parts.len()) {
         var rows = parts[g].clone();
         var key = sort_key(source.clone(), true);
         var sorted = tf_order_rows(f, rows, vec![key])?;
-        var a: Write<Int64> = 0 as Int64;
+        var a: Write<Int64> = 0;
         while (a < sorted.len()) {
             var ra = sorted[a];
             if (match (src[ra]) { Missing::Present(x) -> x != x, Missing -> true, }) {
                 var q: Write<Int64> = a;
                 while (q < sorted.len()) {
                     out[sorted[q]] = missing_float_value();
-                    q = q + (1 as Int64);
+                    q = q + (1);
                 }
                 a = sorted.len();
             } else {
                 var xa = match (src[ra]) { Missing::Present(x) -> x, Missing -> 0.0, };
                 var b: Write<Int64> = a;
                 var done: Write<Bool> = false;
-                while (!done && b + (1 as Int64) < sorted.len()) {
+                while (not done and b + (1 as Int64) < sorted.len()) {
                     var rb = sorted[b + (1 as Int64)];
                     var xb = match (src[rb]) { Missing::Present(x) -> x, Missing -> 0.0, };
                     if (match (src[rb]) { Missing::Present(x) -> x != x, Missing -> true, }) {
                         done = true;
                     } else if (xb == xa) {
-                        b = b + (1 as Int64);
+                        b = b + (1);
                     } else {
                         done = true;
                     }
@@ -325,37 +325,37 @@ fun window_rank(f: &TypedFrame, source: String, parts: Vec<Vec<Int64>>, n: Int64
                 var q: Write<Int64> = a;
                 while (q <= b) {
                     out[sorted[q]] = Missing::Present(avg);
-                    q = q + (1 as Int64);
+                    q = q + (1);
                 }
-                a = b + (1 as Int64);
+                a = b + (1);
             }
         }
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Ok(Column::Float(out));
 }
 
-fun build_parts(f: &TypedFrame, partition: Vec<String>, order_by: Vec<SortKey>): Result<Vec<Vec<Int64>>, String> {
+fun build_parts(f: Reference<TypedFrame>, partition: Vec<String>, order_by: Vec<SortKey>): Result<Vec<Vec<Int64>>, String> {
     var idx = tf_group_index(f, partition)?;
-    var ids = group_index_ids(&idx);
-    var ng = group_index_n_groups(&idx);
+    var ids = group_index_ids(borrow(idx));
+    var ng = group_index_n_groups(borrow(idx));
     var n = tf_nrows(f);
     var parts: Write<Vec<Vec<Int64>>> = vec![];
-    var g: Write<Int64> = 0 as Int64;
+    var g: Write<Int64> = 0;
     while (g < ng) {
         var e: Write<Vec<Int64>> = vec![];
-        var r: Write<Int64> = 0 as Int64;
+        var r: Write<Int64> = 0;
         while (r < n) {
             if (ids[r] == g) {
                 e.push(r);
             }
-            r = r + (1 as Int64);
+            r = r + (1);
         }
-        if (order_by.len() > (0 as Int64)) {
+        if (order_by.len() > (0)) {
             e = tf_order_rows(f, e, order_by.clone())?;
         }
         parts.push(e);
-        g = g + (1 as Int64);
+        g = g + (1);
     }
     return Ok(parts);
 }
@@ -363,31 +363,31 @@ fun build_parts(f: &TypedFrame, partition: Vec<String>, order_by: Vec<SortKey>):
 pub fun tf_window_mutate(f: TypedFrame, name: String, spec: WindowSpec, expr: WindowExpr): Result<TypedFrame, String> {
     var plan = window_plan(expr);
     var dummy_rows: Write<Vec<Int64>> = vec![];
-    tf_order_rows(&f, dummy_rows, spec.order_by.clone())?;
-    var parts = build_parts(&f, spec.partition.clone(), spec.order_by.clone())?;
-    var n = tf_nrows(&f);
-    if (plan.kind == (0 as Int64) || plan.kind == (1 as Int64)) {
-        var src = tf_require_col(&f, plan.col.clone())?;
-        var lead = plan.kind == (1 as Int64);
+    tf_order_rows(borrow(f), dummy_rows, spec.order_by.clone())?;
+    var parts = build_parts(borrow(f), spec.partition.clone(), spec.order_by.clone())?;
+    var n = tf_nrows(borrow(f));
+    if (plan.kind == (0) or plan.kind == (1)) {
+        var src = tf_require_col(borrow(f), plan.col.clone())?;
+        var lead = plan.kind == (1);
         var col = window_shift(src, parts, plan.k, lead, n);
         return tf_set_column(f, name, col);
     }
-    if (plan.kind == (2 as Int64)) {
+    if (plan.kind == (2)) {
         var col = window_rownum(parts, n);
         return tf_set_column(f, name, col);
     }
-    if (plan.kind == (3 as Int64)) {
-        var kk = match (tf_kind(&f, plan.col.clone())) { Some(v) -> v, None -> "", };
+    if (plan.kind == (3)) {
+        var kk = match (tf_kind(borrow(f), plan.col.clone())) { Some(v) -> v, None -> "", };
         if (kk == "int") {
-            var src = match (tf_int_col(&f, plan.col)) { Some(v) -> v, None -> empty_int(n), };
+            var src = match (tf_int_col(borrow(f), plan.col)) { Some(v) -> v, None -> empty_int(n), };
             return tf_set_column(f, name, cumsum_int(src, parts, n));
         }
         if (kk == "float") {
-            var src = match (tf_float_col(&f, plan.col)) { Some(v) -> v, None -> empty_float(n), };
+            var src = match (tf_float_col(borrow(f), plan.col)) { Some(v) -> v, None -> empty_float(n), };
             return tf_set_column(f, name, cumsum_float(src, parts, n));
         }
         return Err("typed window: cumsum requires int or float column: " + plan.col);
     }
-    var col = window_rank(&f, plan.col, parts, n)?;
+    var col = window_rank(borrow(f), plan.col, parts, n)?;
     return tf_set_column(f, name, col);
 }

@@ -1,0 +1,32 @@
+import std::cursor::Cursor;
+import std::cursor::cursor_new;
+import std::cursor::cursor_from_bytes;
+import std::cursor::cursor_len;
+import std::cursor::cursor_tell;
+import std::cursor::cursor_seek;
+import std::cursor::cursor_read_exact;
+import std::cursor::cursor_read_u8;
+import std::cursor::cursor_read_u16_le;
+import std::cursor::cursor_read_i16_le;
+import std::cursor::cursor_read_u32_le;
+import std::cursor::cursor_read_i32_le;
+import std::cursor::cursor_read_f64_le;
+import std::cursor::cursor_rest;
+
+fun main() {
+    var raw: Vec<Int64> = vec![3, 0, 65, 66, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 248, 63];
+    var c: Write<Cursor> = cursor_new(raw);
+    println(cursor_len(&c));
+    println(cursor_read_u16_le(&mut c));
+    println(cursor_tell(&c));
+    println(cursor_read_u8(&mut c));
+    println(cursor_read_i16_le(&mut c));
+    println(cursor_read_i32_le(&mut c));
+    println(cursor_read_f64_le(&mut c));
+    println(cursor_tell(&c));
+    println(cursor_read_u8(&mut c));
+    println(cursor_seek(&mut c, 0 as Int64));
+    println(cursor_read_exact(&mut c, 2 as Int64));
+    println(cursor_rest(&c));
+    println(match (cursor_seek(&mut c, 999 as Int64)) { Ok(_) -> "unexpected", Err(e) -> e, });
+}

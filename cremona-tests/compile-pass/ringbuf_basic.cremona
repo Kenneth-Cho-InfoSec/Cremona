@@ -1,0 +1,22 @@
+import std::audio::RingBuffer;
+import std::audio::ring_new;
+import std::audio::ring_push_slice;
+import std::audio::ring_pop_slice;
+import std::audio::ring_available;
+import std::audio::ring_free;
+
+fun main() {
+    var r: Write<RingBuffer> = ring_new(4);
+    println(ring_available(&r));
+    println(ring_free(&r));
+    var a: Vec<Float64> = vec![1.0, 2.0, 3.0];
+    var b: Vec<Float64> = vec![4.0, 5.0, 6.0];
+    var d: Vec<Float64> = vec![7.0, 8.0];
+    println(ring_push_slice(&mut r, &a));
+    println(ring_available(&r));
+    println(ring_push_slice(&mut r, &b));
+    println(ring_pop_slice(&mut r, 3));
+    println(ring_push_slice(&mut r, &d));
+    println(ring_pop_slice(&mut r, 10));
+    println(ring_available(&r));
+}

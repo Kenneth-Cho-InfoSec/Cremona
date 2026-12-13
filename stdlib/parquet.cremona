@@ -65,7 +65,7 @@ struct OptList { ok: Bool, value: ThriftList }
 fun opt_int(v: Option<Int64>): OptInt {
     match (v) {
         Some(x) -> OptInt { ok: true, value: x },
-        None -> OptInt { ok: false, value: 0 as Int64 },
+        None -> OptInt { ok: false, value: 0 },
     }
 }
 
@@ -86,24 +86,24 @@ fun opt_str(v: Option<String>): OptStr {
 fun opt_list(v: Option<ThriftList>): OptList {
     match (v) {
         Some(x) -> OptList { ok: true, value: x },
-        None -> OptList { ok: false, value: ThriftList { kind: 0 as Int64, count: 0 as Int64 } },
+        None -> OptList { ok: false, value: ThriftList { kind: 0, count: 0 } },
     }
 }
 
 fun parquet_max_file_bytes(): Int64 {
-    return 268435456 as Int64;
+    return 268435456;
 }
 
 fun parquet_max_rows(): Int64 {
-    return 268435456 as Int64;
+    return 268435456;
 }
 
 fun parquet_max_columns(): Int64 {
-    return 4096 as Int64;
+    return 4096;
 }
 
 fun parquet_max_page_bytes(): Int64 {
-    return 67108864 as Int64;
+    return 67108864;
 }
 
 fun fail_if(cond: Bool, msg: String): Result<Bool, String> {
@@ -158,122 +158,122 @@ struct PqCol {
     strs: Vec<Missing<String>>,
 }
 
-fun next_field(r: &mut ThriftReader): Result<ThriftField, String> {
-    var local: Write<ThriftReader> = *r;
-    var f = thrift_next_field(&mut local);
-    fail_if(!thrift_last_ok(&mut local), "parquet: truncated thrift field")?;
-    *r = local;
+fun next_field(r: MutableReference<ThriftReader>): Result<ThriftField, String> {
+    var local: Write<ThriftReader> = r.value;
+    var f = thrift_next_field(borrow_mut(local));
+    fail_if(not thrift_last_ok(borrow_mut(local)), "parquet: truncated thrift field")?;
+    r.value = local;
     return Ok(f);
 }
 
-fun read_i32(r: &mut ThriftReader): Result<Int64, String> {
+fun read_i32(r: MutableReference<ThriftReader>): Result<Int64, String> {
     var v = opt_int(thrift_read_i32(r));
-    fail_if(!v.ok, "parquet: truncated i32")?;
+    fail_if(not v.ok, "parquet: truncated i32")?;
     return Ok(v.value);
 }
 
-fun read_i64(r: &mut ThriftReader): Result<Int64, String> {
+fun read_i64(r: MutableReference<ThriftReader>): Result<Int64, String> {
     var v = opt_int(thrift_read_i64(r));
-    fail_if(!v.ok, "parquet: truncated i64")?;
+    fail_if(not v.ok, "parquet: truncated i64")?;
     return Ok(v.value);
 }
 
-fun read_str(r: &mut ThriftReader): Result<String, String> {
+fun read_str(r: MutableReference<ThriftReader>): Result<String, String> {
     var v = opt_str(thrift_read_binary(r));
-    fail_if(!v.ok, "parquet: truncated binary")?;
+    fail_if(not v.ok, "parquet: truncated binary")?;
     return Ok(v.value);
 }
 
-fun read_list(r: &mut ThriftReader): Result<ThriftList, String> {
+fun read_list(r: MutableReference<ThriftReader>): Result<ThriftList, String> {
     var v = opt_list(thrift_read_list_header(r));
-    fail_if(!v.ok, "parquet: truncated list")?;
-    fail_if(thrift_list_count(&v.value) < (0 as Int64), "parquet: negative list count")?;
+    fail_if(not v.ok, "parquet: truncated list")?;
+    fail_if(thrift_list_count(borrow(v.value)) < (0), "parquet: negative list count")?;
     return Ok(v.value);
 }
 
-fun parse_schema_element(r: &mut ThriftReader): Result<SchemaElem, String> {
-    var local: Write<ThriftReader> = *r;
-    var parent_last = (*r).last_id;
-    thrift_reset_last(&mut local);
-    var typ: Write<Int64> = 0 - (1 as Int64);
-    var rep: Write<Int64> = 0 as Int64;
+fun parse_schema_element(r: MutableReference<ThriftReader>): Result<SchemaElem, String> {
+    var local: Write<ThriftReader> = r.value;
+    var parent_last = (r.value).last_id;
+    thrift_reset_last(borrow_mut(local));
+    var typ: Write<Int64> = 0 - (1);
+    var rep: Write<Int64> = 0;
     var name: Write<String> = "";
-    var nchildren: Write<Int64> = 0 as Int64;
-    var converted: Write<Int64> = 0 - (1 as Int64);
+    var nchildren: Write<Int64> = 0;
+    var converted: Write<Int64> = 0 - (1);
     var done: Write<Bool> = false;
-    while (!done) {
-        var f = next_field(&mut local)?;
-        if (f.kind == (0 as Int64)) {
+    while (not done) {
+        var f = next_field(borrow_mut(local))?;
+        if (f.kind == (0)) {
             done = true;
-        } else if (f.id == (1 as Int64)) {
-            typ = read_i32(&mut local)?;
-        } else if (f.id == (3 as Int64)) {
-            rep = read_i32(&mut local)?;
-        } else if (f.id == (4 as Int64)) {
-            name = read_str(&mut local)?;
-        } else if (f.id == (5 as Int64)) {
-            nchildren = read_i32(&mut local)?;
-        } else if (f.id == (6 as Int64)) {
-            converted = read_i32(&mut local)?;
+        } else if (f.id == (1)) {
+            typ = read_i32(borrow_mut(local))?;
+        } else if (f.id == (3)) {
+            rep = read_i32(borrow_mut(local))?;
+        } else if (f.id == (4)) {
+            name = read_str(borrow_mut(local))?;
+        } else if (f.id == (5)) {
+            nchildren = read_i32(borrow_mut(local))?;
+        } else if (f.id == (6)) {
+            converted = read_i32(borrow_mut(local))?;
         } else {
-            fail_if(!thrift_skip(&mut local, f.kind), "parquet: bad schema field")?;
+            fail_if(not thrift_skip(borrow_mut(local), f.kind), "parquet: bad schema field")?;
         }
     }
     local.last_id = parent_last;
-    *r = local;
+    r.value = local;
     return Ok(SchemaElem { typ: typ, rep: rep, name: name, nchildren: nchildren, converted: converted });
 }
 
-fun parse_string_list(r: &mut ThriftReader): Result<Vec<String>, String> {
-    var local: Write<ThriftReader> = *r;
-    var l = read_list(&mut local)?;
-    fail_if(thrift_list_kind(&l) != (8 as Int64), "parquet: expected binary list")?;
+fun parse_string_list(r: MutableReference<ThriftReader>): Result<Vec<String>, String> {
+    var local: Write<ThriftReader> = r.value;
+    var l = read_list(borrow_mut(local))?;
+    fail_if(thrift_list_kind(borrow(l)) != (8), "parquet: expected binary list")?;
     var out: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
-    while (i < thrift_list_count(&l)) {
-        out.push(read_str(&mut local)?);
-        i = i + (1 as Int64);
+    var i: Write<Int64> = 0;
+    while (i < thrift_list_count(borrow(l))) {
+        out.push(read_str(borrow_mut(local))?);
+        i = i + (1);
     }
-    *r = local;
+    r.value = local;
     return Ok(out);
 }
 
-fun parse_column_metadata(r: &mut ThriftReader): Result<ChunkMeta, String> {
-    var local: Write<ThriftReader> = *r;
-    var parent_last = (*r).last_id;
-    thrift_reset_last(&mut local);
-    var kind: Write<Int64> = 0 - (1 as Int64);
-    var codec: Write<Int64> = 0 as Int64;
-    var num_values: Write<Int64> = 0 as Int64;
-    var data_offset: Write<Int64> = 0 as Int64;
-    var dict_offset: Write<Int64> = 0 - (1 as Int64);
-    var comp_size: Write<Int64> = 0 as Int64;
+fun parse_column_metadata(r: MutableReference<ThriftReader>): Result<ChunkMeta, String> {
+    var local: Write<ThriftReader> = r.value;
+    var parent_last = (r.value).last_id;
+    thrift_reset_last(borrow_mut(local));
+    var kind: Write<Int64> = 0 - (1);
+    var codec: Write<Int64> = 0;
+    var num_values: Write<Int64> = 0;
+    var data_offset: Write<Int64> = 0;
+    var dict_offset: Write<Int64> = 0 - (1);
+    var comp_size: Write<Int64> = 0;
     var path: Write<Vec<String>> = vec![];
     var done: Write<Bool> = false;
-    while (!done) {
-        var f = next_field(&mut local)?;
-        if (f.kind == (0 as Int64)) {
+    while (not done) {
+        var f = next_field(borrow_mut(local))?;
+        if (f.kind == (0)) {
             done = true;
-        } else if (f.id == (1 as Int64)) {
-            kind = read_i32(&mut local)?;
-        } else if (f.id == (3 as Int64)) {
-            path = parse_string_list(&mut local)?;
-        } else if (f.id == (4 as Int64)) {
-            codec = read_i32(&mut local)?;
-        } else if (f.id == (5 as Int64)) {
-            num_values = read_i64(&mut local)?;
-        } else if (f.id == (7 as Int64)) {
-            comp_size = read_i64(&mut local)?;
-        } else if (f.id == (9 as Int64)) {
-            data_offset = read_i64(&mut local)?;
-        } else if (f.id == (11 as Int64)) {
-            dict_offset = read_i64(&mut local)?;
+        } else if (f.id == (1)) {
+            kind = read_i32(borrow_mut(local))?;
+        } else if (f.id == (3)) {
+            path = parse_string_list(borrow_mut(local))?;
+        } else if (f.id == (4)) {
+            codec = read_i32(borrow_mut(local))?;
+        } else if (f.id == (5)) {
+            num_values = read_i64(borrow_mut(local))?;
+        } else if (f.id == (7)) {
+            comp_size = read_i64(borrow_mut(local))?;
+        } else if (f.id == (9)) {
+            data_offset = read_i64(borrow_mut(local))?;
+        } else if (f.id == (11)) {
+            dict_offset = read_i64(borrow_mut(local))?;
         } else {
-            fail_if(!thrift_skip(&mut local, f.kind), "parquet: bad column metadata field")?;
+            fail_if(not thrift_skip(borrow_mut(local), f.kind), "parquet: bad column metadata field")?;
         }
     }
     local.last_id = parent_last;
-    *r = local;
+    r.value = local;
     return Ok(ChunkMeta {
         kind: kind,
         codec: codec,
@@ -285,117 +285,117 @@ fun parse_column_metadata(r: &mut ThriftReader): Result<ChunkMeta, String> {
     });
 }
 
-fun parse_column_chunk(r: &mut ThriftReader): Result<ChunkMeta, String> {
-    var local: Write<ThriftReader> = *r;
-    var parent_last = (*r).last_id;
-    thrift_reset_last(&mut local);
+fun parse_column_chunk(r: MutableReference<ThriftReader>): Result<ChunkMeta, String> {
+    var local: Write<ThriftReader> = r.value;
+    var parent_last = (r.value).last_id;
+    thrift_reset_last(borrow_mut(local));
     var no_path: Write<Vec<String>> = vec![];
-    var meta: Write<ChunkMeta> = ChunkMeta { kind: 0 - (1 as Int64), codec: 0 as Int64, num_values: 0 as Int64, data_offset: 0 as Int64, dict_offset: 0 - (1 as Int64), comp_size: 0 as Int64, path: no_path };
+    var meta: Write<ChunkMeta> = ChunkMeta { kind: 0 - (1), codec: 0, num_values: 0, data_offset: 0, dict_offset: 0 - (1), comp_size: 0, path: no_path };
     var done: Write<Bool> = false;
-    while (!done) {
-        var f = next_field(&mut local)?;
-        if (f.kind == (0 as Int64)) {
+    while (not done) {
+        var f = next_field(borrow_mut(local))?;
+        if (f.kind == (0)) {
             done = true;
-        } else if (f.id == (3 as Int64)) {
-            meta = parse_column_metadata(&mut local)?;
+        } else if (f.id == (3)) {
+            meta = parse_column_metadata(borrow_mut(local))?;
         } else {
-            fail_if(!thrift_skip(&mut local, f.kind), "parquet: bad column chunk field")?;
+            fail_if(not thrift_skip(borrow_mut(local), f.kind), "parquet: bad column chunk field")?;
         }
     }
     local.last_id = parent_last;
-    *r = local;
+    r.value = local;
     return Ok(meta);
 }
 
-fun parse_row_group(r: &mut ThriftReader): Result<RowGroupMeta, String> {
-    var local: Write<ThriftReader> = *r;
-    var parent_last = (*r).last_id;
-    thrift_reset_last(&mut local);
-    var nrows: Write<Int64> = 0 as Int64;
+fun parse_row_group(r: MutableReference<ThriftReader>): Result<RowGroupMeta, String> {
+    var local: Write<ThriftReader> = r.value;
+    var parent_last = (r.value).last_id;
+    thrift_reset_last(borrow_mut(local));
+    var nrows: Write<Int64> = 0;
     var chunks: Write<Vec<ChunkMeta>> = vec![];
     var done: Write<Bool> = false;
-    while (!done) {
-        var f = next_field(&mut local)?;
-        if (f.kind == (0 as Int64)) {
+    while (not done) {
+        var f = next_field(borrow_mut(local))?;
+        if (f.kind == (0)) {
             done = true;
-        } else if (f.id == (1 as Int64)) {
-            var l = read_list(&mut local)?;
-            fail_if(thrift_list_kind(&l) != (12 as Int64), "parquet: expected column chunk list")?;
-            var i: Write<Int64> = 0 as Int64;
-            while (i < thrift_list_count(&l)) {
-                chunks.push(parse_column_chunk(&mut local)?);
-                i = i + (1 as Int64);
+        } else if (f.id == (1)) {
+            var l = read_list(borrow_mut(local))?;
+            fail_if(thrift_list_kind(borrow(l)) != (12), "parquet: expected column chunk list")?;
+            var i: Write<Int64> = 0;
+            while (i < thrift_list_count(borrow(l))) {
+                chunks.push(parse_column_chunk(borrow_mut(local))?);
+                i = i + (1);
             }
-        } else if (f.id == (3 as Int64)) {
-            nrows = read_i64(&mut local)?;
+        } else if (f.id == (3)) {
+            nrows = read_i64(borrow_mut(local))?;
         } else {
-            fail_if(!thrift_skip(&mut local, f.kind), "parquet: bad row group field")?;
+            fail_if(not thrift_skip(borrow_mut(local), f.kind), "parquet: bad row group field")?;
         }
     }
     local.last_id = parent_last;
-    *r = local;
+    r.value = local;
     return Ok(RowGroupMeta { num_rows: nrows, chunks: chunks });
 }
 
-fun parse_file_metadata(r: &mut ThriftReader): Result<PqMeta, String> {
-    var local: Write<ThriftReader> = *r;
-    var parent_last = (*r).last_id;
-    thrift_reset_last(&mut local);
-    var nrows: Write<Int64> = 0 as Int64;
+fun parse_file_metadata(r: MutableReference<ThriftReader>): Result<PqMeta, String> {
+    var local: Write<ThriftReader> = r.value;
+    var parent_last = (r.value).last_id;
+    thrift_reset_last(borrow_mut(local));
+    var nrows: Write<Int64> = 0;
     var schema: Write<Vec<PqSchema>> = vec![];
     var groups: Write<Vec<RowGroupMeta>> = vec![];
     var done: Write<Bool> = false;
-    while (!done) {
-        var f = next_field(&mut local)?;
-        if (f.kind == (0 as Int64)) {
+    while (not done) {
+        var f = next_field(borrow_mut(local))?;
+        if (f.kind == (0)) {
             done = true;
-        } else if (f.id == (2 as Int64)) {
-            var l = read_list(&mut local)?;
-            fail_if(thrift_list_kind(&l) != (12 as Int64), "parquet: expected schema list")?;
-            var count = thrift_list_count(&l);
-            fail_if(count <= (0 as Int64) || count > parquet_max_columns() + (1 as Int64), "parquet: bad schema size")?;
+        } else if (f.id == (2)) {
+            var l = read_list(borrow_mut(local))?;
+            fail_if(thrift_list_kind(borrow(l)) != (12), "parquet: expected schema list")?;
+            var count = thrift_list_count(borrow(l));
+            fail_if(count <= (0) or count > parquet_max_columns() + (1), "parquet: bad schema size")?;
             var elems: Write<Vec<SchemaElem>> = vec![];
-            var i: Write<Int64> = 0 as Int64;
+            var i: Write<Int64> = 0;
             while (i < count) {
-                elems.push(parse_schema_element(&mut local)?);
-                i = i + (1 as Int64);
+                elems.push(parse_schema_element(borrow_mut(local))?);
+                i = i + (1);
             }
             var root = elems[0];
-            fail_if(root.nchildren <= (0 as Int64) || root.nchildren + (1 as Int64) != count, "parquet: nested schema is unsupported")?;
-            var k: Write<Int64> = 1 as Int64;
+            fail_if(root.nchildren <= (0) or root.nchildren + (1 as Int64) != count, "parquet: nested schema is unsupported")?;
+            var k: Write<Int64> = 1;
             while (k < elems.len()) {
                 var e = elems[k];
-                fail_if(e.nchildren > (0 as Int64) || e.rep == (2 as Int64), "parquet: nested or repeated schema is unsupported")?;
-                fail_if(e.typ == (3 as Int64) || e.typ == (4 as Int64) || e.typ == (7 as Int64), "parquet: unsupported column type")?;
-                fail_if(e.typ != (0 as Int64) && e.typ != (1 as Int64) && e.typ != (2 as Int64) && e.typ != (5 as Int64) && e.typ != (6 as Int64), "parquet: unsupported column type")?;
-                schema.push(PqSchema { name: e.name.clone(), kind: e.typ, optional: e.rep == (1 as Int64) });
-                k = k + (1 as Int64);
+                fail_if(e.nchildren > (0) or e.rep == (2), "parquet: nested or repeated schema is unsupported")?;
+                fail_if(e.typ == (3) or e.typ == (4) or e.typ == (7), "parquet: unsupported column type")?;
+                fail_if(e.typ != (0) and e.typ != (1) and e.typ != (2) and e.typ != (5) and e.typ != (6), "parquet: unsupported column type")?;
+                schema.push(PqSchema { name: e.name.clone(), kind: e.typ, optional: e.rep == (1) });
+                k = k + (1);
             }
-        } else if (f.id == (3 as Int64)) {
-            nrows = read_i64(&mut local)?;
-        } else if (f.id == (4 as Int64)) {
-            var l = read_list(&mut local)?;
-            fail_if(thrift_list_kind(&l) != (12 as Int64), "parquet: expected row group list")?;
-            var i: Write<Int64> = 0 as Int64;
-            while (i < thrift_list_count(&l)) {
-                groups.push(parse_row_group(&mut local)?);
-                i = i + (1 as Int64);
+        } else if (f.id == (3)) {
+            nrows = read_i64(borrow_mut(local))?;
+        } else if (f.id == (4)) {
+            var l = read_list(borrow_mut(local))?;
+            fail_if(thrift_list_kind(borrow(l)) != (12), "parquet: expected row group list")?;
+            var i: Write<Int64> = 0;
+            while (i < thrift_list_count(borrow(l))) {
+                groups.push(parse_row_group(borrow_mut(local))?);
+                i = i + (1);
             }
         } else {
-            fail_if(!thrift_skip(&mut local, f.kind), "parquet: bad file metadata field")?;
+            fail_if(not thrift_skip(borrow_mut(local), f.kind), "parquet: bad file metadata field")?;
         }
     }
-    fail_if(schema.len() == (0 as Int64) || schema.len() > parquet_max_columns(), "parquet: bad column count")?;
-    fail_if(nrows < (0 as Int64) || nrows > parquet_max_rows(), "parquet: bad row count")?;
+    fail_if(schema.len() == (0) or schema.len() > parquet_max_columns(), "parquet: bad column count")?;
+    fail_if(nrows < (0) or nrows > parquet_max_rows(), "parquet: bad row count")?;
     var seen = StringIndex::new();
-    var s: Write<Int64> = 0 as Int64;
+    var s: Write<Int64> = 0;
     while (s < schema.len()) {
         var pos = seen.get_or_insert(schema[s].name.clone());
         fail_if(pos != s, "parquet: duplicate column name: " + schema[s].name.clone())?;
-        s = s + (1 as Int64);
+        s = s + (1);
     }
     local.last_id = parent_last;
-    *r = local;
+    r.value = local;
     return Ok(PqMeta { nrows: nrows, schema: schema, groups: groups });
 }
 
@@ -409,165 +409,165 @@ struct PageHeader {
     rep_encoding: Int64,
 }
 
-fun parse_data_page_header(r: &mut ThriftReader): Result<PageHeader, String> {
-    var local: Write<ThriftReader> = *r;
-    var parent_last = (*r).last_id;
-    thrift_reset_last(&mut local);
-    var num_values: Write<Int64> = 0 as Int64;
-    var encoding: Write<Int64> = 0 as Int64;
-    var def_encoding: Write<Int64> = 0 as Int64;
-    var rep_encoding: Write<Int64> = 0 as Int64;
+fun parse_data_page_header(r: MutableReference<ThriftReader>): Result<PageHeader, String> {
+    var local: Write<ThriftReader> = r.value;
+    var parent_last = (r.value).last_id;
+    thrift_reset_last(borrow_mut(local));
+    var num_values: Write<Int64> = 0;
+    var encoding: Write<Int64> = 0;
+    var def_encoding: Write<Int64> = 0;
+    var rep_encoding: Write<Int64> = 0;
     var done: Write<Bool> = false;
-    while (!done) {
-        var f = next_field(&mut local)?;
-        if (f.kind == (0 as Int64)) {
+    while (not done) {
+        var f = next_field(borrow_mut(local))?;
+        if (f.kind == (0)) {
             done = true;
-        } else if (f.id == (1 as Int64)) {
-            num_values = read_i32(&mut local)?;
-        } else if (f.id == (2 as Int64)) {
-            encoding = read_i32(&mut local)?;
-        } else if (f.id == (3 as Int64)) {
-            def_encoding = read_i32(&mut local)?;
-        } else if (f.id == (4 as Int64)) {
-            rep_encoding = read_i32(&mut local)?;
+        } else if (f.id == (1)) {
+            num_values = read_i32(borrow_mut(local))?;
+        } else if (f.id == (2)) {
+            encoding = read_i32(borrow_mut(local))?;
+        } else if (f.id == (3)) {
+            def_encoding = read_i32(borrow_mut(local))?;
+        } else if (f.id == (4)) {
+            rep_encoding = read_i32(borrow_mut(local))?;
         } else {
-            fail_if(!thrift_skip(&mut local, f.kind), "parquet: bad data page header")?;
+            fail_if(not thrift_skip(borrow_mut(local), f.kind), "parquet: bad data page header")?;
         }
     }
     local.last_id = parent_last;
-    *r = local;
-    return Ok(PageHeader { typ: 0 as Int64, uncomp: 0 as Int64, comp: 0 as Int64, num_values: num_values, encoding: encoding, def_encoding: def_encoding, rep_encoding: rep_encoding });
+    r.value = local;
+    return Ok(PageHeader { typ: 0, uncomp: 0, comp: 0, num_values: num_values, encoding: encoding, def_encoding: def_encoding, rep_encoding: rep_encoding });
 }
 
-fun parse_page_header(r: &mut ThriftReader): Result<PageHeader, String> {
-    var local: Write<ThriftReader> = *r;
-    var parent_last = (*r).last_id;
-    thrift_reset_last(&mut local);
-    var typ: Write<Int64> = 0 - (1 as Int64);
-    var uncomp: Write<Int64> = 0 as Int64;
-    var comp: Write<Int64> = 0 as Int64;
-    var num_values: Write<Int64> = 0 as Int64;
-    var encoding: Write<Int64> = 0 as Int64;
-    var def_encoding: Write<Int64> = 0 as Int64;
-    var rep_encoding: Write<Int64> = 0 as Int64;
+fun parse_page_header(r: MutableReference<ThriftReader>): Result<PageHeader, String> {
+    var local: Write<ThriftReader> = r.value;
+    var parent_last = (r.value).last_id;
+    thrift_reset_last(borrow_mut(local));
+    var typ: Write<Int64> = 0 - (1);
+    var uncomp: Write<Int64> = 0;
+    var comp: Write<Int64> = 0;
+    var num_values: Write<Int64> = 0;
+    var encoding: Write<Int64> = 0;
+    var def_encoding: Write<Int64> = 0;
+    var rep_encoding: Write<Int64> = 0;
     var done: Write<Bool> = false;
-    while (!done) {
-        var f = next_field(&mut local)?;
-        if (f.kind == (0 as Int64)) {
+    while (not done) {
+        var f = next_field(borrow_mut(local))?;
+        if (f.kind == (0)) {
             done = true;
-        } else if (f.id == (1 as Int64)) {
-            typ = read_i32(&mut local)?;
-        } else if (f.id == (2 as Int64)) {
-            uncomp = read_i32(&mut local)?;
-        } else if (f.id == (3 as Int64)) {
-            comp = read_i32(&mut local)?;
-        } else if (f.id == (5 as Int64)) {
-            var d = parse_data_page_header(&mut local)?;
+        } else if (f.id == (1)) {
+            typ = read_i32(borrow_mut(local))?;
+        } else if (f.id == (2)) {
+            uncomp = read_i32(borrow_mut(local))?;
+        } else if (f.id == (3)) {
+            comp = read_i32(borrow_mut(local))?;
+        } else if (f.id == (5)) {
+            var d = parse_data_page_header(borrow_mut(local))?;
             num_values = d.num_values;
             encoding = d.encoding;
             def_encoding = d.def_encoding;
             rep_encoding = d.rep_encoding;
         } else {
-            fail_if(!thrift_skip(&mut local, f.kind), "parquet: bad page header")?;
+            fail_if(not thrift_skip(borrow_mut(local), f.kind), "parquet: bad page header")?;
         }
     }
     local.last_id = parent_last;
-    *r = local;
+    r.value = local;
     return Ok(PageHeader { typ: typ, uncomp: uncomp, comp: comp, num_values: num_values, encoding: encoding, def_encoding: def_encoding, rep_encoding: rep_encoding });
 }
 
 fun pow2(n: Int64): Int64 {
-    var v: Write<Int64> = 1 as Int64;
-    var i: Write<Int64> = 0 as Int64;
+    var v: Write<Int64> = 1;
+    var i: Write<Int64> = 0;
     while (i < n) {
-        v = v * (2 as Int64);
-        i = i + (1 as Int64);
+        v = v * (2);
+        i = i + (1);
     }
     return v;
 }
 
 fun pow2f(n: Int64): Float64 {
     var v: Write<Float64> = 1.0;
-    var i: Write<Int64> = 0 as Int64;
-    if (n >= (0 as Int64)) {
+    var i: Write<Int64> = 0;
+    if (n >= (0)) {
         while (i < n) {
             v = v * 2.0;
-            i = i + (1 as Int64);
+            i = i + (1);
         }
     } else {
-        while (i < (0 as Int64) - n) {
+        while (i < (0) - n) {
             v = v / 2.0;
-            i = i + (1 as Int64);
+            i = i + (1);
         }
     }
     return v;
 }
 
-fun double_from_bytes(s: &String, at: Int64): Option<Float64> {
-    if (at < (0 as Int64) || at + (8 as Int64) > (*s).len()) {
+fun double_from_bytes(s: Reference<String>, at: Int64): Option<Float64> {
+    if (at < (0) or at + (8 as Int64) > (s.value).len()) {
         return None;
     }
     var b: Write<Vec<Int64>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (8 as Int64)) {
+    var i: Write<Int64> = 0;
+    while (i < (8)) {
         var x = bytes_u8(s, at + i);
         var ok = match (x) { Some(v) -> true, None -> false, };
-        if (!ok) {
+        if (not ok) {
             return None;
         }
         var v = match (bytes_u8(s, at + i)) { Some(v) -> v, None -> 0 as Int64, };
         b.push(v);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    var sign = if (b[7] >= (128 as Int64)) { 0.0 - 1.0 } else { 1.0 };
+    var sign = if (b[7] >= (128)) { 0.0 - 1.0 } else { 1.0 };
     var exp = (b[7] % (128 as Int64)) * (16 as Int64) + b[6] / (16 as Int64);
     var mant = (b[6] % (16 as Int64)) * pow2(48) + b[5] * pow2(40) + b[4] * pow2(32) + b[3] * pow2(24) + b[2] * pow2(16) + b[1] * pow2(8) + b[0];
-    if (exp == (2047 as Int64)) {
-        if (mant == (0 as Int64)) {
+    if (exp == (2047)) {
+        if (mant == (0)) {
             return Some(sign * (1.0 / 0.0));
         }
         return Some(0.0 / 0.0);
     }
-    if (exp == (0 as Int64)) {
-        return Some(sign * (mant as Float64) * pow2f((0 as Int64) - (1074 as Int64)));
+    if (exp == (0)) {
+        return Some(sign * (mant as Float64) * pow2f((0) - (1074)));
     }
-    return Some(sign * (1.0 + (mant as Float64) / pow2f(52)) * pow2f(exp - (1023 as Int64)));
+    return Some(sign * (1.0 + (mant as Float64) / pow2f(52)) * pow2f(exp - (1023)));
 }
 
-fun decode_def_levels(data: &String, n: Int64): Result<Vec<Int64>, String> {
-    var lv = opt_int(bytes_u32_le(data, 0 as Int64));
-    fail_if(!lv.ok, "parquet: missing definition level length")?;
-    fail_if(lv.value < (0 as Int64) || lv.value + (4 as Int64) > (*data).len(), "parquet: bad definition level length")?;
-    var enc = opt_str(bytes_slice(data, 4 as Int64, 4 as Int64 + lv.value));
-    fail_if(!enc.ok, "parquet: bad definition level slice")?;
+fun decode_def_levels(data: Reference<String>, n: Int64): Result<Vec<Int64>, String> {
+    var lv = opt_int(bytes_u32_le(data, 0));
+    fail_if(not lv.ok, "parquet: missing definition level length")?;
+    fail_if(lv.value < (0) or lv.value + (4 as Int64) > (data.value).len(), "parquet: bad definition level length")?;
+    var enc = opt_str(bytes_slice(data, 4, 4 + lv.value));
+    fail_if(not enc.ok, "parquet: bad definition level slice")?;
     var out: Write<Vec<Int64>> = vec![];
-    var pos: Write<Int64> = 0 as Int64;
+    var pos: Write<Int64> = 0;
     while (out.len() < n) {
-        var hv = opt_int_opt(bytes_varint(&enc.value, pos));
-        fail_if(!hv.ok, "parquet: bad definition level header")?;
+        var hv = opt_int_opt(bytes_varint(borrow(enc.value), pos));
+        fail_if(not hv.ok, "parquet: bad definition level header")?;
         var header = hv.value;
         pos = hv.next;
-        if (header % (2 as Int64) == (0 as Int64)) {
+        if (header % (2 as Int64) == (0)) {
             var run = header / (2 as Int64);
-            fail_if(run < (0 as Int64) || pos >= enc.value.len(), "parquet: bad rle run")?;
-            var v = opt_int(bytes_u8(&enc.value, pos));
-            fail_if(!v.ok, "parquet: bad rle value")?;
-            pos = pos + (1 as Int64);
-            var j: Write<Int64> = 0 as Int64;
-            while (j < run && out.len() < n) {
+            fail_if(run < (0) or pos >= enc.value.len(), "parquet: bad rle run")?;
+            var v = opt_int(bytes_u8(borrow(enc.value), pos));
+            fail_if(not v.ok, "parquet: bad rle value")?;
+            pos = pos + (1);
+            var j: Write<Int64> = 0;
+            while (j < run and out.len() < n) {
                 out.push(v.value);
-                j = j + (1 as Int64);
+                j = j + (1);
             }
         } else {
             var groups = header / (2 as Int64);
-            fail_if(groups < (0 as Int64) || pos + groups > enc.value.len(), "parquet: bad bit-packed run")?;
-            var j: Write<Int64> = 0 as Int64;
+            fail_if(groups < (0) or pos + groups > enc.value.len(), "parquet: bad bit-packed run")?;
+            var j: Write<Int64> = 0;
             var total = groups * (8 as Int64);
-            while (j < total && out.len() < n) {
-                var bit = opt_bool(bytes_bit(&enc.value, pos * (8 as Int64) + j));
-                fail_if(!bit.ok, "parquet: bad definition bit")?;
-                out.push(if (bit.value) { 1 as Int64 } else { 0 as Int64 });
-                j = j + (1 as Int64);
+            while (j < total and out.len() < n) {
+                var bit = opt_bool(bytes_bit(borrow(enc.value), pos * (8) + j));
+                fail_if(not bit.ok, "parquet: bad definition bit")?;
+                out.push(if (bit.value) { 1 } else { 0 });
+                j = j + (1);
             }
             pos = pos + groups;
         }
@@ -588,7 +588,7 @@ fun opt_bool(v: Option<Bool>): OptBool {
 fun opt_int_opt(v: Option<Varint>): OptVarint {
     match (v) {
         Some(x) -> OptVarint { ok: true, value: x.value, next: x.next },
-        None -> OptVarint { ok: false, value: 0 as Int64, next: 0 as Int64 },
+        None -> OptVarint { ok: false, value: 0, next: 0 },
     }
 }
 
@@ -601,104 +601,104 @@ fun new_pqcol(s: PqSchema): PqCol {
     return PqCol { name: name, kind: kind, optional: optional, ints: ints, floats: floats, bools: bools, strs: strs };
 }
 
-fun decode_values(data: &String, at: Int64, kind: Int64, n: Int64, defs: Vec<Int64>, optional: Bool, col: &mut PqCol): Result<Bool, String> {
+fun decode_values(data: Reference<String>, at: Int64, kind: Int64, n: Int64, defs: Vec<Int64>, optional: Bool, col: MutableReference<PqCol>): Result<Bool, String> {
     var pos: Write<Int64> = at;
-    var bitpos: Write<Int64> = at * (8 as Int64);
-    var row: Write<Int64> = 0 as Int64;
+    var bitpos: Write<Int64> = at * (8);
+    var row: Write<Int64> = 0;
     while (row < n) {
         var present: Write<Bool> = true;
         if (optional) {
-            if (defs[row] == (0 as Int64)) {
+            if (defs[row] == (0)) {
                 present = false;
             }
         }
-        if (!present) {
-            if (kind == (1 as Int64) || kind == (2 as Int64)) {
-                (*col).ints.push(Missing);
-            } else if (kind == (5 as Int64)) {
-                (*col).floats.push(Missing);
-            } else if (kind == (0 as Int64)) {
-                (*col).bools.push(Missing);
+        if (not present) {
+            if (kind == (1) or kind == (2)) {
+                (col.value).ints.push(Missing);
+            } else if (kind == (5)) {
+                (col.value).floats.push(Missing);
+            } else if (kind == (0)) {
+                (col.value).bools.push(Missing);
             } else {
-                (*col).strs.push(Missing);
+                (col.value).strs.push(Missing);
             }
-        } else if (kind == (1 as Int64)) {
+        } else if (kind == (1)) {
             var v = opt_int(bytes_i32_le(data, pos));
-            fail_if(!v.ok, "parquet: truncated int32")?;
-            (*col).ints.push(Missing::Present(v.value));
-            pos = pos + (4 as Int64);
-        } else if (kind == (2 as Int64)) {
+            fail_if(not v.ok, "parquet: truncated int32")?;
+            (col.value).ints.push(Missing::Present(v.value));
+            pos = pos + (4);
+        } else if (kind == (2)) {
             var v = opt_int(bytes_i64_le(data, pos));
-            fail_if(!v.ok, "parquet: truncated int64")?;
-            (*col).ints.push(Missing::Present(v.value));
-            pos = pos + (8 as Int64);
-        } else if (kind == (5 as Int64)) {
+            fail_if(not v.ok, "parquet: truncated int64")?;
+            (col.value).ints.push(Missing::Present(v.value));
+            pos = pos + (8);
+        } else if (kind == (5)) {
             var v = opt_float(double_from_bytes(data, pos));
-            fail_if(!v.ok, "parquet: truncated double")?;
-            (*col).floats.push(Missing::Present(v.value));
-            pos = pos + (8 as Int64);
-        } else if (kind == (0 as Int64)) {
+            fail_if(not v.ok, "parquet: truncated double")?;
+            (col.value).floats.push(Missing::Present(v.value));
+            pos = pos + (8);
+        } else if (kind == (0)) {
             var v = opt_bool(bytes_bit(data, bitpos));
-            fail_if(!v.ok, "parquet: truncated boolean")?;
-            (*col).bools.push(Missing::Present(v.value));
-            bitpos = bitpos + (1 as Int64);
-        } else if (kind == (6 as Int64)) {
+            fail_if(not v.ok, "parquet: truncated boolean")?;
+            (col.value).bools.push(Missing::Present(v.value));
+            bitpos = bitpos + (1);
+        } else if (kind == (6)) {
             var lv = opt_int(bytes_u32_le(data, pos));
-            fail_if(!lv.ok, "parquet: truncated byte array length")?;
-            pos = pos + (4 as Int64);
-            fail_if(lv.value < (0 as Int64) || pos + lv.value > (*data).len(), "parquet: truncated byte array")?;
+            fail_if(not lv.ok, "parquet: truncated byte array length")?;
+            pos = pos + (4);
+            fail_if(lv.value < (0) or pos + lv.value > (data.value).len(), "parquet: truncated byte array")?;
             var s = opt_str(bytes_slice(data, pos, pos + lv.value));
-            fail_if(!s.ok, "parquet: bad byte array")?;
-            (*col).strs.push(Missing::Present(s.value));
+            fail_if(not s.ok, "parquet: bad byte array")?;
+            (col.value).strs.push(Missing::Present(s.value));
             pos = pos + lv.value;
         } else {
             fail_if(true, "parquet: unsupported value type")?;
         }
-        row = row + (1 as Int64);
+        row = row + (1);
     }
     return Ok(true);
 }
 
-fun read_column_chunk(file: &String, c: ChunkMeta, col: &mut PqCol): Result<Bool, String> {
-    fail_if(c.num_values < (0 as Int64) || c.num_values > parquet_max_rows(), "parquet: bad column value count")?;
+fun read_column_chunk(file: Reference<String>, c: ChunkMeta, col: MutableReference<PqCol>): Result<Bool, String> {
+    fail_if(c.num_values < (0) or c.num_values > parquet_max_rows(), "parquet: bad column value count")?;
     var start: Write<Int64> = c.data_offset;
-    if (c.dict_offset >= (0 as Int64) && c.dict_offset < start) {
+    if (c.dict_offset >= (0) and c.dict_offset < start) {
         start = c.dict_offset;
     }
-    fail_if(start < (0 as Int64) || start >= (*file).len(), "parquet: bad column offset")?;
-    var seen: Write<Int64> = 0 as Int64;
+    fail_if(start < (0) or start >= (file.value).len(), "parquet: bad column offset")?;
+    var seen: Write<Int64> = 0;
     while (seen < c.num_values) {
-        fail_if(start < (0 as Int64) || start >= (*file).len(), "parquet: page offset out of range")?;
-        var hb = opt_str(bytes_slice(file, start, (*file).len()));
-        fail_if(!hb.ok, "parquet: bad page header slice")?;
+        fail_if(start < (0) or start >= (file.value).len(), "parquet: page offset out of range")?;
+        var hb = opt_str(bytes_slice(file, start, (file.value).len()));
+        fail_if(not hb.ok, "parquet: bad page header slice")?;
         var hr: Write<ThriftReader> = thrift_reader(hb.value);
-        var ph = parse_page_header(&mut hr)?;
-        var hlen = thrift_pos(&mut hr);
-        fail_if(hlen < (0 as Int64) || start + hlen > (*file).len(), "parquet: bad page header length")?;
-        fail_if(ph.typ == (2 as Int64), "parquet: dictionary page is unsupported")?;
-        fail_if(ph.typ == (3 as Int64), "parquet: data page v2 is unsupported")?;
-        fail_if(ph.typ != (0 as Int64), "parquet: unsupported page type")?;
-        fail_if(ph.encoding != (0 as Int64), "parquet: non-plain encoding is unsupported")?;
-        fail_if(ph.num_values <= (0 as Int64) || ph.comp <= (0 as Int64) || ph.uncomp < (0 as Int64), "parquet: bad page sizes")?;
-        fail_if(ph.comp > parquet_max_page_bytes() || ph.uncomp > parquet_max_page_bytes(), "parquet: page exceeds cap")?;
+        var ph = parse_page_header(borrow_mut(hr))?;
+        var hlen = thrift_pos(borrow_mut(hr));
+        fail_if(hlen < (0) or start + hlen > (file.value).len(), "parquet: bad page header length")?;
+        fail_if(ph.typ == (2), "parquet: dictionary page is unsupported")?;
+        fail_if(ph.typ == (3), "parquet: data page v2 is unsupported")?;
+        fail_if(ph.typ != (0), "parquet: unsupported page type")?;
+        fail_if(ph.encoding != (0), "parquet: non-plain encoding is unsupported")?;
+        fail_if(ph.num_values <= (0) or ph.comp <= (0) or ph.uncomp < (0), "parquet: bad page sizes")?;
+        fail_if(ph.comp > parquet_max_page_bytes() or ph.uncomp > parquet_max_page_bytes(), "parquet: page exceeds cap")?;
         var data_start = start + hlen;
-        fail_if(data_start + ph.comp > (*file).len(), "parquet: truncated page")?;
+        fail_if(data_start + ph.comp > (file.value).len(), "parquet: truncated page")?;
         var raw = opt_str(bytes_slice(file, data_start, data_start + ph.comp));
-        fail_if(!raw.ok, "parquet: bad page slice")?;
+        fail_if(not raw.ok, "parquet: bad page slice")?;
         var page: Write<String> = raw.value;
-        fail_if(c.codec != (0 as Int64) && c.codec != (1 as Int64), "parquet: unsupported compression codec")?;
-        if (c.codec == (1 as Int64)) {
+        fail_if(c.codec != (0) and c.codec != (1), "parquet: unsupported compression codec")?;
+        if (c.codec == (1)) {
             page = snappy_decompress(page, ph.uncomp)?;
         }
-        var values_at: Write<Int64> = 0 as Int64;
+        var values_at: Write<Int64> = 0;
         var defs: Write<Vec<Int64>> = vec![];
-        if ((*col).optional) {
-            defs = decode_def_levels(&page, ph.num_values)?;
-            var dl = opt_int(bytes_u32_le(&page, 0 as Int64));
-            fail_if(!dl.ok, "parquet: bad definition length")?;
-            values_at = 4 as Int64 + dl.value;
+        if ((col.value).optional) {
+            defs = decode_def_levels(borrow(page), ph.num_values)?;
+            var dl = opt_int(bytes_u32_le(borrow(page), 0));
+            fail_if(not dl.ok, "parquet: bad definition length")?;
+            values_at = 4 + dl.value;
         }
-        decode_values(&page, values_at, c.kind, ph.num_values, defs, (*col).optional, col)?;
+        decode_values(borrow(page), values_at, c.kind, ph.num_values, defs, (col.value).optional, col)?;
         seen = seen + ph.num_values;
         start = data_start + ph.comp;
     }
@@ -707,13 +707,13 @@ fun read_column_chunk(file: &String, c: ChunkMeta, col: &mut PqCol): Result<Bool
 }
 
 fun pqcol_to_column(c: PqCol): Column {
-    if (c.kind == (0 as Int64)) {
+    if (c.kind == (0)) {
         return Column::Bool(c.bools);
     }
-    if (c.kind == (1 as Int64) || c.kind == (2 as Int64)) {
+    if (c.kind == (1) or c.kind == (2)) {
         return Column::Int(c.ints);
     }
-    if (c.kind == (5 as Int64)) {
+    if (c.kind == (5)) {
         return Column::Float(c.floats);
     }
     return Column::Str(c.strs);
@@ -722,26 +722,26 @@ fun pqcol_to_column(c: PqCol): Column {
 fun load_meta(path: String): Result<PqMeta, String> {
     var file = read_file_limit(path.clone(), parquet_max_file_bytes())?;
     var n = file.len();
-    fail_if(n < (12 as Int64), "parquet: file too small")?;
-    var m0 = opt_str(bytes_slice(&file, 0 as Int64, 4 as Int64));
-    fail_if(!m0.ok || m0.value != "PAR1", "parquet: bad leading magic")?;
-    var m1 = opt_str(bytes_slice(&file, n - (4 as Int64), n));
-    fail_if(!m1.ok || m1.value != "PAR1", "parquet: bad trailing magic")?;
-    var ml = opt_int(bytes_u32_le(&file, n - (8 as Int64)));
-    fail_if(!ml.ok || ml.value < (0 as Int64) || ml.value > n - (8 as Int64), "parquet: bad footer length")?;
-    var ms = opt_str(bytes_slice(&file, n - (8 as Int64) - ml.value, n - (8 as Int64)));
-    fail_if(!ms.ok, "parquet: bad footer slice")?;
+    fail_if(n < (12), "parquet: file too small")?;
+    var m0 = opt_str(bytes_slice(borrow(file), 0, 4));
+    fail_if(not m0.ok or m0.value != "PAR1", "parquet: bad leading magic")?;
+    var m1 = opt_str(bytes_slice(borrow(file), n - (4), n));
+    fail_if(not m1.ok or m1.value != "PAR1", "parquet: bad trailing magic")?;
+    var ml = opt_int(bytes_u32_le(borrow(file), n - (8)));
+    fail_if(not ml.ok or ml.value < (0) or ml.value > n - (8), "parquet: bad footer length")?;
+    var ms = opt_str(bytes_slice(borrow(file), n - (8) - ml.value, n - (8)));
+    fail_if(not ms.ok, "parquet: bad footer slice")?;
     var r: Write<ThriftReader> = thrift_reader(ms.value);
-    return parse_file_metadata(&mut r);
+    return parse_file_metadata(borrow_mut(r));
 }
 
 pub fun read_parquet_schema(path: String): Result<Vec<String>, String> {
     var meta = load_meta(path)?;
     var names: Write<Vec<String>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < meta.schema.len()) {
         names.push(meta.schema[i].name.clone());
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return Ok(names);
 }
@@ -751,23 +751,23 @@ pub fun read_parquet(path: String): Result<TypedFrame, String> {
     var file = read_file_limit(path, parquet_max_file_bytes())?;
     var names: Write<Vec<String>> = vec![];
     var cols: Write<Vec<Column>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < meta.schema.len()) {
         var s = meta.schema[i];
         names.push(s.name.clone());
         var c: Write<PqCol> = new_pqcol(s);
-        var g: Write<Int64> = 0 as Int64;
+        var g: Write<Int64> = 0;
         while (g < meta.groups.len()) {
             var rg = meta.groups[g];
             fail_if(rg.chunks.len() != meta.schema.len(), "parquet: column chunk count mismatch")?;
             var ch = rg.chunks[i];
             fail_if(ch.kind != c.kind, "parquet: column type mismatch")?;
-            fail_if(ch.path.len() != (1 as Int64) || ch.path[0] != c.name, "parquet: nested or mismatched column path")?;
-            read_column_chunk(&file, ch, &mut c)?;
-            g = g + (1 as Int64);
+            fail_if(ch.path.len() != (1) or ch.path[0] != c.name, "parquet: nested or mismatched column path")?;
+            read_column_chunk(borrow(file), ch, borrow_mut(c))?;
+            g = g + (1);
         }
         cols.push(pqcol_to_column(c));
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return tf_new(names, cols, meta.nrows);
 }
@@ -787,114 +787,114 @@ struct PqChunkOut {
     size: Int64,
 }
 
-fun pqw_append_string(out: &mut Vec<Int64>, s: String) {
-    var i: Write<Int64> = 0 as Int64;
+fun pqw_append_string(out: MutableReference<Vec<Int64>>, s: String) {
+    var i: Write<Int64> = 0;
     while (i < s.len()) {
-        (*out).push(s.byte_at(i));
-        i = i + (1 as Int64);
+        (out.value).push(s.byte_at(i));
+        i = i + (1);
     }
 }
 
-fun pqw_append_vec(out: &mut Vec<Int64>, v: Vec<Int64>) {
-    var i: Write<Int64> = 0 as Int64;
+fun pqw_append_vec(out: MutableReference<Vec<Int64>>, v: Vec<Int64>) {
+    var i: Write<Int64> = 0;
     while (i < v.len()) {
-        (*out).push(v[i]);
-        i = i + (1 as Int64);
+        (out.value).push(v[i]);
+        i = i + (1);
     }
 }
 
-fun pqw_any_missing_int(v: &Vec<Missing<Int64>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
+fun pqw_any_missing_int(v: Reference<Vec<Missing<Int64>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
             Missing::Present(x) -> { },
             Missing -> { return true; },
         };
-        i = i + (1 as Int64);
-    }
-    return false;
-}
-
-fun pqw_any_missing_float(v: &Vec<Missing<Float64>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
-            Missing::Present(x) -> { },
-            Missing -> { return true; },
-        };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
-fun pqw_any_missing_bool(v: &Vec<Missing<Bool>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
+fun pqw_any_missing_float(v: Reference<Vec<Missing<Float64>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
             Missing::Present(x) -> { },
             Missing -> { return true; },
         };
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return false;
 }
 
-fun pqw_any_missing_str(v: &Vec<Missing<String>>): Bool {
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*v).len()) {
-        match ((*v)[i]) {
+fun pqw_any_missing_bool(v: Reference<Vec<Missing<Bool>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
             Missing::Present(x) -> { },
             Missing -> { return true; },
         };
-        i = i + (1 as Int64);
+        i = i + (1);
+    }
+    return false;
+}
+
+fun pqw_any_missing_str(v: Reference<Vec<Missing<String>>>): Bool {
+    var i: Write<Int64> = 0;
+    while (i < (v.value).len()) {
+        match ((v.value)[i]) {
+            Missing::Present(x) -> { },
+            Missing -> { return true; },
+        };
+        i = i + (1);
     }
     return false;
 }
 
 fun pqw_int_col(name: String, v: Vec<Missing<Int64>>): PqWriteCol {
-    var opt = pqw_any_missing_int(&v);
+    var opt = pqw_any_missing_int(borrow(v));
     var f: Write<Vec<Missing<Float64>>> = vec![];
     var b: Write<Vec<Missing<Bool>>> = vec![];
     var s: Write<Vec<Missing<String>>> = vec![];
-    return PqWriteCol { name: name, kind: 2 as Int64, optional: opt, ints: v, floats: f, bools: b, strs: s };
+    return PqWriteCol { name: name, kind: 2, optional: opt, ints: v, floats: f, bools: b, strs: s };
 }
 
 fun pqw_float_col(name: String, v: Vec<Missing<Float64>>): PqWriteCol {
-    var opt = pqw_any_missing_float(&v);
+    var opt = pqw_any_missing_float(borrow(v));
     var i: Write<Vec<Missing<Int64>>> = vec![];
     var b: Write<Vec<Missing<Bool>>> = vec![];
     var s: Write<Vec<Missing<String>>> = vec![];
-    return PqWriteCol { name: name, kind: 5 as Int64, optional: opt, ints: i, floats: v, bools: b, strs: s };
+    return PqWriteCol { name: name, kind: 5, optional: opt, ints: i, floats: v, bools: b, strs: s };
 }
 
 fun pqw_bool_col(name: String, v: Vec<Missing<Bool>>): PqWriteCol {
-    var opt = pqw_any_missing_bool(&v);
+    var opt = pqw_any_missing_bool(borrow(v));
     var i: Write<Vec<Missing<Int64>>> = vec![];
     var f: Write<Vec<Missing<Float64>>> = vec![];
     var s: Write<Vec<Missing<String>>> = vec![];
-    return PqWriteCol { name: name, kind: 0 as Int64, optional: opt, ints: i, floats: f, bools: v, strs: s };
+    return PqWriteCol { name: name, kind: 0, optional: opt, ints: i, floats: f, bools: v, strs: s };
 }
 
 fun pqw_str_col(name: String, v: Vec<Missing<String>>): PqWriteCol {
-    var opt = pqw_any_missing_str(&v);
+    var opt = pqw_any_missing_str(borrow(v));
     var i: Write<Vec<Missing<Int64>>> = vec![];
     var f: Write<Vec<Missing<Float64>>> = vec![];
     var b: Write<Vec<Missing<Bool>>> = vec![];
-    return PqWriteCol { name: name, kind: 6 as Int64, optional: opt, ints: i, floats: f, bools: b, strs: v };
+    return PqWriteCol { name: name, kind: 6, optional: opt, ints: i, floats: f, bools: b, strs: v };
 }
 
 fun pqw_factor_col(name: String, f: Factor): PqWriteCol {
     var lv = f.levels();
     var cd = f.codes();
     var v: Write<Vec<Missing<String>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < cd.len()) {
-        if (cd[i] == (0 as Int32)) {
+        if (cd[i] == (0)) {
             v.push(Missing);
         } else {
             v.push(Missing::Present(lv[(cd[i] as Int64) - (1 as Int64)].clone()));
         }
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     return pqw_str_col(name, v);
 }
@@ -918,26 +918,26 @@ fun pqw_page_body(c: PqWriteCol, n: Int64): Result<Vec<Int64>, String> {
     if (c.optional) {
         var enc: Write<Vec<Int64>> = vec![];
         var groups = (n + (7 as Int64)) / (8 as Int64);
-        bytes_put_varint(&mut enc, groups * (2 as Int64) + (1 as Int64));
-        var g: Write<Int64> = 0 as Int64;
+        bytes_put_varint(borrow_mut(enc), groups * (2) + (1));
+        var g: Write<Int64> = 0;
         while (g < groups) {
-            var b: Write<Int64> = 0 as Int64;
-            var j: Write<Int64> = 0 as Int64;
-            while (j < (8 as Int64)) {
+            var b: Write<Int64> = 0;
+            var j: Write<Int64> = 0;
+            while (j < (8)) {
                 var row = g * (8 as Int64) + j;
                 if (row < n) {
                     var present: Write<Bool> = false;
-                    if (c.kind == (0 as Int64)) {
+                    if (c.kind == (0)) {
                         match (c.bools[row]) {
                             Missing::Present(x) -> { present = true; },
                             Missing -> { },
                         };
-                    } else if (c.kind == (2 as Int64)) {
+                    } else if (c.kind == (2)) {
                         match (c.ints[row]) {
                             Missing::Present(x) -> { present = true; },
                             Missing -> { },
                         };
-                    } else if (c.kind == (5 as Int64)) {
+                    } else if (c.kind == (5)) {
                         match (c.floats[row]) {
                             Missing::Present(x) -> { present = true; },
                             Missing -> { },
@@ -952,70 +952,70 @@ fun pqw_page_body(c: PqWriteCol, n: Int64): Result<Vec<Int64>, String> {
                         b = b + bytes_pow2(j);
                     }
                 }
-                j = j + (1 as Int64);
+                j = j + (1);
             }
             enc.push(b);
-            g = g + (1 as Int64);
+            g = g + (1);
         }
-        bytes_put_u32_le(&mut body, enc.len());
-        pqw_append_vec(&mut body, enc);
+        bytes_put_u32_le(borrow_mut(body), enc.len());
+        pqw_append_vec(borrow_mut(body), enc);
     }
-    if (c.kind == (2 as Int64)) {
-        var i: Write<Int64> = 0 as Int64;
+    if (c.kind == (2)) {
+        var i: Write<Int64> = 0;
         while (i < n) {
             match (c.ints[i]) {
-                Missing::Present(x) -> bytes_put_i64_le(&mut body, x),
+                Missing::Present(x) -> bytes_put_i64_le(borrow_mut(body), x),
                 Missing -> { },
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-    } else if (c.kind == (5 as Int64)) {
-        var i: Write<Int64> = 0 as Int64;
+    } else if (c.kind == (5)) {
+        var i: Write<Int64> = 0;
         while (i < n) {
             match (c.floats[i]) {
                 Missing::Present(x) -> {
-                    var ok = bytes_put_f64_le(&mut body, x)?;
+                    var ok = bytes_put_f64_le(borrow_mut(body), x)?;
                 },
                 Missing -> { },
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-    } else if (c.kind == (0 as Int64)) {
+    } else if (c.kind == (0)) {
         var bits: Write<Vec<Int64>> = vec![];
-        var acc: Write<Int64> = 0 as Int64;
-        var k: Write<Int64> = 0 as Int64;
-        var i: Write<Int64> = 0 as Int64;
+        var acc: Write<Int64> = 0;
+        var k: Write<Int64> = 0;
+        var i: Write<Int64> = 0;
         while (i < n) {
             match (c.bools[i]) {
                 Missing::Present(x) -> {
                     if (x) {
-                        acc = acc + bytes_pow2(k % (8 as Int64));
+                        acc = acc + bytes_pow2(k % (8));
                     }
-                    k = k + (1 as Int64);
-                    if (k % (8 as Int64) == (0 as Int64)) {
+                    k = k + (1);
+                    if (k % (8 as Int64) == (0)) {
                         bits.push(acc);
-                        acc = 0 as Int64;
+                        acc = 0;
                     }
                 },
                 Missing -> { },
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
-        if (k % (8 as Int64) != (0 as Int64)) {
+        if (k % (8 as Int64) != (0)) {
             bits.push(acc);
         }
-        pqw_append_vec(&mut body, bits);
+        pqw_append_vec(borrow_mut(body), bits);
     } else {
-        var i: Write<Int64> = 0 as Int64;
+        var i: Write<Int64> = 0;
         while (i < n) {
             match (c.strs[i]) {
                 Missing::Present(x) -> {
-                    bytes_put_u32_le(&mut body, x.len());
-                    pqw_append_string(&mut body, x);
+                    bytes_put_u32_le(borrow_mut(body), x.len());
+                    pqw_append_string(borrow_mut(body), x);
                 },
                 Missing -> { },
             };
-            i = i + (1 as Int64);
+            i = i + (1);
         }
     }
     return Ok(body);
@@ -1025,125 +1025,125 @@ fun pqw_page(c: PqWriteCol, n: Int64): Result<Vec<Int64>, String> {
     var body = pqw_page_body(c, n)?;
     fail_if(body.len() > parquet_max_page_bytes(), "parquet: page exceeds cap")?;
     var hw: Write<ThriftWriter> = thrift_writer();
-    thrift_write_i32(&mut hw, 1 as Int64, 0 as Int64);
-    thrift_write_i32(&mut hw, 2 as Int64, body.len());
-    thrift_write_i32(&mut hw, 3 as Int64, body.len());
-    thrift_write_struct_field(&mut hw, 5 as Int64);
-    thrift_write_i32(&mut hw, 1 as Int64, n);
-    thrift_write_i32(&mut hw, 2 as Int64, 0 as Int64);
-    thrift_write_i32(&mut hw, 3 as Int64, 3 as Int64);
-    thrift_write_i32(&mut hw, 4 as Int64, 3 as Int64);
-    thrift_write_struct_end(&mut hw);
-    thrift_write_struct_end(&mut hw);
+    thrift_write_i32(borrow_mut(hw), 1, 0);
+    thrift_write_i32(borrow_mut(hw), 2, body.len());
+    thrift_write_i32(borrow_mut(hw), 3, body.len());
+    thrift_write_struct_field(borrow_mut(hw), 5);
+    thrift_write_i32(borrow_mut(hw), 1, n);
+    thrift_write_i32(borrow_mut(hw), 2, 0);
+    thrift_write_i32(borrow_mut(hw), 3, 3);
+    thrift_write_i32(borrow_mut(hw), 4, 3);
+    thrift_write_struct_end(borrow_mut(hw));
+    thrift_write_struct_end(borrow_mut(hw));
     var hs = thrift_write_finish(hw)?;
     var out: Write<Vec<Int64>> = vec![];
-    pqw_append_string(&mut out, hs);
-    pqw_append_vec(&mut out, body);
+    pqw_append_string(borrow_mut(out), hs);
+    pqw_append_vec(borrow_mut(out), body);
     return Ok(out);
 }
 
-fun pqw_write_schema(w: &mut ThriftWriter, cols: &Vec<PqWriteCol>) {
+fun pqw_write_schema(w: MutableReference<ThriftWriter>, cols: Reference<Vec<PqWriteCol>>) {
     var local: Write<ThriftWriter> = thrift_writer_clone(w);
-    thrift_write_i32(&mut local, 1 as Int64, 1 as Int64);
-    thrift_write_list_header(&mut local, 2 as Int64, (*cols).len() + (1 as Int64), 12 as Int64);
-    thrift_write_struct_element(&mut local);
-    thrift_write_binary(&mut local, 4 as Int64, "schema".clone());
-    thrift_write_i32(&mut local, 5 as Int64, (*cols).len());
-    thrift_write_struct_end(&mut local);
-    var i: Write<Int64> = 0 as Int64;
-    while (i < (*cols).len()) {
-        var c = (*cols)[i];
-        thrift_write_struct_element(&mut local);
-        thrift_write_i32(&mut local, 1 as Int64, c.kind);
-        thrift_write_i32(&mut local, 3 as Int64, if (c.optional) { 1 as Int64 } else { 0 as Int64 });
-        thrift_write_binary(&mut local, 4 as Int64, c.name.clone());
-        if (c.kind == (6 as Int64)) {
-            thrift_write_i32(&mut local, 6 as Int64, 0 as Int64);
+    thrift_write_i32(borrow_mut(local), 1, 1);
+    thrift_write_list_header(borrow_mut(local), 2, (cols.value).len() + (1), 12);
+    thrift_write_struct_element(borrow_mut(local));
+    thrift_write_binary(borrow_mut(local), 4, "schema".clone());
+    thrift_write_i32(borrow_mut(local), 5, (cols.value).len());
+    thrift_write_struct_end(borrow_mut(local));
+    var i: Write<Int64> = 0;
+    while (i < (cols.value).len()) {
+        var c = (cols.value)[i];
+        thrift_write_struct_element(borrow_mut(local));
+        thrift_write_i32(borrow_mut(local), 1, c.kind);
+        thrift_write_i32(borrow_mut(local), 3, if (c.optional) { 1 } else { 0 });
+        thrift_write_binary(borrow_mut(local), 4, c.name.clone());
+        if (c.kind == (6)) {
+            thrift_write_i32(borrow_mut(local), 6, 0);
         }
-        thrift_write_struct_end(&mut local);
-        i = i + (1 as Int64);
+        thrift_write_struct_end(borrow_mut(local));
+        i = i + (1);
     }
-    *w = local;
+    w.value = local;
 }
 
-fun pqw_write_chunk_meta(w: &mut ThriftWriter, c: PqWriteCol, off: Int64, size: Int64, n: Int64) {
+fun pqw_write_chunk_meta(w: MutableReference<ThriftWriter>, c: PqWriteCol, off: Int64, size: Int64, n: Int64) {
     var local: Write<ThriftWriter> = thrift_writer_clone(w);
-    thrift_write_i32(&mut local, 1 as Int64, c.kind);
-    thrift_write_list_header(&mut local, 2 as Int64, 1 as Int64, 5 as Int64);
-    thrift_write_i32_value(&mut local, 0 as Int64);
-    thrift_write_list_header(&mut local, 3 as Int64, 1 as Int64, 8 as Int64);
-    thrift_write_binary_value(&mut local, c.name.clone());
-    thrift_write_i32(&mut local, 4 as Int64, 0 as Int64);
-    thrift_write_i64(&mut local, 5 as Int64, n);
-    thrift_write_i64(&mut local, 6 as Int64, size);
-    thrift_write_i64(&mut local, 7 as Int64, size);
-    thrift_write_i64(&mut local, 9 as Int64, off);
-    *w = local;
+    thrift_write_i32(borrow_mut(local), 1, c.kind);
+    thrift_write_list_header(borrow_mut(local), 2, 1, 5);
+    thrift_write_i32_value(borrow_mut(local), 0);
+    thrift_write_list_header(borrow_mut(local), 3, 1, 8);
+    thrift_write_binary_value(borrow_mut(local), c.name.clone());
+    thrift_write_i32(borrow_mut(local), 4, 0);
+    thrift_write_i64(borrow_mut(local), 5, n);
+    thrift_write_i64(borrow_mut(local), 6, size);
+    thrift_write_i64(borrow_mut(local), 7, size);
+    thrift_write_i64(borrow_mut(local), 9, off);
+    w.value = local;
 }
 
 fun pqw_write_metadata(cols: Vec<PqWriteCol>, chunks: Vec<PqChunkOut>, n: Int64): Result<String, String> {
     var w: Write<ThriftWriter> = thrift_writer();
-    pqw_write_schema(&mut w, &cols);
-    thrift_write_i64(&mut w, 3 as Int64, n);
-    thrift_write_list_header(&mut w, 4 as Int64, 1 as Int64, 12 as Int64);
-    thrift_write_struct_element(&mut w);
-    thrift_write_list_header(&mut w, 1 as Int64, cols.len(), 12 as Int64);
-    var total: Write<Int64> = 0 as Int64;
-    var i: Write<Int64> = 0 as Int64;
+    pqw_write_schema(borrow_mut(w), borrow(cols));
+    thrift_write_i64(borrow_mut(w), 3, n);
+    thrift_write_list_header(borrow_mut(w), 4, 1, 12);
+    thrift_write_struct_element(borrow_mut(w));
+    thrift_write_list_header(borrow_mut(w), 1, cols.len(), 12);
+    var total: Write<Int64> = 0;
+    var i: Write<Int64> = 0;
     while (i < cols.len()) {
         var c = cols[i];
         var ch = chunks[i];
-        thrift_write_struct_element(&mut w);
-        thrift_write_i64(&mut w, 2 as Int64, ch.offset);
-        thrift_write_struct_field(&mut w, 3 as Int64);
-        pqw_write_chunk_meta(&mut w, c, ch.offset, ch.size, n);
-        thrift_write_struct_end(&mut w);
-        thrift_write_struct_end(&mut w);
+        thrift_write_struct_element(borrow_mut(w));
+        thrift_write_i64(borrow_mut(w), 2, ch.offset);
+        thrift_write_struct_field(borrow_mut(w), 3);
+        pqw_write_chunk_meta(borrow_mut(w), c, ch.offset, ch.size, n);
+        thrift_write_struct_end(borrow_mut(w));
+        thrift_write_struct_end(borrow_mut(w));
         total = total + ch.size;
-        i = i + (1 as Int64);
+        i = i + (1);
     }
-    thrift_write_i64(&mut w, 2 as Int64, total);
-    thrift_write_i64(&mut w, 3 as Int64, n);
-    thrift_write_struct_end(&mut w);
-    thrift_write_binary(&mut w, 6 as Int64, "cremona".clone());
-    thrift_write_struct_end(&mut w);
+    thrift_write_i64(borrow_mut(w), 2, total);
+    thrift_write_i64(borrow_mut(w), 3, n);
+    thrift_write_struct_end(borrow_mut(w));
+    thrift_write_binary(borrow_mut(w), 6, "cremona".clone());
+    thrift_write_struct_end(borrow_mut(w));
     return thrift_write_finish(w);
 }
 
-pub fun write_parquet(f: &TypedFrame, path: String): Result<Int64, String> {
+pub fun write_parquet(f: Reference<TypedFrame>, path: String): Result<Int64, String> {
     var names = tf_names(f);
     var nrows = tf_nrows(f);
     fail_if(names.len() > parquet_max_columns(), "parquet: too many columns")?;
-    fail_if(nrows < (0 as Int64) || nrows > parquet_max_rows(), "parquet: too many rows")?;
+    fail_if(nrows < (0) or nrows > parquet_max_rows(), "parquet: too many rows")?;
     var cols: Write<Vec<PqWriteCol>> = vec![];
     var empty_int: Write<Vec<Missing<Int64>>> = vec![];
-    var i: Write<Int64> = 0 as Int64;
+    var i: Write<Int64> = 0;
     while (i < names.len()) {
         var c = tf_col_at(f, i);
         var cok = match (c) { Some(v) -> true, None -> false, };
-        fail_if(!cok, "parquet: missing column")?;
+        fail_if(not cok, "parquet: missing column")?;
         var col = match (tf_col_at(f, i)) { Some(v) -> v, None -> Column::Int(empty_int) };
         var wc = pqw_col(names[i].clone(), col)?;
         cols.push(wc);
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var out: Write<Vec<Int64>> = vec![];
-    pqw_append_string(&mut out, "PAR1".clone());
+    pqw_append_string(borrow_mut(out), "PAR1".clone());
     var chunks: Write<Vec<PqChunkOut>> = vec![];
-    i = 0 as Int64;
+    i = 0;
     while (i < cols.len()) {
         var c = cols[i];
         var pg = pqw_page(c, nrows)?;
         var off = out.len();
         var sz = pg.len();
-        pqw_append_vec(&mut out, pg);
+        pqw_append_vec(borrow_mut(out), pg);
         chunks.push(PqChunkOut { offset: off, size: sz });
-        i = i + (1 as Int64);
+        i = i + (1);
     }
     var meta = pqw_write_metadata(cols, chunks, nrows)?;
-    pqw_append_string(&mut out, meta.clone());
-    bytes_put_u32_le(&mut out, meta.len());
-    pqw_append_string(&mut out, "PAR1".clone());
+    pqw_append_string(borrow_mut(out), meta.clone());
+    bytes_put_u32_le(borrow_mut(out), meta.len());
+    pqw_append_string(borrow_mut(out), "PAR1".clone());
     fail_if(out.len() > parquet_max_file_bytes(), "parquet: file exceeds cap")?;
     var data = bytes_finish(out)?;
     return write_file(path, data);

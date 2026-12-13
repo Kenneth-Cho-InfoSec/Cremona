@@ -8,14 +8,14 @@ at 1e-12 relative.
 Conventions: anchors are 0.3.0-era; grep quoted strings on drift.
 Depends on PLAN-STAT-01 batch C only for the shared `ols_solve` helper
 (if 01-C hasn't landed, inline the solve chain like `lm` does and refactor
-when it lands — note the duplication in a comment either way).
+when it lands - note the duplication in a comment either way).
 
 Batch order: A (dummies + contrasts) -> B (factor auto-detection in
 `model_frame`) -> C (WLS). Commit per batch; push only on your word.
 
 ---
 
-## A. Dummy expansion + treatment contrasts (new `stdlib/factor_model.cremona`? No — extend `model.cremona`)
+## A. Dummy expansion + treatment contrasts (new `stdlib/factor_model.cremona`? No - extend `model.cremona`)
 
 Gap: `model_frame` (`stdlib/model.cremona`) parses every term as float;
 a `group` column of `"a"/"b"` drops every row. R treats strings as
@@ -25,24 +25,24 @@ factors with treatment contrasts.
 
 1. `pub fun factor_levels(col: Vec<String>) -> Vec<String>`: first-appearance
    order (matches the codebase's group-order precedent), skipping
-   `is_na`-like cells — add `import std::csv::is_na;` (`model.cremona`
+   `is_na`-like cells - add `import std::csv::is_na;` (`model.cremona`
    currently imports frame/math/dist only).
 2. `pub fun dummy_expand(col: Vec<String>, levels: Vec<String>) -> Vec<Vec<Float64>>`:
    one 0/1 column per level (reference level INCLUDED here; dropping
    happens at design assembly so the function stays total and testable).
-   Unparseable-as-float is irrelevant — every cell maps by equality;
-   NA-like cells produce all-zero rows (caller drops them via na.omit —
+   Unparseable-as-float is irrelevant - every cell maps by equality;
+   NA-like cells produce all-zero rows (caller drops them via na.omit -
    see B).
 3. `pub fun treatment_names(base: String, levels: Vec<String>) -> Vec<String>`:
    `base + level` for levels[1..] (reference = first-appearance level,
-   documented; R defaults to alphabetical/first-factor — ours is
+   documented; R defaults to alphabetical/first-factor - ours is
    first-appearance by the group-order law, note the difference in the
    fixture header).
-4. Fixtures: levels order, all-zero NA rows, reference-drop naming —
+4. Fixtures: levels order, all-zero NA rows, reference-drop naming -
    pure-Cremona, no oracle needed beyond eyeball values; R `model.matrix`
    agreement on a 3-level frame.
 5. No core changes. No `Formula` change yet (terms stay strings; a
-   `C(group)` wrapper syntax is explicitly deferred — plain names work).
+   `C(group)` wrapper syntax is explicitly deferred - plain names work).
 
 Risks: level count explosion on high-cardinality strings (document: no
 cap in v1; a `max_levels` guard is a one-line follow-up if wanted).
@@ -58,20 +58,20 @@ rows; after this batch it expands to dummies.
 
 1. Per term column: scan non-NA cells; if every one parses as float
    (existing `parse_float` method), keep the numeric path byte-for-byte
-   (no behavior change for numeric frames — existing `model_lm`/`model_glm`
+   (no behavior change for numeric frames - existing `model_lm`/`model_glm`
    fixtures must pass untouched).
 2. Else treat as factor: `levels = factor_levels(col)`; require
    `levels.len() >= 2`, else `Err("single-level factor ...")` (a constant
-   column would singular-fail downstream — fail loudly here instead);
+   column would singular-fail downstream - fail loudly here instead);
    expand via `dummy_expand`, DROP the reference level, append remaining
    columns to the row in level order; names gain `treatment_names`.
-3. na.omit extends naturally: NA-like cells yield all-zero dummy rows —
+3. na.omit extends naturally: NA-like cells yield all-zero dummy rows -
    drop any row whose factor block is all zeros AND the original cell was
    NA (careful: a genuinely all-zero dummy row cannot occur for
-   non-missing cells since exactly one level is 1 — so "all zeros" ==
+   non-missing cells since exactly one level is 1 - so "all zeros" ==
    missing; no extra bookkeeping needed, comment this).
 4. Interactions (`PLAN-GAP-R.md` R3) over factor terms: product of dummy
-   columns — falls out of the existing product loop with zero new code;
+   columns - falls out of the existing product loop with zero new code;
    add one R-oracle fixture (`y ~ a*b` with `b` categorical).
 5. Fixtures: `model_factor.cremona` (R `lm(y ~ group)` agreement incl.
    reference-level choice), unchanged numeric fixtures re-run green,
@@ -80,7 +80,7 @@ rows; after this batch it expands to dummies.
 
 Risks: THIS CHANGES `model_frame` behavior for string columns (rows kept
 as dummies instead of dropped). That is the point, but any downstream
-fixture relying on drop-strings breaks loudly at gate time — triage then
+fixture relying on drop-strings breaks loudly at gate time - triage then
 (it would be a genuine semantic decision, not an accident).
 
 ---
@@ -93,16 +93,16 @@ Gap: no `weights=` anywhere; heteroscedastic data has no honest path.
 
 1. Factor the solve (from PLAN-STAT-01 batch C if landed, else inline +
    TODO): `fun ols_solve(x: &Mat, y: &Vec<Float64>) -> Result<(Vec<Float64>,
-   Mat), String>` returning `(beta, XtX_inv)` — check Cremona tuples first
+   Mat), String>` returning `(beta, XtX_inv)` - check Cremona tuples first
    (grammar has `tupleLit`; verify value-tuples exist in this tree during
-   implementation — if not, return a small `pub struct OlsSolve { beta,
+   implementation - if not, return a small `pub struct OlsSolve { beta,
    xtx_inv }` instead; do NOT add language features for this).
 2. `pub fun wlm(mf: &ModelFrame, w: Vec<Float64>): Result<LmFit, String>`:
    - Length check `w.len() == mf.y.len()`, else `Err`; negative weights →
      `Err` (R silently... no, R errors downstream; we fail loudly, documented).
    - Scale rows by `sqrt(w)`: `mf.x.mat_scale_rows(...)` (exists, used in
      `glm_binomial`) and elementwise `y * sqrt(w)` (write a 10-line local
-     helper — no new kernel; `sqrt` imported already).
+     helper - no new kernel; `sqrt` imported already).
    - Solve, then fill the SAME `LmFit` shape (coef/se/fitted/resid/r2/sigma
      /names) so `predict_lm`, `anova_lm`, `summary_lm`, Cook's, BP all work
      unchanged (state this in a comment + one integration fixture).
@@ -116,7 +116,7 @@ Gap: no `weights=` anywhere; heteroscedastic data has no honest path.
 Risks: `mat_scale_rows` semantics (verify it scales rows in place/by value
 from its `glm_binomial` use site before relying on it). Zero weights are
 legal (row contributes nothing; singularity surfaces as the usual
-`solve` Err — document, don't special-case).
+`solve` Err - document, don't special-case).
 
 ---
 

@@ -1,0 +1,23 @@
+import std::mmap::mmap_open;
+import std::mmap::mmap_len;
+import std::mmap::mmap_slice;
+
+fun main() {
+    match (write_file("/tmp/cremona_mmap_test.txt".clone(), "0123456789ABCDEF".clone())) { Ok(_) -> {}, Err(e) -> println(e) };
+    var path = "/tmp/cremona_mmap_test.txt".clone();
+    match (mmap_open(&path)) {
+        Ok(f) -> {
+            println(mmap_len(&f));
+            var v = f.view(2, 6);
+            println(v.len());
+            println(v.to_string());
+            match (mmap_slice(&f, 10, 16)) { Some(s) -> println(s), None -> println("none") };
+            match (mmap_slice(&f, 10, 99)) { Some(s) -> println(s), None -> println("none") };
+            var whole = f.view(0, 99);
+            println(whole.len());
+        },
+        Err(e) -> println(e),
+    }
+    var missing = "/nope/missing_xyz.txt".clone();
+    match (mmap_open(&missing)) { Ok(_) -> println("unexpected"), Err(e) -> println(e.len() > 0), };
+}

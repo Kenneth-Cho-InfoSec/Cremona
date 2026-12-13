@@ -31,6 +31,83 @@ use crate::sema::{is_copy_ty, Checked};
 ///   `&`-held places are rejected (E0205/E0302); `&mut` roots need `var`.
 /// - Intra-function lifetimes are trivially satisfied (all locals share the
 ///   body scope); boundaries are enforced by sema elision + dangling checks.
+/// Return-loan summary: `Some((param_index, mutable))` when every
+/// return in `f` yields a borrow of the same parameter - either a
+/// `param.view(..)` method call or the parameter reference itself.
+/// Conservative: any other return shape (or none) gives `None`.
+fn loan_summary(f: &crate::ast::FunDecl) -> Option<(usize, bool)> {
+    use crate::ast::{ExprKind, Stmt};
+    fn collect_returns(b: &crate::ast::Block, out: &mut Vec<Expr>) {
+        if let Some(t) = &b.tail {
+            out.push((**t).clone());
+        }
+        for stmt in &b.stmts {
+            collect_stmt_returns(stmt, out);
+        }
+    }
+    fn collect_stmt_returns(s: &Stmt, out: &mut Vec<Expr>) {
+        use crate::ast::ExprKind as EK;
+        match s {
+            Stmt::Return { value: Some(e), .. } => out.push(e.clone()),
+            Stmt::If { then_b, else_b, .. } => {
+                collect_returns(then_b, out);
+                if let Some(b) = else_b {
+                    collect_returns(b, out);
+                }
+            }
+            Stmt::While { body, .. } | Stmt::Loop { body, .. } => collect_returns(body, out),
+            Stmt::For { body, .. } => collect_returns(body, out),
+            Stmt::Expr { expr, .. } => {
+                if let EK::Block(b) = &expr.kind {
+                    collect_returns(b, out);
+                }
+            }
+            Stmt::LetElse { else_b, .. } => collect_returns(else_b, out),
+            _ => {
+                let _ = EK::Var;
+            }
+        }
+    }
+    let param_idx = |name: &str| f.params.iter().position(|p| p.name == name);
+    let mut exprs: Vec<Expr> = vec![];
+    collect_returns(&f.body, &mut exprs);
+    if exprs.is_empty() {
+        return None;
+    }
+    let mut summary: Option<(usize, bool)> = None;
+    for e in &exprs {
+        let cand = match &e.kind {
+            ExprKind::Method { receiver, method, .. } if method == "view" => {
+                match &receiver.kind {
+                    ExprKind::Var(n) => param_idx(n).map(|i| (i, false)),
+                    ExprKind::Unary {
+                        op: crate::ast::UnOp::Deref,
+                        expr,
+                    } => match &expr.kind {
+                        ExprKind::Var(n) => param_idx(n).map(|i| (i, false)),
+                        _ => None,
+                    },
+                    _ => None,
+                }
+            }
+            ExprKind::Var(n) => param_idx(n).and_then(|i| {
+                if let Ty::Reference { mutable, .. } = &f.params[i].ty {
+                    Some((i, *mutable))
+                } else {
+                    None
+                }
+            }),
+            _ => None,
+        }?;
+        match summary {
+            None => summary = Some(cand),
+            Some(prev) if prev != cand => return None,
+            _ => {}
+        }
+    }
+    summary
+}
+
 pub fn analyze(checked: &Checked) -> Vec<Diagnostic> {
     analyze_with_files(checked, &HashMap::new())
 }
@@ -42,11 +119,21 @@ pub fn analyze_with_files(
     mod_files: &HashMap<String, String>,
 ) -> Vec<Diagnostic> {
     let mut errs = vec![];
+    let summaries: std::collections::HashMap<(String, String, usize), (usize, bool)> = checked
+        .program
+        .funs
+        .iter()
+        .filter_map(|f| {
+            loan_summary(f).map(|s| ((f.module.clone(), f.name.clone(), f.params.len()), s))
+        })
+        .collect();
     for f in &checked.program.funs {
         let (_cfg, seq_of, tail_of, live) = flow(&f.body);
 
         let mut cx = Cx {
             checked,
+            summaries: summaries.clone(),
+            hooked: crate::sema::hooked_structs(&checked.program.funs),
             errs: vec![],
             scopes: vec![HashMap::new()],
             loans: vec![],
@@ -647,6 +734,10 @@ pub struct Loan {
 
 struct Cx<'a> {
     checked: &'a Checked,
+    /// Return-loan summaries: (module, name, arity) -> (param index,
+    /// mutable) for functions returning a borrow of a parameter.
+    summaries: std::collections::HashMap<(String, String, usize), (usize, bool)>,
+    hooked: std::collections::HashSet<String>,
     errs: Vec<Diagnostic>,
     scopes: Vec<HashMap<String, VarState>>,
     loans: Vec<Loan>,
@@ -771,12 +862,12 @@ impl<'a> Cx<'a> {
     }
 
     fn copy_ty(&self, ty: &Ty) -> bool {
-        is_copy_ty(ty, &self.checked.structs, &self.checked.enums)
+        is_copy_ty(ty, &self.checked.structs, &self.checked.enums, &self.hooked)
     }
 
     /// Whether a value of this type moves in move position.
     fn moves_ty(&self, id: crate::ast::NodeId) -> bool {
-        !is_copy_ty(&self.ty_of(id), &self.checked.structs, &self.checked.enums)
+        !is_copy_ty(&self.ty_of(id), &self.checked.structs, &self.checked.enums, &self.hooked)
     }
 
     fn find(&self, name: &str) -> Option<VarState> {
@@ -888,6 +979,26 @@ impl<'a> Cx<'a> {
             })
             .map(|(i, _)| i)
             .collect()
+    }
+
+    /// Return-loan summary for a callee: own module first, then the
+    /// import alias table (mirrors sema resolution, arity-keyed).
+    fn summary_for(&self, name: &str, arity: usize) -> Option<(usize, bool)> {
+        if let Some(v) = self
+            .summaries
+            .get(&(self.cur_module.clone(), name.to_string(), arity))
+        {
+            return Some(*v);
+        }
+        if let Some((tm, tn)) = self
+            .checked
+            .aliases
+            .get(&(self.cur_module.clone(), name.to_string()))
+            .cloned()
+        {
+            return self.summaries.get(&(tm, tn, arity)).copied();
+        }
+        None
     }
 
     /// Create a loan after checking conflicts. Returns false on error.
@@ -1061,7 +1172,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
             None => return, // unknown-name already reported by sema
         };
         // Any use of a place with a live MUTABLE loan is forbidden (Rust's
-        // place rule — even Copy reads; exclusivity is about the place).
+        // place rule - even Copy reads; exclusivity is about the place).
 
         let mut_live: Vec<usize> = self
             .live_conflicts(name, &[], &[])
@@ -1175,11 +1286,11 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
         }
         // Moving a non-Copy field out of a shared borrow is corruption
         // (shallow copy plus free); Copy fields (e.g. `f.nrows`) stay
-        // legal, and reads stay legal — moves must clone first.
+        // legal, and reads stay legal - moves must clone first.
         if move_ctx {
             if let Ty::Reference { mutable: false, .. } = st.ty {
                 let moves = match borrowed_field_ty(&st.ty, field, self.checked) {
-                    Some(t) => !is_copy_ty(&t, &self.checked.structs, &self.checked.enums),
+                    Some(t) => !is_copy_ty(&t, &self.checked.structs, &self.checked.enums, &self.hooked),
                     None => false,
                 };
                 if moves {
@@ -1221,7 +1332,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
             _ => None,
         };
         match fty {
-            Some(t) if !is_copy_ty(&t, &self.checked.structs, &self.checked.enums) => {
+            Some(t) if !is_copy_ty(&t, &self.checked.structs, &self.checked.enums, &self.hooked) => {
                 if let Some(v) = self.find_mut(var) {
                     v.moved_fields.insert(field.to_string());
                     v.moved_field_spans.insert(field.to_string(), span);
@@ -1240,7 +1351,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
             for (n, v) in s {
                 // Disjoint field borrows keep this legal under the borrow checker.
                 if (v.moved || !v.moved_fields.is_empty())
-                    && !is_copy_ty(&v.ty, &self.checked.structs, &self.checked.enums)
+                    && !is_copy_ty(&v.ty, &self.checked.structs, &self.checked.enums, &self.hooked)
                 {
                     vars.insert(n.clone());
                     if let Some(sp) = v.moved_span {
@@ -1355,7 +1466,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
     /// through holders' live loans. `None` for temporaries.
     /// The referent region of a reference-typed holder with exactly one live
     /// loan (`None` for non-references, params without loans, or ambiguous
-    /// multi-loan holders — documented approximation).
+    /// multi-loan holders - documented approximation).
     fn holder_region(&self, holder: &str) -> Option<(String, Vec<String>)> {
         let is_ref = match self.find(holder) {
             Some(st) => matches!(st.ty, Ty::Reference { .. }),
@@ -1395,7 +1506,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                 expr,
             } => {
                 // Reborrow: resolve through the holder's live loan region.
-                // Raw holder (no auto-deref — see resolve_place).
+                // Raw holder (no auto-deref - see resolve_place).
                 let holder = match Self::raw_expr_root(expr) {
                     Some(h) => h,
                     None => self.borrow_place(expr)?.0,
@@ -1774,7 +1885,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
         if let Some(vn) = scrut_var {
             if bindings
                 .iter()
-                .any(|(_, t)| !is_copy_ty(t, &self.checked.structs, &self.checked.enums))
+                .any(|(_, t)| !is_copy_ty(t, &self.checked.structs, &self.checked.enums, &self.hooked))
             {
                 if let Some(v) = self.find_mut(&vn) {
                     v.moved = true;
@@ -1915,7 +2026,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                         self.check_borrow_init(name, expr, *mutable, init.span);
                     }
                 } else if let ExprKind::Method { receiver, method, .. } = &init.kind {
-                    if method == "view" && matches!(self.ty_of(receiver.id), Ty::Generic{base,args} if base=="Bytes" && args.is_empty()) {
+                    if method == "view" && matches!(self.ty_of(receiver.id), Ty::Generic{base,args} if (base=="Bytes" || base=="MappedFile") && args.is_empty()) {
                         let moves = self.moves_ty(init.id);
                         self.check_expr(init, moves);
                         self.check_view_init(name, receiver, init.span);
@@ -1935,7 +2046,16 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                     self.check_expr(init, moves);
                     // Borrow-typed result (calls): share live regions of
                     // borrow-typed source vars in the init expression.
-                    if matches!(self.ty_of(init.id), Ty::Reference { .. }) {
+                    // Summarized callees (view-returning wrappers) promote
+                    // their temp loan even when the result type is a
+                    // Generic view (BytesView), not a Reference.
+                    let summarized = match &init.kind {
+                        ExprKind::Call { name: cn, args } => {
+                            self.summary_for(cn, args.len()).is_some()
+                        }
+                        _ => false,
+                    };
+                    if matches!(self.ty_of(init.id), Ty::Reference { .. }) || summarized {
                         self.share_call_borrows(init, name);
                     }
                 }
@@ -2095,7 +2215,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                 if let ExprKind::Var(n) = &scrutinee.kind {
                     if bindings
                         .iter()
-                        .any(|(_, t)| !is_copy_ty(t, &self.checked.structs, &self.checked.enums))
+                        .any(|(_, t)| !is_copy_ty(t, &self.checked.structs, &self.checked.enums, &self.hooked))
                     {
                         if let Some(v) = self.find_mut(n) {
                             v.moved = true;
@@ -2167,7 +2287,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                     && !is_copy_ty(
                         &self.ty_of(e.id),
                         &self.checked.structs,
-                        &self.checked.enums,
+                        &self.checked.enums, &self.hooked,
                     ),
             ),
             ExprKind::Call { name, args } => {
@@ -2184,8 +2304,34 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                     || name == "par_map"
                     || name == "split_apply";
                 for a in args {
-                    let moves = !borrow_only && self.moves_ty(a.id);
+                    // Forwarding a mutable reference reborrows it (the
+                    // callee's &mut param is itself a borrow token); only
+                    // by-value parameters consume arguments.
+                    let reborrow = matches!(
+                        self.ty_of(a.id),
+                        Ty::Reference { mutable: true, .. }
+                    );
+                    let moves = !borrow_only && !reborrow && self.moves_ty(a.id);
                     self.check_expr(a, moves);
+                }
+                // Return-loan summary: the result borrows argument
+                // `idx`, so register a statement-scoped temp loan on
+                // that argument's root (promoted to a held loan by
+                // share_call_borrows when the result is bound).
+                if let Some((idx, mutable)) = self.summary_for(name, args.len()) {
+                    if let Some(a) = args.get(idx) {
+                        let target: &Expr = match &a.kind {
+                            ExprKind::AddrOf { expr, .. } => expr,
+                            _ => a,
+                        };
+                        if let Some((root, path)) = self.borrow_place(target) {
+                            if !self.place_moved(&root, &path) {
+                                let mut chain = vec![];
+                                Self::collect_place_vars(target, &mut chain);
+                                self.create_loan(root, path, mutable, None, &chain, e.span);
+                            }
+                        }
+                    }
                 }
             }
             ExprKind::Binary { op, lhs, rhs } => {
@@ -2246,7 +2392,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                     let moves = !is_copy_ty(
                         &self.ty_of(fexpr.id),
                         &self.checked.structs,
-                        &self.checked.enums,
+                        &self.checked.enums, &self.hooked,
                     );
                     self.check_expr(fexpr, moves);
                 }
@@ -2370,7 +2516,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                                             if !is_copy_ty(
                                                 &ft,
                                                 &self.checked.structs,
-                                                &self.checked.enums,
+                                                &self.checked.enums, &self.hooked,
                                             ) =>
                                         {
                                             matches!(rt, Ty::Reference { mutable: false, .. })
@@ -2409,7 +2555,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                     let moves = !is_copy_ty(
                         &self.ty_of(el.id),
                         &self.checked.structs,
-                        &self.checked.enums,
+                        &self.checked.enums, &self.hooked,
                     );
                     self.check_expr(el, moves);
                 }
@@ -2450,12 +2596,12 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                         && !is_copy_ty(
                             &self.ty_of(a.id),
                             &self.checked.structs,
-                            &self.checked.enums,
+                            &self.checked.enums, &self.hooked,
                         );
                     self.check_expr(a, moves);
                 }
                 // Phase 9.3: Bytes::view() creates a shared loan on the source bytes.
-                if method == "view" && matches!(self.ty_of(receiver.id), Ty::Generic { base, args: _ } if base == "Bytes") {
+                if method == "view" && matches!(self.ty_of(receiver.id), Ty::Generic { base, args: _ } if base == "Bytes" || base == "MappedFile") {
                     if let Some((root, path)) = self.borrow_place(receiver) {
                         if !self.place_moved(&root, &path) {
                             let mut chain = vec![];
@@ -2477,7 +2623,7 @@ For two mutable Vec element borrows use `v.swap(i, j)` or `v.set2(i, j, a, b)`."
                     let moves = !is_copy_ty(
                         &self.ty_of(a.id),
                         &self.checked.structs,
-                        &self.checked.enums,
+                        &self.checked.enums, &self.hooked,
                     );
                     self.check_expr(a, moves);
                 }

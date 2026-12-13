@@ -1,0 +1,23 @@
+import std::os::random_bytes;
+
+fun main() {
+    match (random_bytes(16)) {
+        Ok(b) -> {
+            println(b.len());
+            var all_zero: Write<Bool> = true;
+            var i: Write<Int64> = 0;
+            while (i < b.len()) {
+                if (b[i] != 0) {
+                    all_zero = false;
+                }
+                i = i + 1;
+            }
+            println(all_zero);
+        },
+        Err(e) -> println(e),
+    }
+    match (random_bytes(0 - 1)) {
+        Ok(b) -> println(b.len()),
+        Err(_) -> println("err"),
+    }
+}

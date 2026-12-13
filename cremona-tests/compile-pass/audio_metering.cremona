@@ -1,0 +1,19 @@
+import std::audio::rms;
+import std::audio::peak;
+import std::audio::crest_factor;
+import std::audio::dc_offset;
+import std::audio::zero_crossing_rate;
+
+fun main() {
+    var xs: Vec<Float64> = vec![1.0, -1.0, 1.0, -1.0];
+    println(rms(&xs));
+    println(peak(&xs));
+    println(crest_factor(&xs));
+    println(dc_offset(&xs));
+    println(zero_crossing_rate(&xs));
+    var ys: Vec<Float64> = vec![2.0, 2.0, 2.0, 2.0];
+    println(rms(&ys));
+    println(dc_offset(&ys));
+    var empty: Vec<Float64> = vec![];
+    println(rms(&empty));
+}

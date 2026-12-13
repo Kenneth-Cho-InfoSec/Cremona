@@ -18,13 +18,13 @@ fun euc_mod(x: Int64, n: Int64): Int64 {
 }
 
 pub fun time_from_hms(h: Int64, mi: Int64, s: Int64): Option<Time> {
-    if (h < (0 as Int64) || h > (23 as Int64)) {
+    if (h < (0) or h > (23)) {
         return None;
     }
-    if (mi < (0 as Int64) || mi > (59 as Int64)) {
+    if (mi < (0) or mi > (59)) {
         return None;
     }
-    if (s < (0 as Int64) || s > (59 as Int64)) {
+    if (s < (0) or s > (59)) {
         return None;
     }
     var nanos = ((h * (60 as Int64) + mi) * (60 as Int64) + s) * 1000000000;
@@ -36,15 +36,15 @@ pub fun time_hour(t: Time): Int64 {
 }
 
 pub fun time_minute(t: Time): Int64 {
-    return (t.nanos / 60000000000) % (60 as Int64);
+    return (t.nanos / 60000000000) % (60);
 }
 
 pub fun time_second(t: Time): Int64 {
-    return (t.nanos / 1000000000) % (60 as Int64);
+    return (t.nanos / 1000000000) % (60);
 }
 
 fun pad2(n: Int64): String {
-    if (n < (10 as Int64)) {
+    if (n < (10)) {
         return "0" + to_string(n);
     }
     return to_string(n);
@@ -55,17 +55,17 @@ pub fun time_to_string(t: Time): String {
 }
 
 fun two_digits(s: String, start: Int64): Option<Int64> {
-    if (start < (0 as Int64) || start + (2 as Int64) > s.len()) { return None; }
+    if (start < (0) or start + (2 as Int64) > s.len()) { return None; }
     return s.slice(start, start + (2 as Int64)).parse_int();
 }
 
 pub fun time_parse(s: String): Option<Time> {
-    if (s.len() != (8 as Int64)) { return None; }
+    if (s.len() != (8)) { return None; }
     if (s.slice(2 as Int64, 3 as Int64) != ":") { return None; }
     if (s.slice(5 as Int64, 6 as Int64) != ":") { return None; }
-    let Some(h) = two_digits(s.clone(), 0 as Int64) else { return None; };
-    let Some(mi) = two_digits(s.clone(), 3 as Int64) else { return None; };
-    let Some(ss) = two_digits(s.clone(), 6 as Int64) else { return None; };
+    let Some(h) = two_digits(s.clone(), 0) else { return None; };
+    let Some(mi) = two_digits(s.clone(), 3) else { return None; };
+    let Some(ss) = two_digits(s.clone(), 6) else { return None; };
     return time_from_hms(h, mi, ss);
 }
 
@@ -91,17 +91,17 @@ pub fun duration_sub(a: Duration, b: Duration): Duration {
 }
 
 pub fun duration_neg(d: Duration): Duration {
-    return Duration { nanos: 0 as Int64 - d.nanos };
+    return Duration { nanos: 0 - d.nanos };
 }
 
 pub fun duration_compare(a: Duration, b: Duration): Int64 {
     if (a.nanos < b.nanos) {
-        return 0 as Int64 - (1 as Int64);
+        return 0 - (1);
     }
     if (a.nanos > b.nanos) {
-        return 1 as Int64;
+        return 1;
     }
-    return 0 as Int64;
+    return 0;
 }
 
 pub fun time_plus(t: Time, d: Duration): Time {

@@ -7,7 +7,21 @@ use crate::units::Dim;
 
 /// `--hermetic` is a compile-time policy gate: no subprocesses, environment
 /// reads, file I/O, or cwd disclosure. It is still not an OS sandbox.
-fn hermetic() -> bool {
+pub(crate) fn wasm_target() -> bool {
+    static WASM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WASM.get_or_init(|| {
+        std::env::var("CREMONA_TARGET").is_ok_and(|t| t.starts_with("wasm32"))
+    })
+}
+
+/// wasm32-wasip2: WASI preview2 components have sockets (via
+/// wasi:sockets), unlike preview1. Net builtins are allowed there;
+/// everything else gated for p1 stays gated.
+pub(crate) fn wasip2_target() -> bool {
+    std::env::var("CREMONA_TARGET").is_ok_and(|t| t == "wasm32-wasip2")
+}
+
+pub(crate) fn hermetic() -> bool {
     std::env::var("CREMONA_HERMETIC").is_ok_and(|v| v != "0" && !v.is_empty())
 }
 
@@ -17,6 +31,12 @@ struct Local {
     ty: Ty,
     mutable: bool,
     dim: Dim,
+    /// Function parameters keep explicit permissions (boundary
+    /// inference only upgrades plain locals on assignment).
+    is_param: bool,
+    /// Declared without any annotation: assignment may infer `Write`.
+    /// Explicitly annotated bindings (incl. `Read<>`) never upgrade.
+    inferred_perm: bool,
 }
 
 /// How a statement exits: normally, or by diverging control flow.
@@ -58,6 +78,9 @@ pub struct Checked {
     pub types: HashMap<NodeId, Ty>,
     /// FunDecl id -> (param types, ret)
     pub sigs: HashMap<NodeId, (Vec<Ty>, Ty)>,
+    /// Inferred per-function effect grades (io/net/alloc), fixpoint
+    /// over the call graph. See `Effects`.
+    pub fn_effects: HashMap<NodeId, Effects>,
     /// Functions by (qualified name, arity) for call resolution
     /// (arity overloads share a name; same-arity type overloads live in
     /// `fun_overloads`; diagnostics list known arities).
@@ -147,10 +170,74 @@ pub fn ty_has_error(ty: &Ty) -> bool {
     }
 }
 /// (No recursive types exist in 0.1.0, so this always terminates.)
+/// Inferred per-function effect grades (S7): concrete sets computed
+/// bottom-up; `noalloc` is checked absence of `alloc`, hermetic mode
+/// rejects entry effects containing `io`/`net`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Effects {
+    pub io: bool,
+    pub net: bool,
+    pub alloc: bool,
+}
+
+impl Effects {
+    fn union(&mut self, o: Effects) {
+        self.io |= o.io;
+        self.net |= o.net;
+        self.alloc |= o.alloc;
+    }
+    fn any_io_net(self) -> bool {
+        self.io || self.net
+    }
+}
+
+/// Direct effects of a builtin call by name (user calls propagate
+/// through the call graph instead).
+fn builtin_effects(name: &str) -> Effects {
+    let io_alloc = Effects { io: true, net: false, alloc: true };
+    let net_alloc = Effects { io: false, net: true, alloc: true };
+    let alloc = Effects { io: false, net: false, alloc: true };
+    match name {
+        "read_file" | "read_file_limit" | "read_file_range" | "write_file"
+        | "append_file" | "fs_exists" | "fs_is_dir" | "fs_is_file" | "fs_size"
+        | "fs_mtime" | "fs_mkdir" | "fs_rmdir" | "fs_remove" | "fs_rename"
+        | "fs_chdir" | "fs_list_dir" | "sys_open" | "sys_run" | "sys_capture"
+        | "sys_getenv" | "sys_cwd" | "sys_sleep_ms" | "sqlite_open_db"
+        | "sqlite_close_db" | "sqlite_exec_sql" | "sqlite_query_sql"
+        | "sys_os_name" | "sys_os_arch" | "sys_cpu_count" | "sys_home_dir"
+        | "sys_temp_dir" | "sys_now_unix" | "sys_monotonic_ns" => io_alloc,
+        "net_tcp_connect" | "net_tcp_listen" | "net_tcp_accept"
+        | "net_tcp_read" | "net_tcp_write" | "net_tcp_local_port"
+        | "net_poll_read" | "net_close" | "tls_ssl_read" | "tls_ssl_write"
+        | "tls_tcp_connect" | "tls_close" => net_alloc,
+        "bytes_to_string" | "csv_rows" | "csv_bad_rows" | "json_rows"
+        | "zlib_compress_bytes" | "zlib_uncompress_bytes" | "mat_identity"
+        | "mat_zeros" | "mat_from_rows" | "sys_urandom_bytes" | "type_name" => alloc,
+        _ => Effects::default(),
+    }
+}
+
+/// Structs with a conventional `destroy(&self)` hook (see
+/// PLAN-MEGA-CONCEPTS S5): move-only, destroyed at scope exit.
+pub fn hooked_structs(funs: &[crate::ast::FunDecl]) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    for f in funs {
+        if f.name == "destroy" && f.params.len() == 1 {
+            if let Ty::Reference { inner, .. } = &f.params[0].ty {
+                if let Ty::Struct(q) = inner.as_ref() {
+                    out.insert(q.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
 pub fn is_copy_ty(
     ty: &Ty,
     structs: &HashMap<String, StructDef>,
     enums: &HashMap<String, EnumDef>,
+    hooked: &std::collections::HashSet<String>,
 ) -> bool {
     match ty {
         Ty::Str | Ty::Named(_) => false,
@@ -158,6 +245,10 @@ pub fn is_copy_ty(
         Ty::Generic { base, .. } if base == "Vec" => false,
         // `Bytes` owns its byte buffer.
         Ty::Generic { base, .. } if base == "Bytes" => false,
+        // `FileHandle` owns an OS fd (stored fd+1; 0 is closed/moved).
+        Ty::Generic { base, .. } if base == "FileHandle" => false,
+        // `MappedFile` owns a mapping + fd.
+        Ty::Generic { base, .. } if base == "MappedFile" => false,
         // `BytesView` is a non-owning pointer+len borrow view; Copy, no drop.
         Ty::Generic { base, .. } if base == "BytesView" => true,
         // `Arena` owns slot data + generation + liveness buffers.
@@ -180,24 +271,57 @@ pub fn is_copy_ty(
         Ty::Generic { base, .. } if bounded_str_cap(base).is_some() => true,
         // `BoundedVec<T, N>` is inline storage: Copy iff its element type is Copy.
         Ty::Generic { base, args } if bounded_vec_cap(base).is_some() => {
-            args.first().map(|a| is_copy_ty(a, structs, enums)).unwrap_or(true)
+            args.first().map(|a| is_copy_ty(a, structs, enums, hooked)).unwrap_or(true)
         }
         // Shared references are Copy; exclusive ones move.
         Ty::Reference { mutable, .. } => !mutable,
-        Ty::Generic { args, .. } => args.iter().all(|a| is_copy_ty(a, structs, enums)),
-        Ty::Struct(n) => structs
-            .get(n)
-            .map(|d| d.fields.iter().all(|(_, t)| is_copy_ty(t, structs, enums)))
-            .unwrap_or(true),
+        Ty::Generic { args, .. } => args.iter().all(|a| is_copy_ty(a, structs, enums, hooked)),
+        Ty::Struct(n) => {
+            if hooked.contains(n) {
+                return false;
+            }
+            structs
+                .get(n)
+                .map(|d| d.fields.iter().all(|(_, t)| is_copy_ty(t, structs, enums, hooked)))
+                .unwrap_or(true)
+        }
         Ty::Enum(n) => enums
             .get(n)
             .map(|d| {
                 d.variants
                     .iter()
-                    .all(|(_, ts)| ts.iter().all(|t| is_copy_ty(t, structs, enums)))
+                    .all(|(_, ts)| ts.iter().all(|t| is_copy_ty(t, structs, enums, hooked)))
             })
             .unwrap_or(true),
         _ => true,
+    }
+}
+
+/// Hermetic entry diagnostic when the entry point's inferred
+/// effects contain io/net (defense in depth behind the per-builtin
+/// deny lists, which remain authoritative).
+pub fn hermetic_entry_diag(checked: &Checked) -> Option<Diagnostic> {
+    let main_fn = checked
+        .program
+        .funs
+        .iter()
+        .find(|f| f.name == "main" && f.module.is_empty())?;
+    let eff = checked
+        .fn_effects
+        .get(&main_fn.id)
+        .copied()
+        .unwrap_or_default();
+    if eff.any_io_net() {
+        Some(
+            Diagnostic::error(
+                "E0401",
+                main_fn.name_span,
+                "hermetic runs deny io/net effects (inferred)",
+            )
+            .with_help("drop `--hermetic` or thread data through parameters"),
+        )
+    } else {
+        None
     }
 }
 
@@ -226,8 +350,10 @@ pub fn check_with_files(
         fn_ret_dim: Dim::dimensionless(),
         fn_params: std::collections::HashSet::new(),
         expected: None,
+        borrow_temp_ok: false,
         structs: HashMap::new(),
         enums: HashMap::new(),
+        hooked: hooked_structs(&prog.funs),
         globals: HashMap::new(),
         generic_insts: HashMap::new(),
         fun_kernels: vec![],
@@ -252,6 +378,11 @@ pub fn check_with_files(
         },
         fun_noalloc: HashMap::new(),
         cur_noalloc: None,
+        cur_effects: Effects::default(),
+        cur_fn_id: None,
+        fn_direct: HashMap::new(),
+        fn_edges: HashMap::new(),
+        gated_sites: HashMap::new(),
     };
     for reg in &program.regions {
         if cx.regions.contains_key(&reg.name) {
@@ -366,9 +497,85 @@ pub fn check_with_files(
         }
         cx.check_fun(&f);
     }
+    // Wasm gates are reachability-based: a gated builtin call only
+    // errors when its enclosing function is reachable from `main`
+    // (so importing std::sys/std::net for their portable parts works).
+    if wasm_target() {
+        let mut reachable: std::collections::HashSet<crate::ast::NodeId> =
+            std::collections::HashSet::new();
+        let mut stack: Vec<crate::ast::NodeId> = prog
+            .funs
+            .iter()
+            .filter(|f| f.name == "main" && f.module.is_empty())
+            .map(|f| f.id)
+            .collect();
+        while let Some(fid) = stack.pop() {
+            if reachable.insert(fid) {
+                if let Some(callees) = cx.fn_edges.get(&fid) {
+                    stack.extend(callees.iter().copied());
+                }
+            }
+        }
+        let gated: Vec<(crate::ast::NodeId, Vec<(Span, String)>)> = cx
+            .gated_sites
+            .iter()
+            .filter(|(fid, _)| reachable.contains(fid))
+            .map(|(fid, sites)| (*fid, sites.clone()))
+            .collect();
+        let mod_of: HashMap<crate::ast::NodeId, String> =
+            prog.funs.iter().map(|f| (f.id, f.module.clone())).collect();
+        for (fid, sites) in gated {
+            if let Some(m) = mod_of.get(&fid) {
+                cx.set_mod(m);
+            }
+            let tgt = if wasip2_target() {
+                "wasm32-wasip2"
+            } else {
+                "wasm32-wasi"
+            };
+            for (span, name) in sites {
+                cx.err(
+                    "E0801",
+                    span,
+                    format!("`{}` is not available on {}", name, tgt),
+                    Some(
+                        "wasm targets support pure compute + preopened files only"
+                            .into(),
+                    ),
+                );
+            }
+        }
+        cx.set_mod("");
+    }
     if !cx.errs.is_empty() {
         return (None, cx.errs);
     }
+    // Effect fixpoint: direct tags unioned along call edges until stable.
+    let fn_effects = {
+        let mut eff: HashMap<crate::ast::NodeId, Effects> = cx.fn_direct.clone();
+        loop {
+            let mut changed = false;
+            let snapshot: Vec<(crate::ast::NodeId, Vec<crate::ast::NodeId>)> = cx
+                .fn_edges
+                .iter()
+                .map(|(k, v)| (*k, v.clone()))
+                .collect();
+            for (fid, callees) in &snapshot {
+                let mut e = eff.get(fid).copied().unwrap_or_default();
+                for c in callees {
+                    e.union(eff.get(c).copied().unwrap_or_default());
+                }
+                if eff.get(fid).copied().unwrap_or_default() != e {
+                    eff.insert(*fid, e);
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        eff
+    };
     let sigs2 = cx.sigs.clone();
     let aliases2 = cx.aliases.clone();
     let names2 = cx.fun_names.clone();
@@ -403,6 +610,7 @@ pub fn check_with_files(
             param_dims: pdims2,
             unsafe_sites: vec![],
             regions: cx.regions,
+            fn_effects,
         }),
         vec![],
     )
@@ -429,15 +637,19 @@ struct Cx {
     /// ctors): set by annotated positions (let/call-arg/return) around the
     /// value check, read by the `Variant` arm. Cleared immediately after.
     expected: Option<Ty>,
+    /// Call-arg temporaries may be borrowed when the call result cannot
+    /// be a reference (ownership temp loans bound the lifetime).
+    borrow_temp_ok: bool,
     structs: HashMap<String, StructDef>,
     enums: HashMap<String, EnumDef>,
+    hooked: std::collections::HashSet<String>,
     globals: HashMap<String, GlobalInfo>,
     generic_insts: HashMap<String, (String, Vec<Ty>)>,
     /// Module whose items are being registered/checked ("" for the entry).
     cur_module: String,
     /// Entry mode (imp/exp): gates effectful builtins (`sys_run`).
     mode: Mode,
-    /// Display path of `cur_module` ("" when unknown — diagnostics unstamped).
+    /// Display path of `cur_module` ("" when unknown - diagnostics unstamped).
     cur_file: String,
     /// Owning module -> display path (empty in single-source mode).
     mod_files: HashMap<String, String>,
@@ -467,6 +679,14 @@ struct Cx {
     fun_noalloc: HashMap<NodeId, bool>,
     /// Active `noalloc` contract `(fn_name, span)` while checking a function body.
     cur_noalloc: Option<(String, Span)>,
+    /// Effect accumulation for the function currently being checked.
+    cur_effects: Effects,
+    cur_fn_id: Option<crate::ast::NodeId>,
+    fn_direct: HashMap<crate::ast::NodeId, Effects>,
+    fn_edges: HashMap<crate::ast::NodeId, Vec<crate::ast::NodeId>>,
+    /// Wasm-gated builtin call sites per function (name, span);
+    /// reported only when reachable from the entry point (S4).
+    gated_sites: HashMap<crate::ast::NodeId, Vec<(Span, String)>>, 
 }
 
 /// Operands for `check_binary` (bundled: clippy arity limit).
@@ -640,6 +860,16 @@ fn expr_tree_has_return(e: &Expr) -> bool {
 }
 
 impl Cx {
+    fn tag_effects(&mut self, e: Effects) {
+        self.cur_effects.union(e);
+    }
+
+    fn record_edge(&mut self, callee: crate::ast::NodeId) {
+        if let Some(fid) = self.cur_fn_id {
+            self.fn_edges.entry(fid).or_default().push(callee);
+        }
+    }
+
     fn err(
         &mut self,
         code: &'static str,
@@ -669,6 +899,14 @@ impl Cx {
     /// continues and succeeds).
     fn warn(&mut self, code: &'static str, span: Span, msg: impl Into<String>) {
         let mut d = Diagnostic::warning(code, span, msg);
+        if !self.cur_file.is_empty() {
+            d = d.with_file(self.cur_file.clone());
+        }
+        self.warns.push(d);
+    }
+
+    fn info(&mut self, code: &'static str, span: Span, msg: impl Into<String>) {
+        let mut d = Diagnostic::info(code, span, msg);
         if !self.cur_file.is_empty() {
             d = d.with_file(self.cur_file.clone());
         }
@@ -1113,7 +1351,7 @@ impl Cx {
     /// Bind every import to its target qualified name (Phase H, runs once
     /// after registration, before bodies). Checks: target module loaded,
     /// name exists there, `pub` visibility, no alias clashes. All E0401
-    /// except a missing module (E0701 — resolver guarantees files, but an
+    /// except a missing module (E0701 - resolver guarantees files, but an
     /// empty module declares no items to anchor on).
     fn bind_imports(&mut self, prog: &Program) {
         // (module, name) -> (qualified, is_pub) over all declarations.
@@ -1464,6 +1702,11 @@ impl Cx {
             // No nested references in 0.1.0; total fallback.
             Ty::Reference { .. } => "ref".to_string(),
             Ty::Pointer { .. } => "ptr".to_string(),
+            Ty::Fn { params, ret } => format!(
+                "fn({})->{}",
+                params.iter().map(Self::ty_key).collect::<Vec<_>>().join(","),
+                Self::ty_key(ret)
+            ),
             Ty::Generic { base, args } => Self::inst_key(base, args),
             // Unreachable on success paths (errors abort before lowering).
             Ty::Error => "error".to_string(),
@@ -1476,6 +1719,24 @@ impl Cx {
     /// registered ADTs. Records builtin instantiations for codegen.
     fn resolve_ty(&mut self, ty: &Ty, span: Span) -> Ty {
         match ty {
+            Ty::Fn { params, ret } => {
+                let rparams: Vec<Ty> =
+                    params.iter().map(|t| self.resolve_ty(t, span)).collect();
+                let rret = self.resolve_ty(ret, span);
+                if rparams.iter().chain(std::iter::once(&rret)).any(has_ref) {
+                    self.err(
+                        "E0201",
+                        span,
+                        "references inside function types are not supported",
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                Ty::Fn {
+                    params: rparams,
+                    ret: Box::new(rret),
+                }
+            }
             Ty::Reference {
                 lifetime,
                 mutable,
@@ -1537,6 +1798,8 @@ impl Cx {
                     | ("StringIndex", 0)
                     | ("Bytes", 0)
                     | ("BytesView", 0)
+                    | ("FileHandle", 0)
+                    | ("MappedFile", 0)
                     | ("ArrayD", 1)
                     | ("Arena", 1)
                     | ("Idx", 1)
@@ -1646,7 +1909,7 @@ impl Cx {
             Ty::Named(n) => match n.as_str() {
                 // Bare `Mat`/`Rng` annotations (parser only makes Generics
                 // with `<...>`; these arity-0 builtins never take args).
-                "Mat" | "Rng" | "Factor" | "StringIndex" | "Bytes" | "F64x4" | "I32x8" => {
+                "Mat" | "Rng" | "Factor" | "StringIndex" | "Bytes" | "BytesView" | "FileHandle" | "MappedFile" | "F64x4" | "I32x8" => {
                     if n == "StringIndex" {
                         self.warn(
                             "W1008",
@@ -1779,8 +2042,8 @@ impl Cx {
 
     /// DFS for nominal cycles; reports E0201 on the closing edge.
     /// Nominal types a type depends on (recursive through builtin generics:
-    /// indirection through `Vec`/`Option`/`Result` does not exist in 0.1.0 —
-    /// references are top-level-only — so cycles through them are unsized).
+    /// indirection through `Vec`/`Option`/`Result` does not exist in 0.1.0 -
+    /// references are top-level-only - so cycles through them are unsized).
     fn nominal_deps(ty: &Ty, deps: &mut Vec<(String, Span)>) {
         match ty {
             Ty::Struct(n) | Ty::Enum(n) => deps.push((n.clone(), Span::empty(0))),
@@ -1916,6 +2179,11 @@ impl Cx {
         for fd in &mut prog.foreign_decls {
             let m = fd.module.clone();
             self.set_mod(&m);
+            if wasm_target()
+                && std::env::var_os("CREMONA_WASM_FOREIGN_ARCHIVES").is_none_or(|v| v.is_empty())
+            {
+                self.err("E0801", fd.name_span, "foreign declarations are not available on wasm32-wasi (no dynamic loading; set CREMONA_WASM_FOREIGN_ARCHIVES to wasm .a archives to static-link them)", None);
+            }
             if fd.abi != "C" {
                 self.err("E0201", fd.name_span, format!("unsupported foreign ABI `{}` (only \"C\" is supported)", fd.abi), None);
             }
@@ -1992,7 +2260,7 @@ impl Cx {
                 );
                 continue;
             }
-            if !is_copy_ty(&g.ty, &self.structs, &self.enums) {
+            if !is_copy_ty(&g.ty, &self.structs, &self.enums, &self.hooked) {
                 self.err(
                     "E0201",
                     g.name_span,
@@ -2052,7 +2320,7 @@ impl Cx {
 
     /// Lifetime elision + well-formedness for one signature (0.1.0 rules):
     /// collect top-level borrow lifetimes of params (explicit names or one
-    /// fresh elided region per position — unified here as distinct slots);
+    /// fresh elided region per position - unified here as distinct slots);
     /// an elided output lifetime needs exactly one input lifetime, else the
     /// output must name an input lifetime explicitly (E0303). Lifetimes
     /// appearing nowhere in params are undeclared (E0303).
@@ -2358,6 +2626,9 @@ impl Cx {
         if f.noalloc {
             self.cur_noalloc = Some((f.name.clone(), f.noalloc_span.unwrap_or(f.span)));
         }
+        let saved_effects = self.cur_effects;
+        self.cur_effects = Effects::default();
+        let saved_fn_id = self.cur_fn_id.replace(f.id);
         // main signature validation
         if f.name == "main" {
             if !f.params.is_empty() {
@@ -2381,6 +2652,14 @@ impl Cx {
                     None,
                 );
             }
+        }
+        if matches!(f.ret, Ty::Fn { .. }) {
+            self.err(
+                "E0801",
+                f.ret_span,
+                "functions returning function values are not supported; pass named functions as arguments instead",
+                None,
+            );
         }
         self.fn_ret = f.ret.clone();
         self.fn_params = f.params.iter().map(|p| p.name.clone()).collect();
@@ -2420,6 +2699,8 @@ impl Cx {
                     ty: p.ty.clone(),
                     mutable: p.mutable,
                     dim: pdim.clone(),
+                    is_param: true,
+                                inferred_perm: false,
                 },
             );
             self.param_dim_push(f.id, pdim);
@@ -2430,7 +2711,10 @@ impl Cx {
         // Tail/unit coherence: block type must equal declared return, unless the
         // block diverges (ends in unconditional `return`, which coerces to any type).
         // (`break`/`continue` at top level already errored; only Normal must match.)
+        // Exception: `main(): Int32` with a Unit body is exit-status style
+        // (script-mode programs without a tail return mean exit 0).
         if matches!(flow, Flow::Normal)
+            && !(f.name == "main" && f.ret == Ty::Int32 && body_ty == Ty::Unit)
             && body_ty != f.ret
             && !ty_has_error(&body_ty)
             && !ty_has_error(&f.ret)
@@ -2481,6 +2765,11 @@ impl Cx {
             }
         }
         self.locals.pop();
+        if let Some(fid) = self.cur_fn_id {
+            self.fn_direct.insert(fid, self.cur_effects);
+        }
+        self.cur_effects = saved_effects;
+        self.cur_fn_id = saved_fn_id;
         self.cur_noalloc = saved_noalloc;
     }
 
@@ -2690,6 +2979,8 @@ impl Cx {
                             ty: decl_ty.clone(),
                             mutable: is_mutable,
                             dim: bdim,
+                            is_param: false,
+                                                inferred_perm: aty.is_none(),
                         },
                     );
                 }
@@ -2871,7 +3162,7 @@ impl Cx {
                                     && args.len() == 1 =>
                             {
                                 let elem = args[0].clone();
-                                if !is_copy_ty(&elem, &self.structs, &self.enums) {
+                                if !is_copy_ty(&elem, &self.structs, &self.enums, &self.hooked) {
                                     self.check_alloc_effect(
                                         vec.span,
                                         "cloning non-Copy elements during `for` iteration",
@@ -2912,6 +3203,8 @@ impl Cx {
                         ty: vt.clone(),
                         mutable: false,
                         dim: Dim::dimensionless(),
+                        is_param: false,
+                                        inferred_perm: false,
                     },
                 );
                 let _ = var_span;
@@ -3131,6 +3424,13 @@ impl Cx {
                         self.set_dim(e.id, dim);
                         ty
                     }
+                    None if (name == "None" || name == "Missing")
+                        && !self.shadowed(name)
+                        && matches!(self.expected, Some(Ty::Generic { .. })) =>
+                    {
+                        let exp = self.expected.clone();
+                        self.check_ctor_call(e.id, e.span, name, &[], exp.as_ref())
+                    }
                     None if name == "print" || name == "println" => {
                         self.err(
                             "E0401",
@@ -3147,9 +3447,44 @@ impl Cx {
                             self.set_dim(e.id, Dim::dimensionless());
                             g.ty
                         } else if self.fun_name_exists(name) {
-                            // function names are not first-class values in 0.1.0
-                            self.err("E0800", e.span, format!("function `{}` used as a value (first-class functions deferred)", name), None);
-                            Ty::Error
+                            // Named function as a value: only against an
+                            // expected fn type with an exactly-matching
+                            // overload signature.
+                            let expected_fn = match &self.expected {
+                                Some(Ty::Fn { params, ret }) => {
+                                    Some((params.clone(), (**ret).clone()))
+                                }
+                                _ => None,
+                            };
+                            match expected_fn {
+                                Some((fparams, fret)) => {
+                                    let matched = self
+                                        .resolve_fun(name, fparams.len())
+                                        .and_then(|fid| self.sigs.get(&fid).cloned())
+                                        .is_some_and(|(pt, rt)| pt == fparams && rt == fret);
+                                    if matched {
+                                        Ty::Fn {
+                                            params: fparams,
+                                            ret: Box::new(fret),
+                                        }
+                                    } else {
+                                        self.err(
+                                            "E0201",
+                                            e.span,
+                                            format!(
+                                                "function `{}` does not match the expected function type",
+                                                name
+                                            ),
+                                            None,
+                                        );
+                                        Ty::Error
+                                    }
+                                }
+                                None => {
+                                    self.err("E0800", e.span, format!("function `{}` used as a value (first-class functions deferred)", name), None);
+                                    Ty::Error
+                                }
+                            }
                         } else {
                             self.err(
                                 "E0401",
@@ -3947,7 +4282,22 @@ impl Cx {
                 // Resolve the place: (place type, mutable?).
                 match self.check_place(target) {
                     None => Ty::Unit,
-                    Some((pt, mutable, pdim)) => {
+                    Some((pt, mut mutable, pdim)) => {
+                        // Boundary inference: assigning to a plain local
+                        // upgrades it to Write (params/globals stay strict).
+                        if !mutable {
+                            if let Some(root) = Self::place_root_var(target) {
+                                for scope in self.locals.iter_mut().rev() {
+                                    if let Some(l) = scope.get_mut(root) {
+                                        if !l.is_param && l.inferred_perm {
+                                            l.mutable = true;
+                                            mutable = true;
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
+                        }
                         if !mutable {
                             let help = if let Some(root_name) = Self::place_root_var(target) {
                                 let rty = self.lookup(root_name).map(|l| l.ty.name()).or_else(|| {
@@ -3977,10 +4327,17 @@ impl Cx {
                         // Int64 without a source cast. Compound assignments keep
                         // the ambient expectation (the operator supplies context).
                         let vt = if *op == AssignOp::Set {
-                            let saved_exp = self.expected.replace(pt.clone());
-                            let t = self.check_expr(value);
-                            self.expected = saved_exp;
-                            t
+                            match self.ctor_use(value) {
+                                Some((cn, cargs)) => {
+                                    self.check_ctor_call(value.id, value.span, &cn, &cargs, Some(&pt))
+                                }
+                                None => {
+                                    let saved_exp = self.expected.replace(pt.clone());
+                                    let t = self.check_expr(value);
+                                    self.expected = saved_exp;
+                                    t
+                                }
+                            }
                         } else {
                             self.check_expr(value)
                         };
@@ -4007,7 +4364,7 @@ impl Cx {
                         } else {
                             // compound: numeric only, same-type, same dimension.
                             // `*=`/`/=` compose dimensions, which would change
-                            // the place's dimension — so factors must be
+                            // the place's dimension - so factors must be
                             // dimensionless (codegen cannot retype the slot).
                             if matches!(op, AssignOp::Mul | AssignOp::Div) {
                                 let vdim = self.dim_of(value.id);
@@ -4091,7 +4448,7 @@ impl Cx {
                     }
                 };
                 // Check arms in a scratch Unit-return context? Arms must not contain bare `return`
-                // mismatches — reuse enclosing? We don't track enclosing ret here; approximate:
+                // mismatches - reuse enclosing? We don't track enclosing ret here; approximate:
                 self.expected = saved_exp.clone();
                 let (t1, d1) = self.check_block_expr(then_b);
                 self.expected = saved_exp.clone();
@@ -4162,6 +4519,9 @@ impl Cx {
                 t
             }
             ExprKind::InlineAsm(asm) => {
+                if wasm_target() {
+                    self.err("E0801", e.span, "inline asm is not available on wasm32-wasi", None);
+                }
                 if asm.templates.is_empty() {
                     self.err(
                         "E0802",
@@ -4248,6 +4608,9 @@ impl Cx {
                 Ty::Unit
             }
             ExprKind::InlineForeign(f) => {
+                if wasm_target() {
+                    self.err("E0801", e.span, "inline foreign code is not available on wasm32-wasi", None);
+                }
                 let mut seen_names = std::collections::HashSet::new();
                 let mut arg_tys = Vec::with_capacity(f.args.len());
                 for arg in &f.args {
@@ -4332,7 +4695,7 @@ impl Cx {
                     );
                 }
                 // All `break v` values must agree; no `break v` means the loop
-                // diverges (runs forever) — type it as Unit here. Mixing plain
+                // diverges (runs forever) - type it as Unit here. Mixing plain
                 // `break` with `break v` would leave the result uninitialized.
                 if ctx.plain_break && !ctx.breaks.is_empty() {
                     self.err(
@@ -4531,7 +4894,7 @@ impl Cx {
                 }
                 let t = self.check_expr(value);
                 self.expected = saved_exp;
-                if !ty_has_error(&t) && !is_copy_ty(&t, &self.structs, &self.enums) {
+                if !ty_has_error(&t) && !is_copy_ty(&t, &self.structs, &self.enums, &self.hooked) {
                     self.err(
                         "E0201",
                         value.span,
@@ -4585,6 +4948,7 @@ impl Cx {
                 vt
             }
             ExprKind::VecMacro { elems } => {
+                self.tag_effects(Effects { io: false, net: false, alloc: true });
                 // Element type and storage representation come from the destination type
                 // (Type-Directed Materialization), or default to `Vec<T>` when unannotated.
                 let (target_base_opt, bounded_cap, exp_elem): (Option<String>, Option<usize>, Option<Ty>) = match &self.expected {
@@ -4724,6 +5088,21 @@ impl Cx {
                 args: call_args,
             } => {
                 let rt = self.check_expr(receiver);
+                match method.as_str() {
+                    "read_at" | "write_at" | "close" => self.tag_effects(Effects {
+                        io: true,
+                        net: false,
+                        alloc: false,
+                    }),
+                    "clone" | "to_string" | "slice" | "push" | "insert"
+                    | "extend_from_slice" | "get_or_insert" | "keys" | "values"
+                    | "chars" => self.tag_effects(Effects {
+                        io: false,
+                        net: false,
+                        alloc: true,
+                    }),
+                    _ => {}
+                }
                 // W1005: every method borrows its receiver (pointer model),
                 // so calling one on a `.clone()` temporary is needless;
                 // borrow the original instead.
@@ -4788,6 +5167,16 @@ impl Cx {
                         self.record_ty(&t);
                         t
                     }
+                    Ty::Generic { base, args } if base == "FileHandle" && args.is_empty() => {
+                        let t = self.check_file_handle_method(e.span, method, *method_span, call_args);
+                        self.record_ty(&t);
+                        t
+                    }
+                    Ty::Generic { base, args } if base == "MappedFile" && args.is_empty() => {
+                        let t = self.check_mapped_file_method(e.span, method, *method_span, call_args);
+                        self.record_ty(&t);
+                        t
+                    }
                     Ty::Generic { base, args } if base == "Arena" && args.len() == 1 => {
                         let elem = args[0].clone();
                         let t = self.check_arena_method(
@@ -4809,7 +5198,7 @@ impl Cx {
                     Ty::Generic { base, args } if base == "Vec" && args.len() == 1 => {
                         let elem = args[0].clone();
                         if !matches!(method.as_str(), "len" | "capacity" | "is_empty" | "clear" | "pop") {
-                            if method != "get" || !is_copy_ty(&elem, &self.structs, &self.enums) {
+                            if method != "get" || !is_copy_ty(&elem, &self.structs, &self.enums, &self.hooked) {
                                 self.check_alloc_effect(*method_span, &format!("`Vec.{}` allocation", method));
                             }
                         }
@@ -4823,7 +5212,7 @@ impl Cx {
                     {
                         let (cap, _) = bounded_region_vec_info(&base).unwrap();
                         let elem = args[0].clone();
-                        if method == "get" && !is_copy_ty(&elem, &self.structs, &self.enums) {
+                        if method == "get" && !is_copy_ty(&elem, &self.structs, &self.enums, &self.hooked) {
                             self.check_alloc_effect(*method_span, "cloning non-Copy element in `get`");
                         }
                         let t = self.check_bounded_vec_method(
@@ -4842,7 +5231,7 @@ impl Cx {
                     {
                         let elem = args[0].clone();
                         if !matches!(method.as_str(), "len" | "capacity" | "is_empty" | "clear" | "pop") {
-                            if method != "get" || !is_copy_ty(&elem, &self.structs, &self.enums) {
+                            if method != "get" || !is_copy_ty(&elem, &self.structs, &self.enums, &self.hooked) {
                                 self.check_alloc_effect(*method_span, &format!("arena vector `.{}` allocation", method));
                             }
                         }
@@ -5016,6 +5405,7 @@ impl Cx {
                     }
                 }
                 let want = self.eval_unit_expr(unit);
+                self.note_non_si(&want, unit);
                 let have = self.dim_of(expr.id);
                 if !have.is_dimensionless() && !want.same_dim(&have) {
                     self.err(
@@ -5254,6 +5644,24 @@ impl Cx {
                 // Borrows need variable-rooted places (no temporaries: they
                 // would dangle). Fresh elided lifetime per borrow.
                 match Self::borrow_root(expr) {
+                    None if self.borrow_temp_ok => {
+                        // Call-argument temporary: materializes to a
+                        // statement temp in codegen; the borrow cannot
+                        // escape because the call result is not a
+                        // reference (gated at the call site).
+                        let inner = self.check_expr(expr);
+                        if !*mutable && matches!(self.expected, Some(Ty::Pointer { .. })) {
+                            Ty::Pointer {
+                                inner: Box::new(inner),
+                            }
+                        } else {
+                            Ty::Reference {
+                                lifetime: None,
+                                mutable: *mutable,
+                                inner: Box::new(inner),
+                            }
+                        }
+                    }
                     None => {
                         self.err(
                             "E0303",
@@ -5400,36 +5808,31 @@ impl Cx {
     }
 
     fn check_block_expr(&mut self, b: &Block) -> (Ty, bool) {
+        // Uniform blocks: value-position blocks check statements with
+        // the enclosing function's real return type, so `return`
+        // inside if/match arms diverges the arm instead of erroring
+        // E0800. Unlike `check_block`, the outer expected type stays
+        // visible during statements: desugars such as comprehensions
+        // rely on it reaching an accumulator `vec![]` init.
         self.locals.push(HashMap::new());
         let saved_exp = self.expected.clone();
+        let ret_ty = self.fn_ret.clone();
         let mut diverged = false;
-        for s in &b.stmts {
-            // `return` inside expression-if arms: check loosely (must match Unit ctx is wrong...).
-            // Simplification: reject `return` inside value-position blocks in 0.1.0.
-            if matches!(s, Stmt::Return { .. }) {
-                self.err("E0800", stmt_span(s), "`return` inside an `if` value-branch is not yet supported; restructure with statements", None);
+        for stmt in &b.stmts {
+            let flow = self.check_stmt(stmt, &ret_ty);
+            if matches!(flow, Flow::Return | Flow::Break | Flow::Continue)
+                || stmt_tree_has_return(stmt)
+            {
                 diverged = true;
-            } else if stmt_tree_has_return(s) {
-                // Nested `return` (e.g. inside a nested `if` in the arm) must
-                // not fall through to the dummy-Unit check below: that yields
-                // a bogus "`return` value is T, but function returns ()".
-                self.err("E0800", stmt_span(s), "`return` inside an `if`/`match` value-branch is not yet supported; restructure with statements", None);
-                diverged = true;
-            } else {
-                // check with dummy Unit return type (return already rejected)
-                let dummy = Ty::Unit;
-                self.check_stmt_noret(s, &dummy);
             }
         }
         self.expected = saved_exp.clone();
         let t = match &b.tail {
             Some(e) => self.check_expr(e),
-            None if diverged => Ty::Unit,
             None => Ty::Unit,
         };
         self.expected = saved_exp;
         self.types.insert(b.id, t.clone());
-        // Block dimension follows its tail (for `if`/`match` arm agreement).
         let bd = match &b.tail {
             Some(e) => self.dim_of(e.id),
             None => Dim::dimensionless(),
@@ -5437,29 +5840,6 @@ impl Cx {
         self.set_dim(b.id, bd);
         self.locals.pop();
         (t, diverged && b.tail.is_none())
-    }
-
-    fn check_stmt_noret(&mut self, s: &Stmt, dummy: &Ty) {
-        match s {
-            Stmt::Return { .. } => unreachable!(),
-            Stmt::Break { .. } | Stmt::Continue { .. } => {
-                // Value-position arms can sit inside a loop (`while(c){ val x = if(d){break}else{2} }`).
-                if self.loop_stack.is_empty() {
-                    self.err(
-                        "E0005",
-                        stmt_span(s),
-                        "`break`/`continue` outside of a loop",
-                        None,
-                    );
-                } else {
-                    let _ = self.check_stmt(s, dummy);
-                }
-            }
-            _ => {
-                let flow = self.check_stmt(s, dummy);
-                debug_assert!(matches!(flow, Flow::Normal));
-            }
-        }
     }
 
     /// Whether `name` is shadowed by a user binding (locals only; a `fun`
@@ -5624,7 +6004,18 @@ impl Cx {
             },
             "Some" | "Present" => {
                 let want = if name == "Some" { "Option" } else { "Missing" };
+                let payload_exp: Option<Ty> = match expected {
+                    Some(Ty::Generic { base, args: exp }) if base == want && exp.len() == 1 => {
+                        Some(exp[0].clone())
+                    }
+                    _ => None,
+                };
+                let saved_exp = self.expected.clone();
+                if payload_exp.is_some() {
+                    self.expected = payload_exp.clone();
+                }
                 let at = self.check_expr(&args[0]);
+                self.expected = saved_exp;
                 match expected {
                     Some(Ty::Generic { base, args: exp }) if base == want && exp.len() == 1 => {
                         if exp[0] != at && !ty_has_error(&exp[0]) && !ty_has_error(&at) {
@@ -5671,7 +6062,18 @@ impl Cx {
             }
             "Ok" | "Err" => {
                 let is_ok = name == "Ok";
+                let payload_exp: Option<Ty> = match expected {
+                    Some(Ty::Generic { base, args: exp }) if base == "Result" && exp.len() == 2 => {
+                        Some(exp[if is_ok { 0 } else { 1 }].clone())
+                    }
+                    _ => None,
+                };
+                let saved_exp = self.expected.clone();
+                if payload_exp.is_some() {
+                    self.expected = payload_exp.clone();
+                }
                 let at = self.check_expr(&args[0]);
+                self.expected = saved_exp;
                 match expected {
                     Some(Ty::Generic { base, args: exp }) if base == "Result" && exp.len() == 2 => {
                         let slot = if is_ok { &exp[0] } else { &exp[1] };
@@ -5770,7 +6172,20 @@ impl Cx {
         };
         let mut targs: Vec<Ty> = vec![];
         if arity == 1 {
+            let slot0 = match (ty, variant) {
+                ("Option", "Some") | ("Missing", "Present") | ("Result", "Ok") => 0,
+                ("Result", "Err") => 1,
+                _ => 0,
+            };
+            let payload_exp: Option<Ty> = exp_args
+                .as_ref()
+                .and_then(|exp| exp.get(slot0).cloned());
+            let saved_exp = self.expected.clone();
+            if payload_exp.is_some() {
+                self.expected = payload_exp.clone();
+            }
             let at = self.check_expr(&args[0]);
+            self.expected = saved_exp;
             // Positional slot this payload fills: Some/Present->0, Ok->0, Err->1.
             let slot = match (ty, variant) {
                 ("Option", "Some") => 0,
@@ -5895,6 +6310,8 @@ impl Cx {
                             ty: Ty::Error,
                             mutable: false,
                             dim: Dim::dimensionless(),
+                            is_param: false,
+                                                inferred_perm: false,
                         },
                     );
                 }
@@ -6023,6 +6440,8 @@ impl Cx {
                         ty: scrut_ty.clone(),
                         mutable: false,
                         dim: scrut_dim.clone(),
+                        is_param: false,
+                                        inferred_perm: false,
                     },
                 );
                 Ok(())
@@ -6243,6 +6662,8 @@ impl Cx {
                                             ty: fty.clone(),
                                             mutable: false,
                                             dim: Dim::dimensionless(),
+                                            is_param: false,
+                                                                                inferred_perm: false,
                                         },
                                     );
                                 }
@@ -6307,6 +6728,8 @@ impl Cx {
                                     ty: t,
                                     mutable: false,
                                     dim: d,
+                                    is_param: false,
+                                                                inferred_perm: false,
                                 },
                             );
                         }
@@ -7050,6 +7473,98 @@ impl Cx {
         }
     }
 
+    /// `FileHandle` methods: positioned read/write via pread/pwrite
+    /// (receiver borrow, never moves the handle) and `close()` which
+    /// zeroes the slot through the borrow (interior, like `Bytes`
+    /// writes). Scope-exit drop also closes (codegen drop helper).
+    fn check_file_handle_method(
+        &mut self,
+        _span: Span,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        let res_str = Ty::Generic {
+            base: "Result".to_string(),
+            args: vec![Ty::Str, Ty::Str],
+        };
+        let res_int = Ty::Generic {
+            base: "Result".to_string(),
+            args: vec![Ty::Int64, Ty::Str],
+        };
+        match method {
+            "read_at" => {
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`read_at` takes exactly 2 arguments (lo, len)", None);
+                    return res_str;
+                }
+                self.expect_int_args(args, method_span, "read_at");
+                res_str
+            }
+            "write_at" => {
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`write_at` takes exactly 2 arguments (lo, data)", None);
+                    return res_int;
+                }
+                let lt = self.check_expr(&args[0]);
+                if lt != Ty::Int64 && lt != Ty::Int32 && !ty_has_error(&lt) {
+                    self.err("E0201", args[0].span, format!("`write_at` expects Int64 offset, found {}", lt.name()), None);
+                }
+                let dt = self.check_expr(&args[1]);
+                if dt != Ty::Str && !ty_has_error(&dt) {
+                    self.err("E0201", args[1].span, format!("`write_at` expects String data, found {}", dt.name()), None);
+                }
+                res_int
+            }
+            "close" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, "`close` takes no arguments", None);
+                }
+                res_int
+            }
+            _ => {
+                self.err("E0401", method_span, format!("unknown method `{}` (available on FileHandle: read_at, write_at, close)", method), None);
+                Ty::Error
+            }
+        }
+    }
+
+    /// `MappedFile` methods: `len()` and clamped `view(lo, hi)` (the
+    /// view is loan-tracked in ownership.rs like `Bytes::view`).
+    fn check_mapped_file_method(
+        &mut self,
+        _span: Span,
+        method: &str,
+        method_span: Span,
+        args: &[Expr],
+    ) -> Ty {
+        match method {
+            "len" => {
+                if !args.is_empty() {
+                    self.err("E0201", method_span, "`len` takes no arguments", None);
+                }
+                Ty::Int64
+            }
+            "view" => {
+                if args.len() != 2 {
+                    self.err("E0201", method_span, "`view` takes exactly 2 arguments (lo, hi)", None);
+                    return Ty::Generic { base: "BytesView".to_string(), args: vec![] };
+                }
+                for a in args {
+                    let at = self.check_expr(a);
+                    if !matches!(at, Ty::Int32 | Ty::Int64) && !ty_has_error(&at) {
+                        self.err("E0201", a.span, format!("`view` expects Int bounds, found {}", at.name()), None);
+                    }
+                }
+                Ty::Generic { base: "BytesView".to_string(), args: vec![] }
+            }
+            _ => {
+                self.err("E0401", method_span, format!("unknown method `{}` (available on MappedFile: len, view)", method), None);
+                Ty::Error
+            }
+        }
+    }
+
     /// `BytesView` methods (Phase 4/9.3): zero-copy, non-owning view into Bytes.
     fn check_bytesview_method(&mut self, _span: Span, method: &str, method_span: Span, args: &[Expr]) -> Ty {
         let opt = |t: Ty| Ty::Generic { base: "Option".to_string(), args: vec![t] };
@@ -7135,7 +7650,7 @@ impl Cx {
                     );
                 }
                 let vt = self.check_expr(&args[1]);
-                if !ty_has_error(&vt) && !is_copy_ty(elem, &self.structs, &self.enums) {
+                if !ty_has_error(&vt) && !is_copy_ty(elem, &self.structs, &self.enums, &self.hooked) {
                     self.err(
                         "E0201",
                         span,
@@ -7161,7 +7676,7 @@ impl Cx {
                     return Ty::Unit;
                 }
                 let vt = self.check_expr(&args[0]);
-                if !ty_has_error(&vt) && !is_copy_ty(elem, &self.structs, &self.enums) {
+                if !ty_has_error(&vt) && !is_copy_ty(elem, &self.structs, &self.enums, &self.hooked) {
                     self.err(
                         "E0201",
                         span,
@@ -7592,7 +8107,7 @@ impl Cx {
                 Ty::Unit
             }
             "swap" => {
-                // `v.swap(i, j)` — bounds-checked, no aliasing.
+                // `v.swap(i, j)` - bounds-checked, no aliasing.
                 if args.len() != 2 {
                     self.err("E0201", span, "`swap` takes exactly 2 arguments", None);
                     return Ty::Unit;
@@ -7602,7 +8117,7 @@ impl Cx {
                 Ty::Unit
             }
             "map2_inplace" => {
-                // Phase 9: `v.map2_inplace(f)` — transform each element in
+                // Phase 9: `v.map2_inplace(f)` - transform each element in
                 // place with a named `T -> T`; disjoint (no aliasing).
                 if args.len() != 1 {
                     self.err("E0201", span, "`map2_inplace` takes exactly 1 argument", None);
@@ -7635,7 +8150,7 @@ impl Cx {
                 Ty::Unit
             }
             "set2" => {
-                // `v.set2(i, j, a, b)` — write two slots; Copy elements only
+                // `v.set2(i, j, a, b)` - write two slots; Copy elements only
                 // (owned elements would need two independent moves).
                 if args.len() != 4 {
                     self.err("E0201", span, "`set2` takes exactly 4 arguments", None);
@@ -7643,7 +8158,7 @@ impl Cx {
                 }
                 self.check_int_arg(&args[0], "set2");
                 self.check_int_arg(&args[1], "set2");
-                if !is_copy_ty(elem, &self.structs, &self.enums) {
+                if !is_copy_ty(elem, &self.structs, &self.enums, &self.hooked) {
                     self.err(
                         "E0201",
                         span,
@@ -7660,7 +8175,7 @@ impl Cx {
                 Ty::Unit
             }
             "get2" => {
-                // `v.get2(i, j) -> Option<Vec<T>>` — two owned copies.
+                // `v.get2(i, j) -> Option<Vec<T>>` - two owned copies.
                 if args.len() != 2 {
                     self.err("E0201", span, "`get2` takes exactly 2 arguments", None);
                     return opt_of(vec_of(elem.clone()));
@@ -7672,7 +8187,7 @@ impl Cx {
                 t
             }
             "extend_from_slice" => {
-                // `v.extend_from_slice(&other)` — clone/copy each element.
+                // `v.extend_from_slice(&other)` - clone/copy each element.
                 if args.len() != 1 {
                     self.err(
                         "E0201",
@@ -8660,6 +9175,69 @@ impl Cx {
                 self.record_fun_kernel("split_apply", vec![]);
                 want
             }
+            "process_blocks" => {
+                // Block-wise named `(Vec<Float64>) -> Vec<Float64>`
+                // transform (audio-style block processing without closures).
+                if args.len() != 3 {
+                    self.err(
+                        "E0201",
+                        span,
+                        format!(
+                            "`process_blocks` takes exactly 3 arguments, found {}",
+                            args.len()
+                        ),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                let vt = self.check_expr(&args[0]);
+                let want = vec_of(Ty::Float64);
+                if vt != want && !ty_has_error(&vt) {
+                    self.err(
+                        "E0201",
+                        args[0].span,
+                        format!(
+                            "`process_blocks` expects Vec<Float64> first, found {}",
+                            vt.name()
+                        ),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                let bt = self.check_expr(&args[1]);
+                if bt != Ty::Int64 && bt != Ty::Int32 && !ty_has_error(&bt) {
+                    self.err(
+                        "E0201",
+                        args[1].span,
+                        format!(
+                            "`process_blocks` expects Int64 block size second, found {}",
+                            bt.name()
+                        ),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                let Some((ps, r)) =
+                    self.fun_value_sig(&args[2], "process_blocks", 1, std::slice::from_ref(&want))
+                else {
+                    return Ty::Error;
+                };
+                if ps.iter().any(ty_has_error) || ty_has_error(&r) {
+                    return Ty::Error;
+                }
+                if ps.len() != 1 || ps[0] != want || r != want {
+                    self.err(
+                        "E0201",
+                        args[2].span,
+                        "`process_blocks` function must be `(Vec<Float64>) -> Vec<Float64>`".to_string(),
+                        None,
+                    );
+                    return Ty::Error;
+                }
+                self.record_vec_inst(&Ty::Float64);
+                self.record_fun_kernel("process_blocks", vec![]);
+                want
+            }
             _ => {
                 self.err(
                     "E0401",
@@ -9177,6 +9755,15 @@ impl Cx {
         t
     }
 
+    fn io_result_str(&mut self) -> Ty {
+        let t = Ty::Generic {
+            base: "Result".to_string(),
+            args: vec![Ty::Str, Ty::Str],
+        };
+        self.record_ty(&t);
+        t
+    }
+
     fn check_io_builtin(&mut self, span: Span, name: &str, args: &[Expr]) -> Ty {
         let rows_t = || Ty::Generic {
             base: "Vec".to_string(),
@@ -9234,7 +9821,9 @@ impl Cx {
         }
         let expect = |this: &mut Self, i: usize, want: &Ty, what: &str| {
             let at = this.check_expr(&args[i]);
-            if &at != want && !ty_has_error(&at) {
+            if *want == Ty::Int64 && at == Ty::Int32 {
+                this.types.insert(args[i].id, Ty::Int64);
+            } else if &at != want && !ty_has_error(&at) {
                 this.err(
                     "E0201",
                     args[i].span,
@@ -9505,6 +10094,55 @@ impl Cx {
     }
 
     fn check_call(&mut self, id: crate::ast::NodeId, span: Span, name: &str, args: &[Expr]) -> Ty {
+        self.tag_effects(builtin_effects(name));
+        // Wasm gates: no sockets/subprocess/dynamic-loading under WASI
+        // preview1. Checked here centrally so every wrapper (stdlib
+        // std.net/std.http/std.sys, direct builtin use) is covered.
+        let net_allowed_on_p2 = wasip2_target()
+            && matches!(
+                name,
+                "net_tcp_connect" | "net_tcp_listen" | "net_tcp_accept"
+                    | "net_tcp_local_port" | "net_tcp_read" | "net_tcp_write"
+                    | "net_close" | "net_poll_read"
+            );
+        // TLS on p2 works only static-linked against OpenSSL wasi
+        // archives supplied via CREMONA_WASM_FOREIGN_ARCHIVES.
+        let tls_allowed_on_p2 = wasip2_target()
+            && matches!(
+                name,
+                "tls_tcp_connect" | "tls_close" | "tls_ssl_read" | "tls_ssl_write"
+            )
+            && (std::env::var_os("CREMONA_WASM_FOREIGN_ARCHIVES")
+                .is_some_and(|v| !v.is_empty())
+                || std::env::var_os("CREMONA_WASM_OPENSSL_DIR")
+                    .is_some_and(|v| !v.is_empty()));
+        if wasm_target()
+            && !net_allowed_on_p2
+            && !tls_allowed_on_p2
+            && matches!(
+                name,
+                "sys_run" | "sys_capture" | "net_tcp_connect" | "net_tcp_listen"
+                    | "net_tcp_accept" | "net_tcp_local_port" | "net_tcp_read"
+                    | "net_tcp_write" | "net_close" | "net_poll_read"
+                    | "tls_ssl_read" | "tls_ssl_write" | "tls_tcp_connect"
+                    | "tls_close" | "sqlite_open_db"
+                    | "sqlite_close_db" | "sqlite_exec_sql" | "sqlite_query_sql"
+                    | "sqlite_last_rowid" | "zlib_compress_bytes"
+                    | "zlib_uncompress_bytes"
+            )
+        {
+            // Recorded, not immediately rejected: stdlib wrappers call
+            // these builtins legitimately on native. Reachability from
+            // the entry point decides at the end of checking.
+            if let Some(fid) = self.cur_fn_id {
+                self.gated_sites
+                    .entry(fid)
+                    .or_default()
+                    .push((span, name.to_string()));
+            }
+            // Fall through: normal branch typing keeps codegen total
+            // for unreachable stdlib bodies; reachability decides errors.
+        }
         // `println` is the 0.1.0 output builtin (builtin dispatch, same
         // mechanism as the old `print`); `print` remains as a deprecated
         // alias (W1002). Both borrow their argument.
@@ -9559,6 +10197,30 @@ impl Cx {
                 }
             }
             return Ty::Unit;
+        }
+        // Calling a function-valued parameter/local (`f(x)` where `f`
+        // is declared with a fn type): delegate to the shared resolved
+        // call path with the fn type's signature.
+        if let Some(Ty::Fn { params, ret }) = self.lookup(name).map(|l| l.ty.clone()) {
+            self.tag_effects(Effects { io: true, net: true, alloc: true });
+            if self.cur_noalloc.is_some() {
+                self.check_alloc_effect(
+                    span,
+                    &format!("calling function value `{}`", name),
+                );
+            }
+            let n = params.len();
+            let call = CallArgs {
+                id,
+                span,
+                name,
+                args,
+                pt: params,
+                rt: (*ret).clone(),
+                pdims: vec![Dim::dimensionless(); n],
+                ret_dim: Dim::dimensionless(),
+            };
+            return self.check_call_resolved(&call);
         }
         // Scripting subprocess spawns (std::sys): imp only, since `mode
         // exp` is hermetic. `sys_run` inherits stdio and returns the exit
@@ -10261,7 +10923,7 @@ impl Cx {
             };
             self.record_ty(&f);
             return f;
-        } else if name == "map" || name == "filter" || name == "fold" || name == "split_apply" {
+        } else if name == "map" || name == "filter" || name == "fold" || name == "split_apply" || name == "process_blocks" {
             // C1 (Stage 1): functionals over NAMED functions (closures are
             // deferred; anything but a bare `fun` name is E0401). Element
             // and result types are scalars/String (first-order kernels).
@@ -10307,6 +10969,105 @@ impl Cx {
                     format!("`write_file` expects String content, found {}", ct.name()),
                     None,
                 );
+            }
+            return self.io_result_int();
+        } else if name == "sys_mmap_open" {
+            // `sys_mmap_open(path): Result<MappedFile, String>` (read-only mapping).
+            let res_ty = Ty::Generic {
+                base: "Result".to_string(),
+                args: vec![
+                    Ty::Generic { base: "MappedFile".to_string(), args: vec![] },
+                    Ty::Str,
+                ],
+            };
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`sys_mmap_open` is denied in hermetic runs (filesystem is an input)", Some("drop `--hermetic` or pass data through a parameter".into()));
+                return res_ty;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`sys_mmap_open` takes exactly 1 argument, found {}", args.len()), None);
+                return res_ty;
+            }
+            let pt = self.check_expr(&args[0]);
+            if pt != Ty::Str && !ty_has_error(&pt) {
+                self.err("E0201", args[0].span, format!("`sys_mmap_open` expects a String path, found {}", pt.name()), None);
+            }
+            return res_ty;
+        } else if name == "sys_open" {
+            // `sys_open(path): Result<FileHandle, String>` (read/write fd).
+            let res_ty = Ty::Generic {
+                base: "Result".to_string(),
+                args: vec![
+                    Ty::Generic { base: "FileHandle".to_string(), args: vec![] },
+                    Ty::Str,
+                ],
+            };
+            self.record_ty(&res_ty);
+            if hermetic() {
+                self.err("E0401", span, "`sys_open` is denied in hermetic runs (filesystem is an input)", Some("drop `--hermetic` or pass data through a parameter".into()));
+                return res_ty;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`sys_open` takes exactly 1 argument, found {}", args.len()), None);
+                return res_ty;
+            }
+            let pt = self.check_expr(&args[0]);
+            if pt != Ty::Str && !ty_has_error(&pt) {
+                self.err("E0201", args[0].span, format!("`sys_open` expects a String path, found {}", pt.name()), None);
+            }
+            return res_ty;
+        } else if name == "read_file_range" {
+            // `read_file_range(path, lo, len): Result<String, String>`
+            // (clamped chunk; empty past EOF).
+            if hermetic() {
+                self.err(
+                    "E0401",
+                    span,
+                    "`read_file_range` is denied in hermetic runs (filesystem is an input)",
+                    Some("drop `--hermetic` or pass data through a parameter".into()),
+                );
+                return self.io_result_str();
+            }
+            if args.len() != 3 {
+                self.err("E0201", span, format!("`read_file_range` takes exactly 3 arguments, found {}", args.len()), None);
+                return self.io_result_str();
+            }
+            let pt = self.check_expr(&args[0]);
+            if pt != Ty::Str && !ty_has_error(&pt) {
+                self.err("E0201", args[0].span, format!("`read_file_range` expects a String path, found {}", pt.name()), None);
+            }
+            for i in 1..3 {
+                let at = self.check_expr(&args[i]);
+                if at == Ty::Int32 {
+                    self.types.insert(args[i].id, Ty::Int64);
+                } else if at != Ty::Int64 && !ty_has_error(&at) {
+                    self.err("E0201", args[i].span, format!("`read_file_range` arg {} expects Int64, found {}", i, at.name()), None);
+                }
+            }
+            return self.io_result_str();
+        } else if name == "append_file" {
+            // `append_file(path, content): Result<Int64, String>` (bytes appended).
+            if hermetic() {
+                self.err(
+                    "E0401",
+                    span,
+                    "`append_file` is denied in hermetic runs (filesystem is an input)",
+                    Some("drop `--hermetic` or return the bytes to the caller".into()),
+                );
+                return self.io_result_int();
+            }
+            if args.len() != 2 {
+                self.err("E0201", span, format!("`append_file` takes exactly 2 arguments, found {}", args.len()), None);
+                return self.io_result_int();
+            }
+            let pt = self.check_expr(&args[0]);
+            if pt != Ty::Str && !ty_has_error(&pt) {
+                self.err("E0201", args[0].span, format!("`append_file` expects a String path, found {}", pt.name()), None);
+            }
+            let ct = self.check_expr(&args[1]);
+            if ct != Ty::Str && !ty_has_error(&ct) {
+                self.err("E0201", args[1].span, format!("`append_file` expects String content, found {}", ct.name()), None);
             }
             return self.io_result_int();
         } else if name == "fs_exists" || name == "fs_is_dir" || name == "fs_is_file" {
@@ -10377,7 +11138,8 @@ impl Cx {
                 self.err("E0201", args[0].span, format!("`fs_list_dir` expects a String path, found {}", pt.name()), None);
             }
             return res_ty;
-        } else if name == "net_tcp_connect" || name == "net_tcp_listen" {
+        } else if name == "net_tcp_connect" || name == "net_tcp_listen"
+            || name == "tls_tcp_connect" {
             if hermetic() {
                 self.err("E0401", span, format!("`{}` is denied in hermetic runs (network is external)", name), Some("drop `--hermetic`".into()));
                 return self.io_result_int();
@@ -10459,6 +11221,20 @@ impl Cx {
             let ft = self.check_expr(&args[0]);
             if !matches!(ft, Ty::Int32 | Ty::Int64) && !ty_has_error(&ft) {
                 self.err("E0201", args[0].span, format!("`net_close` expects integer fd, found {}", ft.name()), None);
+            }
+            return Ty::Int64;
+        } else if name == "tls_close" {
+            if hermetic() {
+                self.err("E0401", span, "`tls_close` is denied in hermetic runs (network is external)", Some("drop `--hermetic`".into()));
+                return Ty::Int64;
+            }
+            if args.len() != 1 {
+                self.err("E0201", span, format!("`tls_close` takes 1 argument, found {}", args.len()), None);
+                return Ty::Int64;
+            }
+            let ft = self.check_expr(&args[0]);
+            if !matches!(ft, Ty::Int32 | Ty::Int64) && !ty_has_error(&ft) {
+                self.err("E0201", args[0].span, format!("`tls_close` expects integer ssl handle, found {}", ft.name()), None);
             }
             return Ty::Int64;
         } else if name == "bit_and"
@@ -10708,7 +11484,8 @@ impl Cx {
         } else if (name == "Some" || name == "Ok" || name == "Err" || name == "Present")
             && !self.fun_name_exists(name)
         {
-            return self.check_ctor_call(id, span, name, args, None);
+            let exp = self.expected.clone();
+            return self.check_ctor_call(id, span, name, args, exp.as_ref());
         }
         if (name == "None" || name == "Missing") && !self.fun_name_exists(name) {
             self.err(
@@ -10738,6 +11515,9 @@ impl Cx {
             return fd.ret.clone();
         }
         let fid_opt = self.resolve_fun(name, args.len());
+        if let Some(fid) = fid_opt {
+            self.record_edge(fid);
+        }
         let (fid, pt, rt) = match fid_opt.and_then(|fid| self.sigs.get(&fid).map(|s| (fid, s))) {
             Some((fid, s)) => (fid, s.0.clone(), s.1.clone()),
             None => {
@@ -10849,6 +11629,8 @@ impl Cx {
             );
             return call.rt.clone();
         }
+        let saved_btok = self.borrow_temp_ok;
+        self.borrow_temp_ok = !matches!(call.rt, Ty::Reference { .. } | Ty::Pointer { .. });
         for (i, (a, p)) in args.iter().zip(pt.iter()).enumerate() {
             let saved_exp = self.expected.clone();
             self.expected = Some(p.clone());
@@ -10885,7 +11667,9 @@ impl Cx {
                         (Some(x), Some(y)) => x == y,
                         _ => true,
                     };
-                    compat_ok = pm == am && pi.as_ref() == ai.as_ref() && lts_ok;
+                    // A shared (Read) parameter accepts a mutable borrow
+                    // (downgrade); a mutable parameter requires one.
+                    compat_ok = (!*pm || *am) && pi.as_ref() == ai.as_ref() && lts_ok;
                     if !compat_ok && hint.is_none() {
                         hint = Some("check mutability, inner type, and lifetimes".into());
                     }
@@ -10909,6 +11693,7 @@ impl Cx {
                 );
             }
         }
+        self.borrow_temp_ok = saved_btok;
         self.set_dim(call.id, call.ret_dim.clone());
         call.rt.clone()
     }
@@ -10925,6 +11710,9 @@ impl Cx {
         args: &[Expr],
         cands: &[crate::ast::NodeId],
     ) -> Ty {
+        for cand in cands {
+            self.record_edge(*cand);
+        }
         let base_errs = self.errs.len();
         let saved_exp = self.expected.clone();
         self.expected = None;
@@ -11166,7 +11954,15 @@ impl Cx {
             BinOp::Add | BinOp::Sub | BinOp::Rem => {
                 if lt == rt && matches!(lt, Ty::Int32 | Ty::Int64 | Ty::Float64) {
                     let result = if ld.same_dim(rd) {
-                        ld.clone()
+                        if lhs.map(Self::is_dimless_literal).unwrap_or(false) {
+                            self.pin_literal_dim(lhs, rd);
+                            rd.clone()
+                        } else if rhs.map(Self::is_dimless_literal).unwrap_or(false) {
+                            self.pin_literal_dim(rhs, ld);
+                            ld.clone()
+                        } else {
+                            ld.clone()
+                        }
                     } else if lhs.map(Self::is_dimless_literal).unwrap_or(false) {
                         self.set_dim(lhs.map(|e| e.id).unwrap_or(id), rd.clone());
                         rd.clone()
@@ -11234,12 +12030,12 @@ impl Cx {
                 {
                     // Quantities compare only within one dimension;
                     // dimensionless literals pin to the other side.
-                    if matches!(lt, Ty::Int32 | Ty::Int64 | Ty::Float64) && !ld.same_dim(rd) {
+                    if matches!(lt, Ty::Int32 | Ty::Int64 | Ty::Float64) {
                         if lhs.map(Self::is_dimless_literal).unwrap_or(false) {
-                            self.set_dim(lhs.map(|e| e.id).unwrap_or(id), rd.clone());
+                            self.pin_literal_dim(lhs, rd);
                         } else if rhs.map(Self::is_dimless_literal).unwrap_or(false) {
-                            self.set_dim(rhs.map(|e| e.id).unwrap_or(id), ld.clone());
-                        } else {
+                            self.pin_literal_dim(rhs, ld);
+                        } else if !ld.same_dim(rd) {
                             same_dim(ld, rd);
                         }
                     }
@@ -11268,14 +12064,12 @@ impl Cx {
             }
             BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                 if lt == rt && matches!(lt, Ty::Int32 | Ty::Int64 | Ty::Float64) {
-                    if !ld.same_dim(rd) {
-                        if lhs.map(Self::is_dimless_literal).unwrap_or(false) {
-                            self.set_dim(lhs.map(|e| e.id).unwrap_or(id), rd.clone());
-                        } else if rhs.map(Self::is_dimless_literal).unwrap_or(false) {
-                            self.set_dim(rhs.map(|e| e.id).unwrap_or(id), ld.clone());
-                        } else {
-                            same_dim(ld, rd);
-                        }
+                    if lhs.map(Self::is_dimless_literal).unwrap_or(false) {
+                        self.pin_literal_dim(lhs, rd);
+                    } else if rhs.map(Self::is_dimless_literal).unwrap_or(false) {
+                        self.pin_literal_dim(rhs, ld);
+                    } else if !ld.same_dim(rd) {
+                        same_dim(ld, rd);
                     }
                     Ty::Bool
                 } else {
@@ -11318,8 +12112,39 @@ impl Cx {
     fn eval_unit(&mut self, unit: &Option<UnitExpr>) -> Dim {
         match unit {
             None => Dim::dimensionless(),
-            Some(u) => self.eval_unit_expr(u),
+            Some(u) => {
+                let d = self.eval_unit_expr(u);
+                self.note_non_si(&d, u);
+                d
+            }
         }
+    }
+
+    /// I0001: a non-SI unit annotation still compiles, but suggest the
+    /// SI equivalent when the dimension has one. Never promoted by
+    /// `mode exp` (info channel, not warnings).
+    fn note_non_si(&mut self, dim: &Dim, u: &UnitExpr) {
+        if dim.si {
+            return;
+        }
+        let Some(si) = crate::units::si_equivalent(dim) else {
+            return;
+        };
+        fn first_span(u: &UnitExpr) -> Span {
+            match u {
+                UnitExpr::Name(_, sp) => *sp,
+                UnitExpr::Mul(a, _) | UnitExpr::Div(a, _) => first_span(a),
+                UnitExpr::Pow(a, _) => first_span(a),
+            }
+        }
+        self.info(
+            "I0001",
+            first_span(u),
+            format!(
+                "non-SI unit `{}` ({}); consider the SI `{}`",
+                dim.repr, dim.culture, si
+            ),
+        );
     }
 
     /// Resolve a unit expression (unknown names are E0401).
@@ -11372,9 +12197,31 @@ impl Cx {
 
     /// Check expression `e` against declared dimension `want`: literals pin
     /// silently, same vectors pass, anything else is E0201 at `span`.
+    /// Pin a dimensionless literal operand to `want`'s scale/offset.
+    /// Needed for scaled dimensionless units (percent, deg, ppm),
+    /// whose exponent vector equals the literal's, so same-dimension
+    /// checks alone would leave the literal at scale 1.
+    fn pin_literal_dim(&mut self, lit: Option<&Expr>, want: &Dim) {
+        if let Some(e) = lit {
+            if Self::is_dimless_literal(e) {
+                let have = self.dim_of(e.id);
+                if want.scale != have.scale || want.offset != have.offset {
+                    self.set_dim(e.id, want.clone());
+                }
+            }
+        }
+    }
+
     fn unify_dim(&mut self, e: &Expr, want: &Dim, span: Span, ctx: &str) {
         let have = self.dim_of(e.id);
         if want.same_dim(&have) {
+            // Scaled dimensionless units (percent, deg): a literal must
+            // pin to the target scale, or codegen converts it from 1.
+            if Self::is_dimless_literal(e)
+                && (want.scale != have.scale || want.offset != have.offset)
+            {
+                self.set_dim(e.id, want.clone());
+            }
             return;
         }
         if Self::is_dimless_literal(e) {

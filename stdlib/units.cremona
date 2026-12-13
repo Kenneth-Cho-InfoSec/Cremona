@@ -1,5 +1,3 @@
-module std.units;
-
 // Units of measure: annotations, not values.
 //
 // Annotate a numeric binding, parameter, or return type with `@unit`
@@ -24,15 +22,62 @@ module std.units;
 // - `expr as @unit` asserts and converts explicitly.
 // - Unknown units are E0401; mismatched dimensions are E0201.
 //
-// Known base units: m, g, s, K, mol, A, cd, px, count.
-// Known derived/scaled units include: km, cm, mm, mile, ft, in,
-// kg, tonne, lb, oz, min, h, hr, day, ms, us, Hz, N, J, W, Pa,
-// V, C, eV, kcal, cal, percent, degC, degF, m/s, km/h, m/s^2,
-// m^2, m^3, L, mL, Wh, mph, USD, EUR, JPY, GBP, CHF, CAD,
-// bit, byte, kB, MB, GB.
+// Base dimensions: m, kg, s, K, mol, A, cd, bit, count, px, plus one
+// dimension per currency (USD, EUR, GBP, JPY, CHF, CAD, CNY, HKD, TWD,
+// KRW, INR, ...; mixing currencies is E0201 - no implicit FX).
 //
+// SI vs non-SI: the registry in `crates/cremona_core/src/units.rs`
+// classifies every unit. Strict SI units (base dimensions, derived
+// units like Hz/N/J/W/V/ohm, degC, and any prefixed form of those,
+// e.g. km/cm/ms) are silent. Every other unit belongs to a culture
+// group - Imperial/US, Imperial (UK), Nautical, Typography, Troy,
+// CGS, Astronomical, Russian, Chinese, Japanese, Korean, Taiwanese,
+// Indian, Thai, Ottoman, International accepted (L, min, h, ha,
+// tonne, bar, eV, Wh, ...), Data, Angle (non-SI), Ratio, Count,
+// Pixel, Currency - and using one emits info[I0001], e.g.
+// `non-SI unit \`yd\` (Imperial/US); consider the SI \`m\``.
+// The program still compiles and runs (also under `mode exp`);
+// units whose dimension has no SI equivalent (currencies, data,
+// count, px, ratios) get no hint.
+//
+// Length: m, yd, ft, inch (not `in`, a keyword), mi/mile, league, nmi,
+//   cable, fathom/ftm, chain, furlong, rod/perch/pole, link, span, hand,
+//   ell, angstrom, micron, ly (light-year), pc (parsec), au, point, pica,
+//   mil, twip; Russian vershok, arshin, sazhen, verst; Chinese chi, cun,
+//   zhang, li; Japanese sun, shaku, jo, ken, cho, ri; Korean cheok;
+//   Thai wah.
+// Mass: kg, g, t/tonne, gr, dr, oz, lb, st, slug, ct (carat), dwt, ozt,
+//   cwt (short hundredweight), Da (dalton); Chinese jin/catty, liang,
+//   qian, dan; Japanese monme, kin, kan; Korean don; Indian tola, seer,
+//   maund; Russian zolotnik, funt, pood; Ottoman okka.
+// Time: s/sec, min, h/hr/hour, d/day, wk/week, fortnight, yr/year,
+//   decade, century (yr = Julian year, 365.25 d).
+// Temperature: K, R/degR (absolute), degC/celsius, degF/fahrenheit
+//   (affine - converted with their kelvin offsets, so 100 @degC is
+//   212 @degF; prefixed forms like mdegC read as differences).
+// Area: a/are, ha, acre, tsubo, ping, tan, mu, rai, ngan, desyatina.
+// Volume: L/l, cc, gal (US), galImp, qt/qtImp, pt/ptImp, floz/flozImp,
+//   cup, tbsp, tsp, bbl (oil), bu (US bushel); Chinese sheng, dou;
+//   Japanese go, sho, to, koku; Russian vedro, shtof, charka.
+// Energy/pressure/force/power: cal, Btu, therm, erg, Wh, eV, J, kWh;
+//   bar, atm, torr/mmHg, psi, at, Pa; dyn, lbf, kgf, N; hp, PS, W.
+// Speed/frequency: mph, kn/knot, m/s, km/h; Hz, rpm.
+// Electrical: V, A, C, ohm, S (siemens), Wb, T, H, F.
+// Data: bit, B/byte, nibble, KiB, MiB, GiB (kB/MB/GB are decimal via
+//   the k/M/G prefixes on B). Angle/ratio: rad, deg/degree, arcmin,
+//   arcsec, rev, percent, permille, ppm, ppb. Count: count, dozen.
+//   Pixels: px.
+//
+// SI prefixes (one level, case-sensitive) apply to any named unit:
+// k, M, G, m, u, n, p, c, d, h - so cm, mm, ms, us, mL, kHz, MW work.
 // Compound units compose with `*`, `/`, and `^n`:
 // `@kg*m/s^2`, `@m/s`, `@m^2`, `@USD/hr`.
 //
+// Historical values use documented standard definitions (international
+// foot/pound, modern PRC market units, shakkanho with shaku = 10/33 m,
+// post-1833 Indian weights, Imperial Russian units); regional variants
+// of the same names can differ.
+//
 // Struct fields and `Vec` element types cannot carry `@` units;
 // annotate the binding instead.
+module std.units;

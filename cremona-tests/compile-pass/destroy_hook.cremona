@@ -1,0 +1,22 @@
+struct Res {
+    fd: Int64,
+}
+
+fun destroy(r: &Res) {
+    if (r.fd >= 0) {
+        println("destroyed");
+    }
+}
+
+fun make_one(): Int64 {
+    var r = Res { fd: 1 };
+    return r.fd;
+}
+
+fun main() {
+    println("body");
+    println(make_one());
+    println("between");
+    var r2 = Res { fd: 2 };
+    println(r2.fd);
+}

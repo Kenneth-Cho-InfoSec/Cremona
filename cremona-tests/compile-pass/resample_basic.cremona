@@ -1,0 +1,15 @@
+import std::audio::resample_linear;
+import std::audio::spectral_centroid;
+
+fun main() {
+    var xs: Vec<Float64> = vec![0.0, 1.0];
+    var up = resample_linear(&xs, 1, 2);
+    println(up.len());
+    println(up);
+    var down = resample_linear(&xs, 2, 1);
+    println(down.len());
+    println(down);
+    println(resample_linear(&xs, 0, 48000).len());
+    var mags: Vec<Float64> = vec![0.0, 1.0, 0.0, 0.0];
+    println(spectral_centroid(&mags, 8000.0, 8));
+}

@@ -1,0 +1,28 @@
+fun double_block(xs: Vec<Float64>): Vec<Float64> {
+    var out: Vec<Float64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < xs.len()) {
+        out.push(xs[i] * 2.0);
+        i = i + 1;
+    }
+    return out;
+}
+
+fun reverse_block(xs: Vec<Float64>): Vec<Float64> {
+    var out: Vec<Float64> = vec![];
+    var i: Write<Int64> = xs.len() - 1;
+    while (i >= 0) {
+        out.push(xs[i]);
+        i = i - 1;
+    }
+    return out;
+}
+
+fun main() {
+    var xs: Vec<Float64> = vec![1.0, 2.0, 3.0, 4.0, 5.0];
+    println(process_blocks(xs.clone(), 2, double_block));
+    println(process_blocks(xs.clone(), 2, reverse_block));
+    println(process_blocks(xs.clone(), 0, double_block));
+    var empty: Vec<Float64> = vec![];
+    println(process_blocks(empty, 3, double_block));
+}

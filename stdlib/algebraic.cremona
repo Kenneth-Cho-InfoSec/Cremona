@@ -22,18 +22,18 @@ pub struct QuadraticReal { a: Rational, b: Rational, d: Rational }
 // Represents a + b*sqrt(d); d must be nonnegative. d need not be nonsquare.
 pub fun quadratic_new(a: Rational, b: Rational, d: Rational): Option<QuadraticReal> {
     var zero = rational_zero();
-    if (rational_cmp(&d, &zero) < 0) {
+    if (rational_cmp(borrow(d), borrow(zero)) < 0) {
         return None;
     }
-    var root_option = rational_sqrt_exact(&d);
-    var fallback_a = rational_clone(&a);
-    var fallback_b = rational_clone(&b);
-    var fallback_d = rational_clone(&d);
+    var root_option = rational_sqrt_exact(borrow(d));
+    var fallback_a = rational_clone(borrow(a));
+    var fallback_b = rational_clone(borrow(b));
+    var fallback_d = rational_clone(borrow(d));
     let Some(root) = root_option else {
         return Some(QuadraticReal { a: fallback_a, b: fallback_b, d: fallback_d });
     };
-    var radical_part = rational_mul(&b, &root);
-    var rational_part = rational_add(&a, &radical_part);
+    var radical_part = rational_mul(borrow(b), borrow(root));
+    var rational_part = rational_add(borrow(a), borrow(radical_part));
     return Some(QuadraticReal { a: rational_part, b: zero, d: rational_zero() });
 }
 
@@ -43,44 +43,44 @@ pub fun quadratic_from_rational(x: Rational, d: Rational): Option<QuadraticReal>
 
 pub fun quadratic_sqrt(x: Rational): Option<QuadraticReal> {
     var zero = rational_zero();
-    if (rational_cmp(&x, &zero) < 0) {
+    if (rational_cmp(borrow(x), borrow(zero)) < 0) {
         return None;
     }
-    var root_option = rational_sqrt_exact(&x);
+    var root_option = rational_sqrt_exact(borrow(x));
     let Some(root) = root_option else {
         return quadratic_new(zero, rational_one(), x);
     };
     return quadratic_new(root, rational_zero(), rational_zero());
 }
 
-pub fun quadratic_clone(x: &QuadraticReal): QuadraticReal {
+pub fun quadratic_clone(x: Reference<QuadraticReal>): QuadraticReal {
     return QuadraticReal {
-        a: rational_clone(&x.a),
-        b: rational_clone(&x.b),
-        d: rational_clone(&x.d),
+        a: rational_clone(borrow(x.a)),
+        b: rational_clone(borrow(x.b)),
+        d: rational_clone(borrow(x.d)),
     };
 }
 
-pub fun quadratic_sign(x: &QuadraticReal): Option<Int64> {
+pub fun quadratic_sign(x: Reference<QuadraticReal>): Option<Int64> {
     var zero = rational_zero();
-    if (rational_cmp(&x.d, &zero) < 0) {
+    if (rational_cmp(borrow(x.d), borrow(zero)) < 0) {
         return None;
     }
-    if (rational_is_zero(&x.b) || rational_is_zero(&x.d)) {
-        return Some(rational_sign(&x.a));
+    if (rational_is_zero(borrow(x.b)) or rational_is_zero(borrow(x.d))) {
+        return Some(rational_sign(borrow(x.a)));
     }
-    if (rational_is_zero(&x.a)) {
-        return Some(rational_sign(&x.b));
+    if (rational_is_zero(borrow(x.a))) {
+        return Some(rational_sign(borrow(x.b)));
     }
-    var sa = rational_sign(&x.a);
-    var sb = rational_sign(&x.b);
+    var sa = rational_sign(borrow(x.a));
+    var sb = rational_sign(borrow(x.b));
     if (sa == sb) {
         return Some(sa);
     }
-    var a2 = rational_mul(&x.a, &x.a);
-    var b2 = rational_mul(&x.b, &x.b);
-    var b2d = rational_mul(&b2, &x.d);
-    var cmp = rational_cmp(&a2, &b2d);
+    var a2 = rational_mul(borrow(x.a), borrow(x.a));
+    var b2 = rational_mul(borrow(x.b), borrow(x.b));
+    var b2d = rational_mul(borrow(b2), borrow(x.d));
+    var cmp = rational_cmp(borrow(a2), borrow(b2d));
     if (cmp == 0) {
         var zero_i64: Write<Int64> = 0;
         return Some(zero_i64);
@@ -91,40 +91,40 @@ pub fun quadratic_sign(x: &QuadraticReal): Option<Int64> {
     return Some(sb);
 }
 
-pub fun quadratic_add(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
-    if (!rational_eq(&x.d, &y.d)) {
+pub fun quadratic_add(x: Reference<QuadraticReal>, y: Reference<QuadraticReal>): Option<QuadraticReal> {
+    if (not rational_eq(borrow(x.d), borrow(y.d))) {
         return None;
     }
-    var a = rational_add(&x.a, &y.a);
-    var b = rational_add(&x.b, &y.b);
-    return quadratic_new(a, b, rational_clone(&x.d));
+    var a = rational_add(borrow(x.a), borrow(y.a));
+    var b = rational_add(borrow(x.b), borrow(y.b));
+    return quadratic_new(a, b, rational_clone(borrow(x.d)));
 }
 
-pub fun quadratic_sub(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
-    if (!rational_eq(&x.d, &y.d)) {
+pub fun quadratic_sub(x: Reference<QuadraticReal>, y: Reference<QuadraticReal>): Option<QuadraticReal> {
+    if (not rational_eq(borrow(x.d), borrow(y.d))) {
         return None;
     }
-    var a = rational_sub(&x.a, &y.a);
-    var b = rational_sub(&x.b, &y.b);
-    return quadratic_new(a, b, rational_clone(&x.d));
+    var a = rational_sub(borrow(x.a), borrow(y.a));
+    var b = rational_sub(borrow(x.b), borrow(y.b));
+    return quadratic_new(a, b, rational_clone(borrow(x.d)));
 }
 
-pub fun quadratic_mul(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
-    if (!rational_eq(&x.d, &y.d)) {
+pub fun quadratic_mul(x: Reference<QuadraticReal>, y: Reference<QuadraticReal>): Option<QuadraticReal> {
+    if (not rational_eq(borrow(x.d), borrow(y.d))) {
         return None;
     }
-    var ac = rational_mul(&x.a, &y.a);
-    var be = rational_mul(&x.b, &y.b);
-    var bed = rational_mul(&be, &x.d);
-    var a = rational_add(&ac, &bed);
-    var ae = rational_mul(&x.a, &y.b);
-    var bc = rational_mul(&x.b, &y.a);
-    var b = rational_add(&ae, &bc);
-    return quadratic_new(a, b, rational_clone(&x.d));
+    var ac = rational_mul(borrow(x.a), borrow(y.a));
+    var be = rational_mul(borrow(x.b), borrow(y.b));
+    var bed = rational_mul(borrow(be), borrow(x.d));
+    var a = rational_add(borrow(ac), borrow(bed));
+    var ae = rational_mul(borrow(x.a), borrow(y.b));
+    var bc = rational_mul(borrow(x.b), borrow(y.a));
+    var b = rational_add(borrow(ae), borrow(bc));
+    return quadratic_new(a, b, rational_clone(borrow(x.d)));
 }
 
-pub fun quadratic_div(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticReal> {
-    if (!rational_eq(&x.d, &y.d)) {
+pub fun quadratic_div(x: Reference<QuadraticReal>, y: Reference<QuadraticReal>): Option<QuadraticReal> {
+    if (not rational_eq(borrow(x.d), borrow(y.d))) {
         return None;
     }
     let Some(den_sign) = quadratic_sign(y) else {
@@ -133,36 +133,36 @@ pub fun quadratic_div(x: &QuadraticReal, y: &QuadraticReal): Option<QuadraticRea
     if (den_sign == 0) {
         return None;
     }
-    var ac = rational_mul(&x.a, &y.a);
-    var be = rational_mul(&x.b, &y.b);
-    var bed = rational_mul(&be, &x.d);
-    var numerator_a = rational_sub(&ac, &bed);
-    var bc = rational_mul(&x.b, &y.a);
-    var ae = rational_mul(&x.a, &y.b);
-    var numerator_b = rational_sub(&bc, &ae);
-    var c2 = rational_mul(&y.a, &y.a);
-    var e2 = rational_mul(&y.b, &y.b);
-    var e2d = rational_mul(&e2, &y.d);
-    var denominator = rational_sub(&c2, &e2d);
-    let Some(a) = rational_div(&numerator_a, &denominator) else {
+    var ac = rational_mul(borrow(x.a), borrow(y.a));
+    var be = rational_mul(borrow(x.b), borrow(y.b));
+    var bed = rational_mul(borrow(be), borrow(x.d));
+    var numerator_a = rational_sub(borrow(ac), borrow(bed));
+    var bc = rational_mul(borrow(x.b), borrow(y.a));
+    var ae = rational_mul(borrow(x.a), borrow(y.b));
+    var numerator_b = rational_sub(borrow(bc), borrow(ae));
+    var c2 = rational_mul(borrow(y.a), borrow(y.a));
+    var e2 = rational_mul(borrow(y.b), borrow(y.b));
+    var e2d = rational_mul(borrow(e2), borrow(y.d));
+    var denominator = rational_sub(borrow(c2), borrow(e2d));
+    let Some(a) = rational_div(borrow(numerator_a), borrow(denominator)) else {
         return None;
     };
-    let Some(b) = rational_div(&numerator_b, &denominator) else {
+    let Some(b) = rational_div(borrow(numerator_b), borrow(denominator)) else {
         return None;
     };
-    return quadratic_new(a, b, rational_clone(&x.d));
+    return quadratic_new(a, b, rational_clone(borrow(x.d)));
 }
 
-pub fun quadratic_cmp(x: &QuadraticReal, y: &QuadraticReal): Option<Int64> {
+pub fun quadratic_cmp(x: Reference<QuadraticReal>, y: Reference<QuadraticReal>): Option<Int64> {
     let Some(diff) = quadratic_sub(x, y) else {
         return None;
     };
-    return quadratic_sign(&diff);
+    return quadratic_sign(borrow(diff));
 }
 
-pub fun quadratic_to_string(x: &QuadraticReal): String {
-    if (rational_is_zero(&x.b)) {
-        return rational_to_string(&x.a);
+pub fun quadratic_to_string(x: Reference<QuadraticReal>): String {
+    if (rational_is_zero(borrow(x.b))) {
+        return rational_to_string(borrow(x.a));
     }
-    return rational_to_string(&x.a) + " + " + rational_to_string(&x.b) + "*sqrt(" + rational_to_string(&x.d) + ")";
+    return rational_to_string(borrow(x.a)) + " + " + rational_to_string(borrow(x.b)) + "*sqrt(" + rational_to_string(borrow(x.d)) + ")";
 }

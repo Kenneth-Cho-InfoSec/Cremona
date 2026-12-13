@@ -15,19 +15,19 @@ pub fun cnew(re: Float64, im: Float64): Complex {
     return Complex { re: re, im: im };
 }
 
-pub fun cadd(a: &Complex, b: &Complex): Complex {
+pub fun cadd(a: Reference<Complex>, b: Reference<Complex>): Complex {
     return Complex { re: a.re + b.re, im: a.im + b.im };
 }
 
-pub fun csub(a: &Complex, b: &Complex): Complex {
+pub fun csub(a: Reference<Complex>, b: Reference<Complex>): Complex {
     return Complex { re: a.re - b.re, im: a.im - b.im };
 }
 
-pub fun cmul(a: &Complex, b: &Complex): Complex {
+pub fun cmul(a: Reference<Complex>, b: Reference<Complex>): Complex {
     return Complex { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re };
 }
 
-pub fun cdiv(a: &Complex, b: &Complex): Complex {
+pub fun cdiv(a: Reference<Complex>, b: Reference<Complex>): Complex {
     var denom = b.re * b.re + b.im * b.im;
     return Complex {
         re: (a.re * b.re + a.im * b.im) / denom,
@@ -35,32 +35,32 @@ pub fun cdiv(a: &Complex, b: &Complex): Complex {
     };
 }
 
-pub fun cneg(a: &Complex): Complex {
+pub fun cneg(a: Reference<Complex>): Complex {
     return Complex { re: 0.0 - a.re, im: 0.0 - a.im };
 }
 
-pub fun conj(a: &Complex): Complex {
+pub fun conj(a: Reference<Complex>): Complex {
     return Complex { re: a.re, im: 0.0 - a.im };
 }
 
-pub fun cscale(a: &Complex, s: Float64): Complex {
+pub fun cscale(a: Reference<Complex>, s: Float64): Complex {
     return Complex { re: a.re * s, im: a.im * s };
 }
 
-pub fun cabs(a: &Complex): Float64 {
+pub fun cabs(a: Reference<Complex>): Float64 {
     return sqrt(a.re * a.re + a.im * a.im);
 }
 
-pub fun carg(a: &Complex): Float64 {
+pub fun carg(a: Reference<Complex>): Float64 {
     return atan2(a.im, a.re);
 }
 
-pub fun cexp(a: &Complex): Complex {
+pub fun cexp(a: Reference<Complex>): Complex {
     var m = exp(a.re);
     return Complex { re: m * cos(a.im), im: m * sin(a.im) };
 }
 
-fun cpow_pos(a: &Complex, n: Int64): Complex {
+fun cpow_pos(a: Reference<Complex>, n: Int64): Complex {
     if (n == 0) {
         return Complex { re: 1.0, im: 0.0 };
     }
@@ -68,18 +68,18 @@ fun cpow_pos(a: &Complex, n: Int64): Complex {
         return Complex { re: a.re, im: a.im };
     }
     var half = cpow_pos(a, n / 2);
-    var sq = cmul(&half, &half);
+    var sq = cmul(borrow(half), borrow(half));
     if (n % 2 == 0) {
         return sq;
     }
-    return cmul(&sq, a);
+    return cmul(borrow(sq), a);
 }
 
-pub fun cpow_int(a: &Complex, n: Int64): Complex {
+pub fun cpow_int(a: Reference<Complex>, n: Int64): Complex {
     if (n < 0) {
         var one = cnew(1.0, 0.0);
         var p = cpow_pos(a, 0 - n);
-        return cdiv(&one, &p);
+        return cdiv(borrow(one), borrow(p));
     }
     return cpow_pos(a, n);
 }

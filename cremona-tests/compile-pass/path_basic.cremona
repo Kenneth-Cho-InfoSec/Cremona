@@ -1,0 +1,32 @@
+import std::fs::Path;
+import std::fs::path_of;
+import std::fs::path_join;
+import std::fs::path_parent;
+import std::fs::path_file_name;
+import std::fs::path_extension;
+import std::fs::path_str;
+
+fun show_opt_path(o: Option<Path>) {
+    match (o) { Some(p) -> println(path_str(&p)), None -> println("NA") };
+}
+
+fun show_opt_s(o: Option<String>) {
+    match (o) { Some(s) -> println(s), None -> println("NA") };
+}
+
+fun main() {
+    var pa = path_of("a/b/".clone());
+    var pb = path_of("/c.txt".clone());
+    var p = path_join(&pa, &pb);
+    println(path_str(&p));
+    show_opt_path(path_parent(&p));
+    show_opt_s(path_file_name(&p));
+    show_opt_s(path_extension(&p));
+    var q = path_of("file".clone());
+    show_opt_path(path_parent(&q));
+    show_opt_s(path_extension(&q));
+    var r = path_of("/root.txt".clone());
+    show_opt_path(path_parent(&r));
+    var e = path_of("".clone());
+    show_opt_s(path_file_name(&e));
+}

@@ -2,9 +2,11 @@ use crate::lexer;
 use crate::source::Source;
 use crate::token::{Tok, Token};
 
-/// Rewrite Cremona source to the primary descriptive Swift-inspired syntax
-/// (removing symbolic `*` / `&` pointer/reference syntax, `fun`, `&&`/`||`/`!`,
+/// Rewrite Cremona source to the descriptive syntax
+/// (removing symbolic `*` / `&` pointer/reference syntax, `&&`/`||`/`!`,
 /// and `..`/`..=` where appropriate), then normalize whitespace.
+/// Declarations stay `fun name(args): Ret` - there is no `func`/`->`
+/// spelling.
 pub fn format_source(src: &str) -> String {
     let source = Source::new("<fmt>".to_string(), src.to_string());
     let (toks, errs) = lexer::lex(&source);
@@ -18,21 +20,9 @@ pub fn format_source(src: &str) -> String {
         let tok = &toks[i];
         match &tok.kind {
             Tok::Fun => {
-                if &src[tok.span.start..tok.span.end] == "fun" {
-                    edits.push((tok.span.start, tok.span.end, "func".to_string()));
-                }
                 i += 1;
             }
             Tok::RParen => {
-                // Return type `: T` after `)` in a `fun`/`func` signature -> ` -> T`
-                if matches!(toks.get(i + 1).map(|t| &t.kind), Some(Tok::Colon))
-                    && is_fn_header(&toks, i)
-                {
-                    let c = &toks[i + 1];
-                    let has_space_before = c.span.start > tok.span.end;
-                    let rep = if has_space_before { "->" } else { " ->" };
-                    edits.push((c.span.start, c.span.end, rep.to_string()));
-                }
                 i += 1;
             }
             Tok::AndAnd => {
@@ -41,6 +31,10 @@ pub fn format_source(src: &str) -> String {
             }
             Tok::OrOr => {
                 edits.push((tok.span.start, tok.span.end, "or".to_string()));
+                i += 1;
+            }
+            Tok::Bang if src.as_bytes().get(tok.span.end) == Some(&b'[') => {
+                // `vec![...]` macro bang, not logical not.
                 i += 1;
             }
             Tok::Bang => {
@@ -349,7 +343,7 @@ mod tests {
     fn formatter_prefers_descriptive_non_symbolic_syntax() {
         let input = "fun inc(x: &mut Int32, y: &Int32): *Int32 {\n    var p: *Int32 = &y\n    var r: &Int32 = &y\n    var m: &mut Int32 = &mut x\n    var v = *p\n    *p = 20\n    var prod = 3 * 4\n    if (a && !b) || c {\n        for (i in 0..10) { }\n    }\n}\n";
         let out = format_source(input);
-        assert!(out.contains("func inc(x: MutableReference<Int32>, y: Reference<Int32>) -> Pointer<Int32>"), "{}", out);
+        assert!(out.contains("fun inc(x: MutableReference<Int32>, y: Reference<Int32>): Pointer<Int32>"), "{}", out);
         assert!(out.contains("var p: Pointer<Int32> = address(of: y)"), "{}", out);
         assert!(out.contains("var r: Reference<Int32> = borrow(y)"), "{}", out);
         assert!(out.contains("var m: MutableReference<Int32> = borrow_mut(x)"), "{}", out);

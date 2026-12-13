@@ -1,0 +1,19 @@
+struct Holder {
+    data: Bytes,
+}
+
+fun holder_len(h: Holder): Int64 {
+    return h.data.len();
+}
+
+fun main() {
+    var raw: Vec<Int64> = vec![3, 0, 65, 66];
+    var b = Bytes::from_vec(&raw);
+    var h = Holder { data: b };
+    println(h.data.len());
+    println(h.data.get(2));
+    println(holder_len(h));
+    var b2 = Bytes::from_vec(&raw);
+    var h2 = Holder { data: b2 };
+    println(h2.data.u16_le(0));
+}

@@ -1,5 +1,12 @@
 # Cremona Swift-Inspired Syntax Reference (`0.8.0`)
 
+> **Update (0.9.0):** the `func` keyword and the `->` return spelling
+> were removed. Declarations are always `fun name(args): Ret`
+> (with `Read<T>`/`Write<T>` permissions unchanged). The parser
+> rejects `func`/`->` returns with E0005; `cremona fmt` no longer
+> emits them. Examples below predate the removal - read `func` as
+> `fun` and `) -> T` as `): T`.
+
 Cremona `0.8.0` adopts a readable, Swift-inspired syntax with descriptive keywords and minimal symbolic noise while preserving strict static typing, `Read<T>`/`Write<T>` permissions, and borrow checking.
 
 ## 1. Functions (`func` and `->`)

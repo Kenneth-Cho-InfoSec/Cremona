@@ -11,9 +11,11 @@ scope exit. Write the same small scripts you would prototype in an
 interpreted statistics environment - means, models, simulations - but
 checked before they run and shipped as dependency-free binaries.
 
-**Current release: 0.8.0** - native C11 output, borrow-checked ownership,
-typed frames and modeling, safe APIs in place of `unsafe`, and
-compile-time allocation control (`noalloc`).
+**Current release: 0.9.0** - native C11 output, borrow-checked ownership,
+typed frames and modeling, safe APIs in place of `unsafe`,
+compile-time allocation control (`noalloc`), and WebAssembly
+targets (`--target wasm32-wasi`, `wasm32-wasip2` with networking
+and TLS, and `wasm32-wasip1-threads`).
 
 ## Quick start
 
@@ -70,7 +72,7 @@ statements directly, and a shebang line works for direct execution.
 
 ```cremona
 mode exp;
-func main() {
+fun main() {
     var name: Read<String> = "Kenneth"
     var age: Write<Int32> = 20
     age = age + 1
@@ -87,13 +89,13 @@ Kenneth
 Functions, structs, vectors, loops, and matching:
 
 ```cremona
-func fib(n: Int32) -> Int32 {
+fun fib(n: Int32): Int32 {
     if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
 }
 
 struct Point { x: Float64, y: Float64 }
 
-func main() {
+fun main() {
     println(fib(10))
     var total: Write<Int32> = 0
     for i in 1...5 {
@@ -133,7 +135,7 @@ Early exit with `guard`, and multi-way branching with `switch`
 (arms can carry `where` guards):
 
 ```cremona
-func classify(score: Int32) -> String {
+fun classify(score: Int32): String {
     guard score >= 0 and score <= 100 else {
         return "invalid"
     }
@@ -147,7 +149,7 @@ func classify(score: Int32) -> String {
     }
 }
 
-func main() {
+fun main() {
     println(classify(100))
     println(classify(95))
     println(classify(40))
@@ -166,11 +168,11 @@ Safe borrows are checked at compile time - no aliasing mutable references,
 no dangling borrows:
 
 ```cremona
-func increment(target: MutableReference<Int32>) {
+fun increment(target: MutableReference<Int32>) {
     target.value = target.value + 1
 }
 
-func main() {
+fun main() {
     var x: Write<Int32> = 10
     var r: Reference<Int32> = borrow(x)
     println(r.value)
@@ -198,11 +200,11 @@ pointers. In Cremona the checked path is the short path - bounds-checked
 reads return `Option`, and an out-of-range read is `None`, never UB:
 
 ```cremona
-func read_len(buf: Reference<Bytes>) -> Option<Int64> {
+fun read_len(buf: Reference<Bytes>): Option<Int64> {
     buf.value.u16_le(0)
 }
 
-func main() {
+fun main() {
     var bytes: Vec<Int64> = vec![3, 0, 65]
     var b = Bytes.from_vec(&bytes)
     println(read_len(borrow(b)))
@@ -276,7 +278,7 @@ allocate nothing at all:
 ```cremona
 region AudioArena(65536);
 
-func main() {
+fun main() {
     var numbers: Write<Vec<Int32>> = [10, 20, 30]
     var stack_buf: Write<Vec<Int32, Capacity<4>>> = [10, 20, 30]
     var samples: Write<Vec<Float64, Capacity<8>, AudioArena>> = [0.1, 0.2, 0.3]
@@ -323,6 +325,43 @@ Exit codes: 0 success, 1 compilation failure, 2 usage error.
 file I/O at compile time) are accepted where relevant; run
 `cremona --help` for the full list. Sources may use `.cremona`, `.vv`,
 or `.vvt` extensions interchangeably.
+
+## WebAssembly
+
+Build for `wasm32-wasi` (requires wasi-sdk's clang on PATH or in
+`~/wasi-sdk` / `/opt/wasi-sdk`, and Wasmtime to run):
+
+```sh
+cremona --target wasm32-wasi build examples/hello.cremona
+wasmtime target/cremona/hello.wasm   # hello, cremona
+```
+
+Supported: pure compute + preopened filesystem (`std::fs`, file
+reads/writes), clocks, randomness, `std.mmap` (copy fallback),
+sequential `par_*` kernels, and static foreign archives via
+`CREMONA_WASM_FOREIGN_ARCHIVES=libfoo.a` (wasi `.a` files).
+Build for `wasm32-wasip2` instead when you need networking:
+`std.net` and `std.http` work there (Wasmtime needs
+`-Sinherit-network -Sallow-ip-name-lookup`, which `cremona run`
+adds automatically; `cremona --target wasm32-wasip2 run`).
+
+Unavailable on wasm (compile-time error E0801): networking on
+wasip1 (`std.net`/`std.http`), subprocesses
+(`std::sys::run`/`capture`), TLS on wasip1, sqlite/zlib
+(dlopen-based), inline asm/foreign code, and dynamic loading.
+TLS (`std.tls`) works natively and on wasip2 when OpenSSL wasi
+archives are supplied via `CREMONA_WASM_OPENSSL_DIR` (build them
+with `scripts/wasm_openssl_build.sh`). Threads: sequential
+fallbacks on p1/p2; `--target wasm32-wasip1-threads` builds real
+pthread kernels but needs a custom thread-spawn host
+(`scripts/wasm_thread_host.py`) since the wasmtime CLI provides
+none. Kernels can be exported for reactor/component/browser
+linking with `--export <fun>` (repeatable; emits a stable
+`cremona_export_<fun>` symbol); on wasm32-wasip2 the CLI then
+builds a component directly (synthesized WIT world
+`cremona:kernel/kernel`). See `scripts/wasm_component_spike.sh`,
+`scripts/wasm_browser_spike.sh`, and
+`docs/implementation/PLAN-WASM.md`.
 
 ## Standard library
 

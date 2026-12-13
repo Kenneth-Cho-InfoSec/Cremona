@@ -34,7 +34,7 @@ pub fn is_bare_expr(text: &str) -> bool {
 
 /// Full front-end pipeline: lex -> parse -> typecheck -> ownership.
 /// Returns checked HIR or the diagnostic list. Never panics on user input.
-/// Single-source mode: `import` declarations are rejected (E0701 — imports
+/// Single-source mode: `import` declarations are rejected (E0701 - imports
 /// need file-based compilation via `front_end_file`).
 pub fn front_end(source: &Source) -> Result<Checked, Vec<Diagnostic>> {
     let mut prog = parse_unit(source)?;
@@ -86,17 +86,40 @@ fn check_unit(prog: &Program, files: Vec<Source>) -> Result<Checked, Vec<Diagnos
         diags.extend(crate::audit::deny_diagnostics(&checked.unsafe_sites));
         return Err(diags);
     }
+    if crate::sema::hermetic() {
+        if let Some(d) = crate::sema::hermetic_entry_diag(&checked) {
+            diags.push(d);
+            return Err(diags);
+        }
+    }
     // Parse-time warnings (numeric suffix deprecation, W1006) ride on the
     // program; surface them through the normal warning channel.
     checked.warnings.extend(prog.warnings.iter().cloned());
     // `mode exp` denies warnings: the same codes surface as errors
     // (fixture-safe: the harness matches codes only).
-    if checked.program.mode == crate::ast::Mode::Exp && !checked.warnings.is_empty() {
-        for w in &mut checked.warnings {
-            w.warning = false;
+    if checked.program.mode == crate::ast::Mode::Exp {
+        // Info diagnostics are not warnings: they neither trigger nor
+        // undergo exp-mode promotion.
+        let mut infos = Vec::new();
+        checked
+            .warnings
+            .retain(|w| {
+                if w.info {
+                    infos.push(w.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+        if !checked.warnings.is_empty() {
+            for w in &mut checked.warnings {
+                w.warning = false;
+            }
+            diags.extend(std::mem::take(&mut checked.warnings));
+            diags.extend(infos);
+            return Err(diags);
         }
-        diags.extend(std::mem::take(&mut checked.warnings));
-        return Err(diags);
+        checked.warnings = infos;
     }
     Ok(checked)
 }
@@ -116,12 +139,18 @@ impl FileDiags {
 
     /// Render all diagnostics against their owning files (falls back to a
     /// file-only header when the source is unavailable, e.g. unreadable
-    /// entry — never panics).
+    /// entry - never panics).
     pub fn render(&self) -> String {
         self.diags
             .iter()
             .map(|d| {
-                let kind = if d.warning { "warning" } else { "error" };
+                let kind = if d.info {
+                    "info"
+                } else if d.warning {
+                    "warning"
+                } else {
+                    "error"
+                };
                 match &d.file {
                     Some(f) => match self.files.iter().find(|s| &s.name == f) {
                         Some(src) => d.render(src),
@@ -177,6 +206,15 @@ pub fn front_end_file(entry: &std::path::Path) -> Result<Checked, FileDiags> {
     }
     checked.files = files;
     checked.unsafe_sites = crate::audit::walk_program(&checked.program);
+    if crate::sema::hermetic() {
+        if let Some(d) = crate::sema::hermetic_entry_diag(&checked) {
+            derrs.push(d);
+            return Err(FileDiags {
+                files: std::mem::take(&mut checked.files),
+                diags: derrs,
+            });
+        }
+    }
     if std::env::var_os("CREMONA_DENY_UNSAFE").is_some() && !checked.unsafe_sites.is_empty() {
         derrs.extend(crate::audit::deny_diagnostics(&checked.unsafe_sites));
         return Err(FileDiags {
@@ -189,15 +227,29 @@ pub fn front_end_file(entry: &std::path::Path) -> Result<Checked, FileDiags> {
     // Parse-time warnings (numeric suffix deprecation, W1006).
     checked.warnings.extend(prog.warnings.iter().cloned());
     // `mode exp` denies warnings (same as the single-source tail above).
-    if checked.program.mode == crate::ast::Mode::Exp && !checked.warnings.is_empty() {
-        for w in &mut checked.warnings {
-            w.warning = false;
-        }
-        derrs.extend(std::mem::take(&mut checked.warnings));
-        return Err(FileDiags {
-            files: std::mem::take(&mut checked.files),
-            diags: derrs,
+    // Info diagnostics are not warnings: never promoted.
+    if checked.program.mode == crate::ast::Mode::Exp {
+        let mut infos = Vec::new();
+        checked.warnings.retain(|w| {
+            if w.info {
+                infos.push(w.clone());
+                false
+            } else {
+                true
+            }
         });
+        if !checked.warnings.is_empty() {
+            for w in &mut checked.warnings {
+                w.warning = false;
+            }
+            derrs.extend(std::mem::take(&mut checked.warnings));
+            derrs.extend(infos);
+            return Err(FileDiags {
+                files: std::mem::take(&mut checked.files),
+                diags: derrs,
+            });
+        }
+        checked.warnings = infos;
     }
     Ok(checked)
 }

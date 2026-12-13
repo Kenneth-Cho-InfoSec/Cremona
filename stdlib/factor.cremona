@@ -8,7 +8,7 @@ pub fun factor_counts(f: Factor): FactorTable {
     var levels = f.levels();
     var codes = f.codes();
     var count_strs: Write<Vec<String>> = vec![];
-    for (lev_i in 0..levels.len()) {
+    for (lev_i in 0..<levels.len()) {
         var code = lev_i + 1;
         var n: Write<Int64> = 0;
         for (c in codes) {

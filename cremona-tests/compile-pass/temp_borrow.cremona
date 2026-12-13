@@ -1,0 +1,13 @@
+import std::fs::path_join;
+import std::fs::path_of;
+import std::fs::path_str;
+
+fun vec_len(v: &Vec<Int64>): Int64 {
+    return (*v).len();
+}
+
+fun main() {
+    println(vec_len(&vec![1 as Int64, 2 as Int64, 3 as Int64]));
+    var a = path_of("x/y".clone());
+    println(path_str(&path_join(&a, &path_of("z.txt".clone()))));
+}

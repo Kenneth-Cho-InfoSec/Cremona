@@ -1,0 +1,14 @@
+fun main() {
+    var d: Float64 @yd = 2.0;
+    var m: Float64 @m = d;
+    println(m);
+    var o: Float64 @oz = 1.0;
+    var g: Float64 @g = o;
+    println(g > 28.3 && g < 28.4);
+    var t: Float64 @degF = 212.0;
+    var c: Float64 @degC = t;
+    println(c > 99.9 && c < 100.1);
+    var km2: Float64 @km = 1.0;
+    var m2v: Float64 @m = km2;
+    println(m2v);
+}

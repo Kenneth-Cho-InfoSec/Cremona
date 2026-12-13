@@ -22,32 +22,32 @@ pub fun point2_rat(x: Rational, y: Rational): Point2Rat {
     return Point2Rat { x: x, y: y };
 }
 
-pub fun point2_clone(p: &Point2Rat): Point2Rat {
-    return Point2Rat { x: rational_clone(&p.x), y: rational_clone(&p.y) };
+pub fun point2_clone(p: Reference<Point2Rat>): Point2Rat {
+    return Point2Rat { x: rational_clone(borrow(p.x)), y: rational_clone(borrow(p.y)) };
 }
 
-pub fun distance_squared(a: &Point2Rat, b: &Point2Rat): Rational {
-    var dx = rational_sub(&a.x, &b.x);
-    var dy = rational_sub(&a.y, &b.y);
-    var dx2 = rational_mul(&dx, &dx);
-    var dy2 = rational_mul(&dy, &dy);
-    return rational_add(&dx2, &dy2);
+pub fun distance_squared(a: Reference<Point2Rat>, b: Reference<Point2Rat>): Rational {
+    var dx = rational_sub(borrow(a.x), borrow(b.x));
+    var dy = rational_sub(borrow(a.y), borrow(b.y));
+    var dx2 = rational_mul(borrow(dx), borrow(dx));
+    var dy2 = rational_mul(borrow(dy), borrow(dy));
+    return rational_add(borrow(dx2), borrow(dy2));
 }
 
-pub fun distance_exact(a: &Point2Rat, b: &Point2Rat): Option<QuadraticReal> {
+pub fun distance_exact(a: Reference<Point2Rat>, b: Reference<Point2Rat>): Option<QuadraticReal> {
     return quadratic_sqrt(distance_squared(a, b));
 }
 
 // Tests a common lower bound on squared pair distances.
-pub fun pairwise_squared_at_least(points: &Vec<Point2Rat>, threshold: &Rational): Bool {
+pub fun pairwise_squared_at_least(points: Reference<Vec<Point2Rat>>, threshold: Reference<Rational>): Bool {
     var i: Write<Int64> = 0;
-    while (i < (*points).len()) {
+    while (i < (points.value).len()) {
         var j: Write<Int64> = i + 1;
-        while (j < (*points).len()) {
-            var a = (*points)[i];
-            var b = (*points)[j];
-            var d2 = distance_squared(&a, &b);
-            if (rational_cmp(&d2, threshold) < 0) {
+        while (j < (points.value).len()) {
+            var a = (points.value)[i];
+            var b = (points.value)[j];
+            var d2 = distance_squared(borrow(a), borrow(b));
+            if (rational_cmp(borrow(d2), threshold) < 0) {
                 return false;
             }
             j = j + 1;
@@ -57,21 +57,21 @@ pub fun pairwise_squared_at_least(points: &Vec<Point2Rat>, threshold: &Rational)
     return true;
 }
 
-pub fun unit_separated(points: &Vec<Point2Rat>): Bool {
+pub fun unit_separated(points: Reference<Vec<Point2Rat>>): Bool {
     var one = rational_one();
-    return pairwise_squared_at_least(points, &one);
+    return pairwise_squared_at_least(points, borrow(one));
 }
 
-pub fun diameter_squared(points: &Vec<Point2Rat>): Rational {
+pub fun diameter_squared(points: Reference<Vec<Point2Rat>>): Rational {
     var best: Write<Rational> = rational_zero();
     var i: Write<Int64> = 0;
-    while (i < (*points).len()) {
+    while (i < (points.value).len()) {
         var j: Write<Int64> = i + 1;
-        while (j < (*points).len()) {
-            var a = (*points)[i];
-            var b = (*points)[j];
-            var d2 = distance_squared(&a, &b);
-            if (rational_cmp(&d2, &best) > 0) {
+        while (j < (points.value).len()) {
+            var a = (points.value)[i];
+            var b = (points.value)[j];
+            var d2 = distance_squared(borrow(a), borrow(b));
+            if (rational_cmp(borrow(d2), borrow(best)) > 0) {
                 best = d2;
             }
             j = j + 1;
@@ -81,18 +81,18 @@ pub fun diameter_squared(points: &Vec<Point2Rat>): Rational {
     return best;
 }
 
-pub fun distance_matrix(points: &Vec<Point2Rat>): Option<ExactMatrix> {
-    let Some(matrix0) = exact_matrix_zeros((*points).len(), (*points).len()) else {
+pub fun distance_matrix(points: Reference<Vec<Point2Rat>>): Option<ExactMatrix> {
+    let Some(matrix0) = exact_matrix_zeros((points.value).len(), (points.value).len()) else {
         return None;
     };
     var matrix: Write<ExactMatrix> = matrix0;
     var i: Write<Int64> = 0;
-    while (i < (*points).len()) {
+    while (i < (points.value).len()) {
         var j: Write<Int64> = 0;
-        while (j < (*points).len()) {
-            var a = (*points)[i];
-            var b = (*points)[j];
-            matrix.data[i * (*points).len() + j] = distance_squared(&a, &b);
+        while (j < (points.value).len()) {
+            var a = (points.value)[i];
+            var b = (points.value)[j];
+            matrix.data[i * (points.value).len() + j] = distance_squared(borrow(a), borrow(b));
             j = j + 1;
         }
         i = i + 1;
@@ -102,8 +102,8 @@ pub fun distance_matrix(points: &Vec<Point2Rat>): Option<ExactMatrix> {
 
 // Verifies a supplied relabeling between two exact squared-distance matrices.
 // Equal complete distance matrices imply congruent finite point configurations.
-pub fun distance_matrices_match(a: &ExactMatrix, b: &ExactMatrix, permutation: &Vec<Int64>): Bool {
-    if (a.rows != b.rows || a.cols != b.cols || a.rows != a.cols || (*permutation).len() != a.rows) {
+pub fun distance_matrices_match(a: Reference<ExactMatrix>, b: Reference<ExactMatrix>, permutation: Reference<Vec<Int64>>): Bool {
+    if (a.rows != b.rows or a.cols != b.cols or a.rows != a.cols or (permutation.value).len() != a.rows) {
         return false;
     }
     var seen: Write<Vec<Bool>> = vec![];
@@ -115,8 +115,8 @@ pub fun distance_matrices_match(a: &ExactMatrix, b: &ExactMatrix, permutation: &
     }
     i = 0;
     while (i < a.rows) {
-        var image = (*permutation)[i];
-        if (image < 0 || image >= a.rows || seen[image]) {
+        var image = (permutation.value)[i];
+        if (image < 0 or image >= a.rows or seen[image]) {
             return false;
         }
         seen[image] = true;
@@ -127,8 +127,8 @@ pub fun distance_matrices_match(a: &ExactMatrix, b: &ExactMatrix, permutation: &
         var j: Write<Int64> = 0;
         while (j < a.cols) {
             var ai = a.data[i * a.cols + j];
-            var bi = b.data[(*permutation)[i] * b.cols + (*permutation)[j]];
-            if (!rational_eq(&ai, &bi)) {
+            var bi = b.data[(permutation.value)[i] * b.cols + (permutation.value)[j]];
+            if (not rational_eq(borrow(ai), borrow(bi))) {
                 return false;
             }
             j = j + 1;

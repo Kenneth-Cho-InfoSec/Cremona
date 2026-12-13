@@ -1,0 +1,19 @@
+import std::audio::analyser_fft;
+import std::audio::analyser_time_domain;
+
+fun main() {
+    var impulse: Vec<Float64> = vec![1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    println(analyser_fft(&impulse, 8, 0));
+    var sine: Vec<Float64> = vec![];
+    var i: Write<Int64> = 0;
+    while (i < 8) {
+        sine.push(sin(2.0 * 3.141592653589793 * (2 as Float64) * (i as Float64) / 8.0));
+        i = i + 1;
+    }
+    var mags = analyser_fft(&sine, 8, 0);
+    println(mags.len());
+    println(mags[2] > mags[1] && mags[2] > mags[3]);
+    println(mags[2] > 3.9 && mags[2] < 4.1);
+    println(analyser_fft(&sine, 7, 0).len());
+    println(analyser_time_domain(&sine, 3));
+}

@@ -1,0 +1,19 @@
+import std::mmap::mmap_open;
+import std::mmap::mmap_len;
+
+fun go(): Int32 {
+    var path = "/tmp/cremona_mmap_test.txt".clone();
+    let Ok(f) = mmap_open(&path) else {
+        println("open failed");
+        return 1;
+    };
+    var v = f.view(0, 4);
+    var f2 = f;
+    println(v.len());
+    println(mmap_len(&f2));
+    return 0;
+}
+
+fun main() {
+    println(go());
+}

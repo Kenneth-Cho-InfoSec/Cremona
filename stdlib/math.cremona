@@ -78,7 +78,7 @@ fun wv_sqrt_cr(x: Float64): Float64 {
     var ahi = t2.hi
     var alo = t2.lo + t1.lo
     if (ahi >= 0.0) {
-        if (ahi == 0.0 && alo == 0.0) {
+        if (ahi == 0.0 and alo == 0.0) {
             return y
         }
         var b = y * step + step * step / 4.0
@@ -168,7 +168,7 @@ pub fun min(a: Float64, b: Float64): Float64 {
         return b;
     }
     // Equal values: pick the negative zero when both are zero.
-    if (a == 0.0 && b == 0.0) {
+    if (a == 0.0 and b == 0.0) {
         if ((1.0 / a) < 0.0) {
             return a;
         }
@@ -193,7 +193,7 @@ pub fun max(a: Float64, b: Float64): Float64 {
         return b;
     }
     // Equal values: pick the positive zero when both are zero.
-    if (a == 0.0 && b == 0.0) {
+    if (a == 0.0 and b == 0.0) {
         if ((1.0 / a) > 0.0) {
             return a;
         }
@@ -212,13 +212,13 @@ pub fun clamp(x: Float64, lo: Float64, hi: Float64): Float64 {
 }
 
 pub fun floor(x: Float64): Float64 {
-    if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
+    if (x != x or x >= 1.0 / 0.0 or x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
     if (x == 0.0) {
         return x;
     }
-    if (x >= 4503599627370496.0 || x <= 0.0 - 4503599627370496.0) {
+    if (x >= 4503599627370496.0 or x <= 0.0 - 4503599627370496.0) {
         return x;
     }
     var f: Write<Float64> = (x as Int64) as Float64;
@@ -229,50 +229,50 @@ pub fun floor(x: Float64): Float64 {
 }
 
 pub fun ceil(x: Float64): Float64 {
-    if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
+    if (x != x or x >= 1.0 / 0.0 or x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
     if (x == 0.0) {
         return x;
     }
-    if (x >= 4503599627370496.0 || x <= 0.0 - 4503599627370496.0) {
+    if (x >= 4503599627370496.0 or x <= 0.0 - 4503599627370496.0) {
         return x;
     }
     var f: Write<Float64> = (x as Int64) as Float64;
     if (f < x) {
         f = f + 1.0;
     }
-    if (f == 0.0 && x < 0.0) {
+    if (f == 0.0 and x < 0.0) {
         return wv_math_neg_zero();
     }
     f
 }
 
 pub fun trunc(x: Float64): Float64 {
-    if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
+    if (x != x or x >= 1.0 / 0.0 or x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
     if (x == 0.0) {
         return x;
     }
-    if (x >= 4503599627370496.0 || x <= 0.0 - 4503599627370496.0) {
+    if (x >= 4503599627370496.0 or x <= 0.0 - 4503599627370496.0) {
         return x;
     }
     var f: Write<Float64> = (x as Int64) as Float64;
-    if (f == 0.0 && x < 0.0) {
+    if (f == 0.0 and x < 0.0) {
         return wv_math_neg_zero();
     }
     f
 }
 
 pub fun round(x: Float64): Float64 {
-    if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
+    if (x != x or x >= 1.0 / 0.0 or x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
     if (x == 0.0) {
         return x;
     }
-    if (x >= 4503599627370496.0 || x <= 0.0 - 4503599627370496.0) {
+    if (x >= 4503599627370496.0 or x <= 0.0 - 4503599627370496.0) {
         return x;
     }
     var f = floor(x);
@@ -286,14 +286,14 @@ pub fun round(x: Float64): Float64 {
             out = f + 1.0;
         }
     }
-    if (out == 0.0 && x < 0.0) {
+    if (out == 0.0 and x < 0.0) {
         return wv_math_neg_zero();
     }
     out
 }
 
 pub fun eps(x: Float64): Float64 {
-    if (x != x || x >= 1.0 / 0.0 || x <= 0.0 - 1.0 / 0.0) {
+    if (x != x or x >= 1.0 / 0.0 or x <= 0.0 - 1.0 / 0.0) {
         return x;
     }
     var ax = abs(x);

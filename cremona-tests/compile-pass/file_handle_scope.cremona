@@ -1,0 +1,33 @@
+import std::fs::file_open;
+import std::fs::file_read_at;
+import std::fs::file_write_at;
+import std::fs::file_close;
+import std::fs::rename;
+
+fun read_after_early_scope(path: String): String {
+    var out: Write<String> = "".clone();
+    match (file_open(path.clone())) {
+        Ok(f) -> {
+            match (file_write_at(&f, 0, "hello-handle".clone())) { Ok(_) -> { out = "written".clone(); }, Err(e) -> { out = e; }, }
+        },
+        Err(e) -> { out = e; },
+    }
+    return out;
+}
+
+fun main() {
+    var path = "/tmp/cremona_handle_test.txt".clone();
+    match (write_file(path.clone(), "0123456789".clone())) { Ok(_) -> {}, Err(e) -> println(e) };
+    match (file_open(path.clone())) {
+        Ok(f) -> {
+            match (file_read_at(&f, 2, 4)) { Ok(s) -> println(s), Err(e) -> println(e) };
+            match (file_write_at(&f, 10, "AB".clone())) { Ok(n) -> println(n), Err(e) -> println(e) };
+            match (file_read_at(&f, 10, 2)) { Ok(s) -> println(s), Err(e) -> println(e) };
+            match (file_close(f)) { Ok(n) -> println(n), Err(e) -> println(e) };
+        },
+        Err(e) -> println(e),
+    }
+    println(read_after_early_scope(path.clone()));
+    match (rename(path.clone(), "/tmp/cremona_handle_moved.txt".clone())) { Ok(n) -> println(n), Err(e) -> println(e) };
+    match (file_open("/nope/missing_xyz.txt".clone())) { Ok(_) -> println("unexpected"), Err(e) -> println(e.len() > 0), };
+}
